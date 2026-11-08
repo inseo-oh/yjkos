@@ -26,16 +26,16 @@ struct file_ops {
 struct file {
     struct list_node node;
     struct file_ops const *ops;
-    struct vfs_fscontext *fscontext;
+    struct vfs_fscontext *fs_context;
     void *data;
     int id;
 };
 
-[[nodiscard]] int vfs_register_file(struct file *out, struct file_ops const *ops, struct vfs_fscontext *fscontext, void *data);
+[[nodiscard]] int vfs_register_file(struct file *out, struct file_ops const *ops, struct vfs_fscontext *fs_context, void *data);
 void vfs_unregister_file(struct file *self);
 
 struct DIR {
-    struct vfs_fscontext *fscontext;
+    struct vfs_fscontext *fs_context;
     void *data;
 };
 
@@ -68,8 +68,8 @@ struct vfs_fscontext {
     _Atomic size_t open_file_count;
 };
 
-[[nodiscard]] int vfs_mount(char const *fstype, struct ldisk *disk, char const *mountpath);
-[[nodiscard]] int vfs_umount(char const *mountpath);
+[[nodiscard]] int vfs_mount(char const *fstype, struct ldisk *disk, char const *mount_path);
+[[nodiscard]] int vfs_umount(char const *mount_path);
 /* `name` must be static string. */
 void vfs_register_fstype(struct vfs_fstype *out, char const *name, struct vfs_fstype_ops const *ops);
 void vfs_mount_root(void);

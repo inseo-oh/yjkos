@@ -125,7 +125,7 @@ static union {
     } rgb;
     struct {
         uint8_t *palette;
-        int colorcount;
+        int color_count;
     } indexed;
 } s_colorinfo;
 
@@ -160,7 +160,7 @@ static uint32_t make_native_color_indexed(FB_COLOR rgb) {
     }
     int mindiff = 0x7fff;
     int chosencolor = 0;
-    for (int i = 0; i < s_colorinfo.indexed.colorcount; i++) {
+    for (int i = 0; i < s_colorinfo.indexed.color_count; i++) {
         size_t coloroffset = i * 3;
         int pred = s_colorinfo.indexed.palette[coloroffset];
         int pgreen = s_colorinfo.indexed.palette[coloroffset + 1];
@@ -471,9 +471,9 @@ fail:
     heap_free(s_backbuffer);
 }
 
-void fb_init_indexed(uint8_t *palette, int colorcount, PHYSPTR framebufferbase, int width, int height, int pitch, int bpp) {
+void fb_init_indexed(uint8_t *palette, int color_count, PHYSPTR framebuffer_base, int width, int height, int pitch, int bpp) {
     s_colorinfo.indexed.palette = palette;
-    s_colorinfo.indexed.colorcount = colorcount;
+    s_colorinfo.indexed.color_count = color_count;
     s_width = width;
     s_height = height;
     s_fbpitch = pitch;
@@ -494,8 +494,8 @@ void fb_init_indexed(uint8_t *palette, int colorcount, PHYSPTR framebufferbase, 
         co_printf("fb: unsupported indexed bpp %dbpp\n", bpp);
         goto fail;
     }
-    s_fbbase = vmm_ezmap(framebufferbase, pitch * height);
-    co_printf("fb: %u-color indexed %dx%d %dbpp video\n", colorcount, width, height, bpp);
+    s_fbbase = vmm_ezmap(framebuffer_base, pitch * height);
+    co_printf("fb: %u-color indexed %dx%d %dbpp video\n", color_count, width, height, bpp);
 
     /* Make sure we can safely use MemCopy32 */
     assert(s_fbpitch % 4 == 0);

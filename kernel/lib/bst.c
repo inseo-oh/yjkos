@@ -27,7 +27,7 @@ static int32_t height_of_subtree(struct bst_node *subtree_root) {
     return (lheight < rheight) ? rheight : lheight;
 }
 
-static int32_t balence_factor(struct bst_node *subtree_root) {
+static int32_t balance_factor(struct bst_node *subtree_root) {
     int32_t lheight = 0;
     int32_t rheight = 0;
     if (subtree_root->children[BST_DIR_LEFT]) {
@@ -74,7 +74,7 @@ static void check_subtree(struct bst_node *root, struct bst_node *parent, bool p
     }
 
     if (!(flags & CHECK_FLAG_NO_BF)) {
-        int32_t expected_bf = balence_factor(root);
+        int32_t expected_bf = balance_factor(root);
         if (root->bf != expected_bf) {
             co_printf("[%#lx] expected BF %d, got %d\n", root->key, expected_bf, root->bf);
             failed = true;
@@ -99,7 +99,7 @@ static void check_tree(struct bst *self, bool preaction, uint8_t flags) {
     check_subtree(self->root, nullptr, preaction, flags);
 }
 
-void bst_insert_node_unbalenced(struct bst *self, struct bst_node *node, intmax_t key, void *data) {
+void bst_insert_node_unbalanced(struct bst *self, struct bst_node *node, intmax_t key, void *data) {
     check_tree(self, true, 0);
     // Find where to insert
     node->children[BST_DIR_LEFT] = nullptr;
@@ -207,7 +207,7 @@ static void remove_node_with_both_children(struct bst *self, struct bst_node *no
     bst_recalculate_bf(replacement);
 }
 
-void bst_remove_node_unbalenced(struct bst *self, struct bst_node *node) {
+void bst_remove_node_unbalanced(struct bst *self, struct bst_node *node) {
     check_tree(self, true, 0);
     struct bst_node *parent_node = node->parent;
     if ((node->children[BST_DIR_LEFT] == nullptr) && (node->children[BST_DIR_RIGHT] == nullptr)) {
@@ -232,18 +232,18 @@ void bst_init(struct bst *self) {
 
 void bst_insert_node(struct bst *self, struct bst_node *node, intmax_t key, void *data) {
     check_tree(self, true, 0);
-    bst_insert_node_unbalenced(self, node, key, data);
+    bst_insert_node_unbalanced(self, node, key, data);
     if (node->parent != nullptr) {
-        bst_check_and_rebalence(self, node->parent);
+        bst_check_and_rebalance(self, node->parent);
     }
     check_tree(self, false, 0);
 }
 
 void bst_remove_node(struct bst *self, struct bst_node *node) {
     check_tree(self, true, 0);
-    bst_remove_node_unbalenced(self, node);
+    bst_remove_node_unbalanced(self, node);
     if (node->parent != nullptr) {
-        bst_check_and_rebalence(self, node->parent);
+        bst_check_and_rebalance(self, node->parent);
     }
     check_tree(self, false, 0);
 }
@@ -487,9 +487,9 @@ void bst_recalculate_bf(struct bst_node *subtree_root) {
     check_subtree(subtree_root, subtree_root->parent, false, 0);
 }
 
-void bst_check_and_rebalence(struct bst *self, struct bst_node *startnode) {
+void bst_check_and_rebalance(struct bst *self, struct bst_node *start_node) {
     check_tree(self, true, 0);
-    struct bst_node *current = startnode;
+    struct bst_node *current = start_node;
     while (current != nullptr) {
         struct bst_node *oldparent = current->parent;
         if (current->bf > 1) {

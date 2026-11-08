@@ -36,12 +36,12 @@ void bst_rotate(struct bst *self, struct bst_node *subtreeroot, BST_DIR dir);
 void bst_recalculate_height(struct bst_node *subtreeroot);
 void bst_recalculate_bf_tree(struct bst *self);
 void bst_recalculate_bf(struct bst_node *subtreeroot);
-void bst_check_and_rebalence(struct bst *self, struct bst_node *startNode);
+void bst_check_and_rebalance(struct bst *self, struct bst_node *start_node);
 
 /*
- * Unbalenced operations will break tree balence, but it *is* still valid BST.
- * It will be just slower to search than balenced tree.
- * (For balenced operations, use the ones without ~unbalenced suffix)
+ * Unbalanced operations will break tree balance, but it *is* still a valid BST.
+ * It will be just slower to search than a balanced tree.
+ * (For balanced operations, use the ones without ~unbalanced suffix)
  */
-void bst_insert_node_unbalenced(struct bst *self, struct bst_node *node, intmax_t key, void *data);
-void bst_remove_node_unbalenced(struct bst *self, struct bst_node *node);
+void bst_insert_node_unbalanced(struct bst *self, struct bst_node *node, intmax_t key, void *data);
+void bst_remove_node_unbalanced(struct bst *self, struct bst_node *node);

@@ -11,6 +11,6 @@ struct arch_thread;
  *
  * Returns nullptr if there's not enough memory.
  */
-[[nodiscard]] struct arch_thread *arch_thread_create(size_t init_stacksize, void (*init_mainfunc)(void *), void *init_data);
+[[nodiscard]] struct arch_thread *arch_thread_create(size_t init_stack_size, void (*init_mainfunc)(void *), void *init_data);
 void arch_thread_destroy(struct arch_thread *thread);
 void arch_thread_switch(struct arch_thread *from, struct arch_thread *to);

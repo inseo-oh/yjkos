@@ -16,11 +16,11 @@
 
 struct vmm_address_space {
 #ifdef NEW_VMM
-    struct list object_list; /* uncommited_object items */
+    struct list object_list; /* uncommitted_object items */
 #else
     struct bst object_group_tree; /* objectgroup_t items, BST node key = Size of the page. */
 #endif
-    struct list uncommited_objects; /* uncommited_object items */
+    struct list uncommitted_objects; /* uncommitted_object items */
     bool is_user;
 };
 
@@ -55,7 +55,7 @@ void vmm_deinit_address_space(struct vmm_address_space *self);
 /*
  * "Easy" version of vmm_map_mem/vmm_alloc_object. If it succeeds, it returns pointer to mapped memory (Not vmobject!).
  * If it fails, it just panics, and allocated memory will be R+W permission.
- * The purpose of this function is to simplify mapping hardware prepherals:
+ * The purpose of this function is to simplify mapping hardware peripherals:
  * ```
  * char *vmem = vmm_ezmap(0xb80000, 4000);
  * ```

@@ -14,14 +14,14 @@ static struct bst_node *assertnonnullnode(struct bst_node *node, char const *ass
 
 #define ASSERT_NONNULL_BSTNODE(_x) assertnonnullnode(_x, #_x, __func__, __FILE__, __LINE__)
 
-static bool do_insertnode_unbalenced(void) {
+static bool do_insertnode_unbalanced(void) {
     struct bst bst;
     bst_init(&bst);
 
     struct bst_node nodes[5];
     vmemset(nodes, 0, sizeof(nodes));
     // Insert root node
-    bst_insert_node_unbalenced(&bst, &nodes[0], 1000, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[0], 1000, nullptr);
     TEST_EXPECT(bst.root == &nodes[0]);
     TEST_EXPECT(bst.root->parent == nullptr);
     TEST_EXPECT(bst.root->children[BST_DIR_LEFT] == nullptr);
@@ -32,7 +32,7 @@ static bool do_insertnode_unbalenced(void) {
      *   /
      * 500
      */
-    bst_insert_node_unbalenced(&bst, &nodes[1], 500, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[1], 500, nullptr);
     TEST_EXPECT(bst.root == &nodes[0]);
     TEST_EXPECT(bst.root->parent == nullptr);
     TEST_EXPECT(bst.root->children[BST_DIR_LEFT] == &nodes[1]);
@@ -50,7 +50,7 @@ static bool do_insertnode_unbalenced(void) {
     bst.root->children[BST_DIR_LEFT] = nullptr;
     bst.root->height = 0;
     bst.root->bf = 0;
-    bst_insert_node_unbalenced(&bst, &nodes[2], 1500, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[2], 1500, nullptr);
     TEST_EXPECT(bst.root == &nodes[0]);
     TEST_EXPECT(bst.root->parent == nullptr);
     TEST_EXPECT(bst.root->children[BST_DIR_LEFT] == nullptr)
@@ -71,8 +71,8 @@ static bool do_insertnode_unbalenced(void) {
     nodes[2].parent = nullptr;
     bst.root->height = 0;
     bst.root->bf = 0;
-    bst_insert_node_unbalenced(&bst, &nodes[1], nodes[1].key, nullptr);
-    bst_insert_node_unbalenced(&bst, &nodes[2], nodes[2].key, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[1], nodes[1].key, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[2], nodes[2].key, nullptr);
     TEST_EXPECT(bst.root == &nodes[0]);
     TEST_EXPECT(bst.root->parent == nullptr);
     TEST_EXPECT(bst.root->children[BST_DIR_LEFT] == &nodes[1]);
@@ -94,8 +94,8 @@ static bool do_insertnode_unbalenced(void) {
      *   \     /
      *   600  1400
      */
-    bst_insert_node_unbalenced(&bst, &nodes[3], 600, nullptr);
-    bst_insert_node_unbalenced(&bst, &nodes[4], 1400, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[3], 600, nullptr);
+    bst_insert_node_unbalanced(&bst, &nodes[4], 1400, nullptr);
     TEST_EXPECT(bst.root == &nodes[0]);
     TEST_EXPECT(bst.root->parent == nullptr);
     TEST_EXPECT(bst.root->children[BST_DIR_LEFT] == &nodes[1]);
@@ -120,12 +120,12 @@ static bool do_insertnode_unbalenced(void) {
     return true;
 }
 
-// NOTE: There is no separate "Remove & Balencing" test, because
+// NOTE: There is no separate "Remove & Balancing" test, because
 //       1) I'm tired :(
-//       2) Balencing works the same when removing, and we test all four AVL balencing
+//       2) Balancing works the same when removing, and we test all four AVL balancing
 //          cases in this one test.
 
-static bool do_balencing(void) {
+static bool do_balancing(void) {
     struct bst bst;
     struct bst_node nodes[12];
 
@@ -461,7 +461,7 @@ static void inittesttree(struct testtree *out) {
     bst_recalculate_bf_tree(&out->bst);
 }
 
-static bool do_removenode_unbalenced(void) {
+static bool do_removenode_unbalanced(void) {
     struct testtree tree;
     /*
      * Remove a terminal node
@@ -475,7 +475,7 @@ static bool do_removenode_unbalenced(void) {
      *             69 <--- Removed
      */
     inittesttree(&tree);
-    bst_remove_node_unbalenced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 69)));
+    bst_remove_node_unbalanced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 69)));
     TEST_EXPECT(bst_find_node(&tree.bst, 69) == nullptr);
     struct bst_node *node63 = ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 63));
     TEST_EXPECT(node63->children[BST_DIR_LEFT] == nullptr);
@@ -494,7 +494,7 @@ static bool do_removenode_unbalenced(void) {
      *          +-------- Removed
      */
     inittesttree(&tree);
-    bst_remove_node_unbalenced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 63)));
+    bst_remove_node_unbalanced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 63)));
     TEST_EXPECT(bst_find_node(&tree.bst, 63) == nullptr);
     struct bst_node *node75 = ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 75));
     struct bst_node *node69 = ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 69));
@@ -512,7 +512,7 @@ static bool do_removenode_unbalenced(void) {
      *   /  \   |
      *  12  37  69
      */
-    bst_remove_node_unbalenced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 75)));
+    bst_remove_node_unbalanced(&tree.bst, ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 75)));
     TEST_EXPECT(bst_find_node(&tree.bst, 75) == nullptr);
     struct bst_node *node25 = ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 25));
     struct bst_node *node50 = ASSERT_NONNULL_BSTNODE(bst_find_node(&tree.bst, 50));
@@ -675,9 +675,9 @@ static bool do_height(void) {
 }
 
 static struct test const TESTS[] = {
-    {.name = "insert node unbalenced", .fn = do_insertnode_unbalenced},
-    {.name = "remove node unbalenced", .fn = do_removenode_unbalenced},
-    {.name = "insert node & balencing", .fn = do_balencing},
+    {.name = "insert node unbalanced", .fn = do_insertnode_unbalanced},
+    {.name = "remove node unbalanced", .fn = do_removenode_unbalanced},
+    {.name = "insert node & balancing", .fn = do_balancing},
     {.name = "find node", .fn = do_findnode},
     {.name = "minimum, maximum node", .fn = do_minmaxof},
     {.name = "child direction in parent ", .fn = do_dirinparent},

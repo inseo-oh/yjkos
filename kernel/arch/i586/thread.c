@@ -35,28 +35,28 @@ static void exitcallback(void) {
 }
 
 #define STACK_MINSIZE STACK_ITEM_COUNT * sizeof(uint32_t)
-[[nodiscard]] struct arch_thread *arch_thread_create(size_t init_stacksize, void (*init_mainfunc)(void *), void *init_data) {
+[[nodiscard]] struct arch_thread *arch_thread_create(size_t init_stack_size, void (*init_mainfunc)(void *), void *init_data) {
     STATIC_ASSERT_TEST(STACK_ITEM_COUNT == 8);
 
-    size_t stacksize = init_stacksize;
-    if (stacksize < STACK_MINSIZE) {
-        stacksize = STACK_MINSIZE;
+    size_t stack_size = init_stack_size;
+    if (stack_size < STACK_MINSIZE) {
+        stack_size = STACK_MINSIZE;
     }
-    if ((stacksize % sizeof(uint32_t)) != 0) {
-        stacksize = align_up(stacksize, sizeof(uint32_t));
+    if ((stack_size % sizeof(uint32_t)) != 0) {
+        stack_size = align_up(stack_size, sizeof(uint32_t));
     }
-    assert((stacksize % sizeof(uint32_t)) == 0);
-    co_printf("creating thread with %uk stack and entry point %p\n", stacksize / 1024, init_mainfunc);
+    assert((stack_size % sizeof(uint32_t)) == 0);
+    co_printf("creating thread with %uk stack and entry point %p\n", stack_size / 1024, init_mainfunc);
     struct arch_thread *thread = nullptr;
 
-    if ((SIZE_MAX - sizeof(struct arch_thread)) < stacksize) {
+    if ((SIZE_MAX - sizeof(struct arch_thread)) < stack_size) {
         goto out;
     }
-    thread = heap_alloc(sizeof(*thread) + stacksize, 0);
+    thread = heap_alloc(sizeof(*thread) + stack_size, 0);
     if (thread == nullptr) {
         goto out;
     }
-    size_t stack_top = stacksize / sizeof(uint32_t);
+    size_t stack_top = stack_size / sizeof(uint32_t);
     uint32_t *esp = &thread->stack[stack_top - STACK_ITEM_COUNT];
     esp[STACK_IDX_MAIN_RETADDR] = (uintptr_t)exitcallback;
     esp[STACK_IDX_MAIN_ARG0] = (uintptr_t)init_data;

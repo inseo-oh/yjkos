@@ -27,7 +27,7 @@
 
 static _Atomic int s_next_fd_num = 0;
 
-[[nodiscard]] int vfs_register_file(struct file *out, struct file_ops const *ops, struct vfs_fscontext *fscontext, void *data) {
+[[nodiscard]] int vfs_register_file(struct file *out, struct file_ops const *ops, struct vfs_fscontext *fs_context, void *data) {
     out->id = s_next_fd_num++;
     if (out->id == INT_MAX) {
         /*
@@ -38,8 +38,8 @@ static _Atomic int s_next_fd_num = 0;
     }
     out->ops = ops;
     out->data = data;
-    out->fscontext = fscontext;
-    fscontext->open_file_count++;
+    out->fs_context = fs_context;
+    fs_context->open_file_count++;
     return 0;
 }
 
@@ -47,7 +47,7 @@ void vfs_unregister_file(struct file *self) {
     if (self == nullptr) {
         return;
     }
-    self->fscontext->open_file_count--;
+    self->fs_context->open_file_count--;
 }
 
 /******************************************************************************/
@@ -109,11 +109,11 @@ out:
     return ret;
 }
 
-[[nodiscard]] static int mount(struct vfs_fstype *fstype, struct ldisk *disk, char const *mountpath) {
+[[nodiscard]] static int mount(struct vfs_fstype *fstype, struct ldisk *disk, char const *mount_path) {
     struct vfs_fscontext *context;
-    char *newmountpath;
+    char *new_mount_path;
     int ret;
-    ret = remove_rel_path(&newmountpath, mountpath);
+    ret = remove_rel_path(&new_mount_path, mount_path);
 
     if (ret < 0) {
         goto fail;
@@ -127,49 +127,49 @@ out:
      * after this point.
      */
     list_insert_back(&s_mounts, &context->node, context);
-    context->mount_path = newmountpath;
+    context->mount_path = new_mount_path;
     context->fstype = fstype;
     goto out;
 fail:
-    heap_free(newmountpath);
+    heap_free(new_mount_path);
 out:
     return ret;
 }
 
-/* Returns ERR_INVAL if `mountpath` is not a mount point. */
-[[nodiscard]] static int findmount(struct vfs_fscontext **out, char const *mountpath) {
+/* Returns ERR_INVAL if `mount_path` is not a mount point. */
+[[nodiscard]] static int findmount(struct vfs_fscontext **out, char const *mount_path) {
     int ret = 0;
-    char *newmountpath = nullptr;
-    ret = remove_rel_path(&newmountpath, mountpath);
+    char *new_mount_path = nullptr;
+    ret = remove_rel_path(&new_mount_path, mount_path);
     if (ret < 0) {
         goto out;
     }
     assert(s_mounts.front != nullptr);
-    struct vfs_fscontext *fscontext = nullptr;
+    struct vfs_fscontext *fs_context = nullptr;
     LIST_FOREACH(&s_mounts, mountnode) {
         struct vfs_fscontext *entry = mountnode->data;
         assert(entry);
-        if (kstrcmp(entry->mount_path, newmountpath) == 0) {
-            fscontext = entry;
+        if (kstrcmp(entry->mount_path, new_mount_path) == 0) {
+            fs_context = entry;
             break;
         }
     }
-    if (fscontext == nullptr) {
+    if (fs_context == nullptr) {
         ret = -EINVAL;
         goto out;
     }
-    *out = fscontext;
+    *out = fs_context;
 out:
-    heap_free(newmountpath);
+    heap_free(new_mount_path);
     return ret;
 }
 
-[[nodiscard]] int vfs_mount(char const *fstype, struct ldisk *disk, char const *mountpath) {
+[[nodiscard]] int vfs_mount(char const *fstype, struct ldisk *disk, char const *mount_path) {
     int ret = -ENODEV;
     if (fstype == nullptr) {
         /* Try all possible filesystems */
         LIST_FOREACH(&s_fstypes, fstypenode) {
-            ret = mount(fstypenode->data, disk, mountpath);
+            ret = mount(fstypenode->data, disk, mount_path);
             if ((ret < 0) && (ret != -EINVAL)) {
                 /* If it was EINVAL, that's probably wrong filesystem type. For  others, abort and report the error. */
                 goto out;
@@ -192,7 +192,7 @@ out:
             ret = -ENODEV;
             goto out;
         }
-        ret = mount(fstyperesult, disk, mountpath);
+        ret = mount(fstyperesult, disk, mount_path);
         if (ret < 0) {
             goto out;
         }
@@ -201,19 +201,19 @@ out:
     return ret;
 }
 
-[[nodiscard]] int vfs_umount(char const *mountpath) {
+[[nodiscard]] int vfs_umount(char const *mount_path) {
     int ret = 0;
-    struct vfs_fscontext *fscontext;
-    ret = findmount(&fscontext, mountpath);
+    struct vfs_fscontext *fs_context;
+    ret = findmount(&fs_context, mount_path);
     if (ret < 0) {
         goto out;
     }
-    char *contextmountpath = fscontext->mount_path;
-    ret = fscontext->fstype->ops->umount(fscontext);
+    char *context_mount_path = fs_context->mount_path;
+    ret = fs_context->fstype->ops->umount(fs_context);
     if (ret < 0) {
         goto out;
     }
-    heap_free(contextmountpath);
+    heap_free(context_mount_path);
 out:
     return ret;
 }
@@ -247,7 +247,7 @@ void vfs_mount_root(void) {
 
 [[nodiscard]] static int resolve_path(
     char const *path,
-    void (*callback)(struct vfs_fscontext *fscontext, char const *path, void *data),
+    void (*callback)(struct vfs_fscontext *fs_context, char const *path, void *data),
     void *data) {
     int ret = 0;
     char *newpath = nullptr;
@@ -285,12 +285,12 @@ struct openfilecontext {
     int ret;
 };
 
-static void resolve_path_callback_open_file(struct vfs_fscontext *fscontext, char const *path, void *data) {
+static void resolve_path_callback_open_file(struct vfs_fscontext *fs_context, char const *path, void *data) {
     struct openfilecontext *context = data;
-    if (fscontext->fstype->ops->open == nullptr) {
+    if (fs_context->fstype->ops->open == nullptr) {
         context->ret = -ENOENT;
     } else {
-        context->ret = fscontext->fstype->ops->open(&context->fdresult, fscontext, path, context->flags);
+        context->ret = fs_context->fstype->ops->open(&context->fdresult, fs_context, path, context->flags);
     }
 }
 
@@ -343,20 +343,20 @@ int vfs_open_directory(DIR **out, char const *path) {
     if (dir == nullptr) {
         return -EBADF;
     }
-    if (dir->fscontext->fstype->ops->close_directory == nullptr) {
+    if (dir->fs_context->fstype->ops->close_directory == nullptr) {
         return -EBADF;
     }
-    return dir->fscontext->fstype->ops->close_directory(dir);
+    return dir->fs_context->fstype->ops->close_directory(dir);
 }
 
 [[nodiscard]] int vfs_read_directory(struct dirent *out, DIR *dir) {
     if (dir == nullptr) {
         return -EBADF;
     }
-    if (dir->fscontext->fstype->ops->read_directory == nullptr) {
+    if (dir->fs_context->fstype->ops->read_directory == nullptr) {
         return -EBADF;
     }
-    return dir->fscontext->fstype->ops->read_directory(out, dir);
+    return dir->fs_context->fstype->ops->read_directory(out, dir);
 }
 
 [[nodiscard]] ssize_t vfs_read_file(struct file *fd, void *buf, size_t len) {

@@ -2,7 +2,7 @@
 #include <kernel/lib/diagnostics.h>
 
 struct mutex {
-    struct source_location locksource;
+    struct source_location lock_source;
     _Atomic bool locked;
 };
 

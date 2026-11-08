@@ -9,7 +9,7 @@ struct thread;
 
 struct sched_queue {
     struct list_node node;
-    /* Lower value -> Higher priority (Works similiarly to UNIX niceness value) */
+    /* Lower value -> Higher priority (Works similarly to UNIX niceness value) */
     int8_t priority;
     size_t opportunities;
     struct list threads;
@@ -25,7 +25,7 @@ struct sched_queue {
  * memory.
  */
 void sched_print_queues(void);
-void sched_wait_mutex(struct mutex *mutex, struct source_location const *locksource);
+void sched_wait_mutex(struct mutex *mutex, struct source_location const *lock_source);
 [[nodiscard]] int sched_queue(struct thread *thread);
 void sched_schedule(void);
 void sched_init_boot_thread(void);

@@ -46,7 +46,7 @@
     (RWMOUNT_FEATUREFLAG_SPARSE_SUPERBLOCK_AND_GDTABLE | \
      RWMOUNT_FEATUREFLAG_64BIT_FILE_SIZE)
 
-struct fscontext {
+struct fs_context {
     /***************************************************************************
      * Superblock
      **************************************************************************/
@@ -130,7 +130,7 @@ struct ino_context {
     uint16_t uid;
     uint16_t gid;
 
-    struct fscontext *fs;
+    struct fs_context *fs;
     uint32_t current_block_addr;
     size_t next_direct_ptr_index;
     size_t cnt;
@@ -155,7 +155,7 @@ struct ino_context {
 #define INODE_TYPE_UNIX_SOCKET 0xc000
 
 /* `buf` must be able to hold `blkcount * self->blocksize` bytes. */
-[[nodiscard]] static int read_blocks(struct fscontext *self, void *buf, uint32_t block_addr, blkcnt_t blkcount) {
+[[nodiscard]] static int read_blocks(struct fs_context *self, void *buf, uint32_t block_addr, blkcnt_t blkcount) {
     int ret = 0;
     /* TODO: support cases where self->blocksize < self->disk->physdisk->blocksize */
     assert((self->blocksize % self->disk->physdisk->block_size) == 0);
@@ -171,7 +171,7 @@ out:
 }
 
 /* Returns nullptr when there's not enough memory. */
-[[nodiscard]] static uint8_t *alloc_block_buf(struct fscontext *self, blkcnt_t count, uint8_t flags) {
+[[nodiscard]] static uint8_t *alloc_block_buf(struct fs_context *self, blkcnt_t count, uint8_t flags) {
     uint8_t *buf = heap_calloc(count, self->blocksize, flags);
     if (buf == nullptr) {
         return nullptr;
@@ -179,7 +179,7 @@ out:
     return buf;
 }
 
-[[nodiscard]] static int readblocks_alloc(uint8_t **out, struct fscontext *self, uint32_t block_addr, blkcnt_t block_count) {
+[[nodiscard]] static int readblocks_alloc(uint8_t **out, struct fs_context *self, uint32_t block_addr, blkcnt_t block_count) {
     int ret;
     uint8_t *buf = alloc_block_buf(self, block_count, 0);
     if (buf == nullptr) {
@@ -198,7 +198,7 @@ out:
     return ret;
 }
 
-[[nodiscard]] static int read_block_group_descriptor(struct block_group_descriptor *out, struct fscontext *self, uint32_t block_group) {
+[[nodiscard]] static int read_block_group_descriptor(struct block_group_descriptor *out, struct fs_context *self, uint32_t block_group) {
     int ret;
     enum {
         DESCRIPTOR_SIZE = 32
@@ -229,11 +229,11 @@ out:
     return ret;
 }
 
-static uint32_t block_group_of_inode(struct fscontext *self, ino_t inodeaddr) {
+static uint32_t block_group_of_inode(struct fs_context *self, ino_t inodeaddr) {
     return (inodeaddr - 1) / self->inodes_in_block_group;
 }
 
-[[nodiscard]] static int locate_inode(uint32_t *blk_out, off_t *off_out, struct fscontext *self, ino_t inodeaddr) {
+[[nodiscard]] static int locate_inode(uint32_t *blk_out, off_t *off_out, struct fs_context *self, ino_t inodeaddr) {
     int ret = 0;
     struct block_group_descriptor blkgroup;
     ret = read_block_group_descriptor(&blkgroup, self, block_group_of_inode(self, inodeaddr));
@@ -672,7 +672,7 @@ out:
     return ret;
 }
 
-[[nodiscard]] static int openinode(struct ino_context *out, struct fscontext *self, ino_t inode) {
+[[nodiscard]] static int openinode(struct ino_context *out, struct fs_context *self, ino_t inode) {
     int ret = 0;
     uint32_t block_addr;
     off_t offset;
@@ -787,7 +787,7 @@ out:
     return ret;
 }
 
-[[nodiscard]] static int open_directory(DIR **dir_out, struct fscontext *self, ino_t inode) {
+[[nodiscard]] static int open_directory(DIR **dir_out, struct fs_context *self, ino_t inode) {
     int ret = 0;
     *dir_out = nullptr;
     struct directory *dir = heap_alloc(sizeof(*dir), HEAP_FLAG_ZEROMEMORY);
@@ -804,7 +804,7 @@ out:
         goto fail_after_open;
     }
     dir->dir.data = dir;
-    dir->dir.fscontext = &self->vfs_fscontext;
+    dir->dir.fs_context = &self->vfs_fscontext;
     *dir_out = &dir->dir;
     goto out;
 fail_after_open:
@@ -825,7 +825,7 @@ static void close_directory(DIR *self) {
     heap_free(dir);
 }
 
-[[nodiscard]] static int openfile(struct ino_context *out, struct fscontext *self, ino_t inode) {
+[[nodiscard]] static int openfile(struct ino_context *out, struct fs_context *self, ino_t inode) {
     int ret;
     ret = openinode(out, self, inode);
     assert(ret != -ENOENT);
@@ -851,7 +851,7 @@ static void closefile(struct ino_context *self) {
     closeinode(self);
 }
 
-[[nodiscard]] static int resolve_path(ino_t *ino_out, struct fscontext *self, ino_t parent, char const *path) {
+[[nodiscard]] static int resolve_path(ino_t *ino_out, struct fs_context *self, ino_t parent, char const *path) {
     int ret = 0;
     DIR *dir;
     ino_t current_ino = parent;
@@ -956,7 +956,7 @@ static struct file_ops const FD_OPS = {
 [[nodiscard]] static int vfs_op_mount(struct vfs_fscontext **out, struct ldisk *disk) {
     int ret = 0;
     uint8_t superblk[1024];
-    struct fscontext *context = heap_alloc(sizeof(*context), HEAP_FLAG_ZEROMEMORY);
+    struct fs_context *context = heap_alloc(sizeof(*context), HEAP_FLAG_ZEROMEMORY);
     /* Read superblock ********************************************************/
     {
         assert(1024 % disk->physdisk->block_size == 0);
@@ -1102,14 +1102,14 @@ out:
 [[nodiscard]] static int vfs_op_open(struct file **out, struct vfs_fscontext *self, char const *path, int flags) {
     int ret;
     ino_t inode;
-    struct fscontext *fscontext = self->data;
+    struct fs_context *fs_context = self->data;
     (void)flags;
     struct openfdcontext *fdcontext = heap_alloc(sizeof(*fdcontext), HEAP_FLAG_ZEROMEMORY);
-    ret = resolve_path(&inode, fscontext, INODE_ROOTDIRECTORY, path);
+    ret = resolve_path(&inode, fs_context, INODE_ROOTDIRECTORY, path);
     if (ret < 0) {
         goto fail_after_alloc;
     }
-    ret = openfile(&fdcontext->inocontext, fscontext, inode);
+    ret = openfile(&fdcontext->inocontext, fs_context, inode);
     if (ret < 0) {
         goto fail_after_alloc;
     }
@@ -1130,12 +1130,12 @@ out:
 [[nodiscard]] static int vfs_op_opendir(DIR **out, struct vfs_fscontext *self, char const *path) {
     int ret;
     ino_t inode;
-    struct fscontext *fscontext = self->data;
-    ret = resolve_path(&inode, fscontext, INODE_ROOTDIRECTORY, path);
+    struct fs_context *fs_context = self->data;
+    ret = resolve_path(&inode, fs_context, INODE_ROOTDIRECTORY, path);
     if (ret < 0) {
         goto fail;
     }
-    ret = open_directory(out, fscontext, inode);
+    ret = open_directory(out, fs_context, inode);
     if (ret < 0) {
         goto fail;
     }

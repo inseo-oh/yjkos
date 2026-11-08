@@ -143,15 +143,15 @@ static struct thread *pick_next_task_from_mutex_waitlist(void) {
 
     LIST_FOREACH(&s_mutexwaitthreads, threadnode) {
         struct thread *thread = threadnode->data;
-        assert(thread->waitingmutex != nullptr);
-        if (__mutex_try_lock(thread->waitingmutex, thread->desired_locksource)) {
-            list_remove_node(&s_mutexwaitthreads, &thread->sched_listnode);
+        assert(thread->waiting_mutex != nullptr);
+        if (__mutex_try_lock(thread->waiting_mutex, thread->desired_lock_source)) {
+            list_remove_node(&s_mutexwaitthreads, &thread->sched_list_node);
             result = thread;
             if (result->shutdown) {
                 co_printf("sched: thread is about to shutdown - unlocking mutex\n");
-                mutex_unlock(thread->waitingmutex);
+                mutex_unlock(thread->waiting_mutex);
             }
-            thread->waitingmutex = nullptr;
+            thread->waiting_mutex = nullptr;
             /*
              * Since the list was mutated inside loop, we must get out of
              * here
@@ -203,24 +203,24 @@ void sched_print_queues(void) {
     }
 }
 
-void sched_wait_mutex(struct mutex *mutex, struct source_location const *locksource) {
+void sched_wait_mutex(struct mutex *mutex, struct source_location const *lock_source) {
     assert(mutex->locked);
     bool prev_interrupts = arch_irq_disable();
-    vmemcpy(&s_runningthread->desired_locksource, locksource, sizeof(*locksource));
+    vmemcpy(&s_runningthread->desired_lock_source, lock_source, sizeof(*lock_source));
     struct thread *nextthread = pick_next_task();
     if (nextthread == nullptr) {
         co_printf("sched: WARNING: there is no thread to wait for mutex\n");
-        co_printf("mutex is currently locked by %s:%d (%s)\n", mutex->locksource.filename, mutex->locksource.line, mutex->locksource.function);
-        co_printf("lock requested by %s:%d (%s)\n", locksource->filename, locksource->line, locksource->function);
+        co_printf("mutex is currently locked by %s:%d (%s)\n", mutex->lock_source.filename, mutex->lock_source.line, mutex->lock_source.function);
+        co_printf("lock requested by %s:%d (%s)\n", lock_source->filename, lock_source->line, lock_source->function);
         sched_print_queues();
         while (1) {
         }
         goto out;
     }
     assert(s_runningthread != nullptr);
-    assert(s_runningthread->waitingmutex == nullptr);
-    s_runningthread->waitingmutex = mutex;
-    list_insert_front(&s_mutexwaitthreads, &s_runningthread->sched_listnode, s_runningthread);
+    assert(s_runningthread->waiting_mutex == nullptr);
+    s_runningthread->waiting_mutex = mutex;
+    list_insert_front(&s_mutexwaitthreads, &s_runningthread->sched_list_node, s_runningthread);
     struct thread *oldthread = s_runningthread;
     assert(nextthread != oldthread);
     s_runningthread = nextthread;
@@ -237,7 +237,7 @@ out:
         ret = -ENOMEM;
         goto out;
     }
-    list_insert_front(&queue->threads, &thread->sched_listnode, thread);
+    list_insert_front(&queue->threads, &thread->sched_list_node, thread);
     goto out;
 out:
     arch_irq_restore(prev_interrupts);

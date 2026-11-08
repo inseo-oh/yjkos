@@ -25,7 +25,7 @@ static bool const CONFIG_PRINT_PAGE_FAULTS = false;
 
 /******************************************************************************/
 
-struct uncommited_object {
+struct uncommitted_object {
     struct list_node node;
     struct vmm_object *object;
     struct bitmap bitmap;
@@ -58,7 +58,7 @@ static struct vm_object *take_object(struct address_space *self, struct objectgr
 #endif
 
 /*
- * Finds the first VM object with given minium size.
+ * Finds the first VM object with given minimum size.
  */
 #ifdef NEW_VMM
 static struct vmm_object *take_object_with_min_size(struct vmm_address_space *self, size_t page_count) {
@@ -137,7 +137,7 @@ out:
 }
 #else
 /*
- * Finds the first VM object with given minium size.
+ * Finds the first VM object with given minimum size.
  */
 static struct vm_object *take_object_with_min_size(struct address_space *self, size_t page_count) {
     assert(page_count != 0);
@@ -310,14 +310,14 @@ static struct vmm_object *create_object(struct vmm_address_space *self, void *st
 }
 
 /*
- * `object` is only used to store pointer to the uncommitedobject, so it doesn't have to be initialized.
+ * `object` is only used to store a pointer to the uncommitted_object, so it doesn't have to be initialized.
  *
  * Returns nullptr on allocation failure.
  */
-static struct uncommited_object *create_uncommited_object(struct vmm_object *object, size_t page_count) {
+static struct uncommitted_object *create_uncommitted_object(struct vmm_object *object, size_t page_count) {
     size_t wordcount = bitmap_needed_word_count(page_count);
-    size_t size = sizeof(struct uncommited_object) + (wordcount * sizeof(UINT));
-    struct uncommited_object *uobject = heap_alloc(size, HEAP_FLAG_ZEROMEMORY);
+    size_t size = sizeof(struct uncommitted_object) + (wordcount * sizeof(UINT));
+    struct uncommitted_object *uobject = heap_alloc(size, HEAP_FLAG_ZEROMEMORY);
     if (uobject == nullptr) {
         return nullptr;
     }
@@ -331,10 +331,10 @@ static struct uncommited_object *create_uncommited_object(struct vmm_object *obj
 /*
  * Returns nullptr if not found.
  */
-static struct uncommited_object *find_object_in_uncommited(struct vmm_address_space *self, void *ptr) {
+static struct uncommitted_object *find_object_in_uncommitted(struct vmm_address_space *self, void *ptr) {
     void *page_base = align_ptr_down(ptr, ARCH_PAGESIZE);
-    LIST_FOREACH(&self->uncommited_objects, object_node) {
-        struct uncommited_object *uobject = object_node->data;
+    LIST_FOREACH(&self->uncommitted_objects, object_node) {
+        struct uncommitted_object *uobject = object_node->data;
         assert(uobject != nullptr);
         if (((uintptr_t)uobject->object->start <= (uintptr_t)page_base) &&
             ((uintptr_t)page_base <= (uintptr_t)uobject->object->end)) {
@@ -403,7 +403,7 @@ void vmm_deinit_address_space(struct address_space *self) {
      * (It's a good idea to avoid undoing take_object~, because that undo operation can technically also fail)
      */
     struct vmm_object *newobject = create_object(self, 0, 0, phys_base, mapflags);
-    struct uncommited_object *uobject = create_uncommited_object(newobject, page_count);
+    struct uncommitted_object *uobject = create_uncommitted_object(newobject, page_count);
     oldobject = take_object_with_min_size(self, page_count);
     if ((newobject == nullptr) || (oldobject == nullptr)) {
         goto fail_oom;
@@ -424,7 +424,7 @@ void vmm_deinit_address_space(struct address_space *self) {
         }
     }
     oldobject = nullptr;
-    list_insert_back(&self->uncommited_objects, &uobject->node, uobject);
+    list_insert_back(&self->uncommitted_objects, &uobject->node, uobject);
     goto out;
 fail_oom:
     heap_free(uobject);
@@ -459,7 +459,7 @@ out:
     struct vmm_object *lobject = nullptr;
     struct vmm_object *newobject = create_object(self, 0, 0, phys_base, mapflags);
     struct vmm_object *rightobject = create_object(self, 0, 0, VMM_PHYSADDR_NOMAP, 0);
-    struct uncommited_object *uobject = create_uncommited_object(newobject, page_count);
+    struct uncommitted_object *uobject = create_uncommitted_object(newobject, page_count);
     if ((newobject == nullptr) || (rightobject == nullptr) || (uobject == nullptr)) {
         goto fail_oom;
     }
@@ -499,7 +499,7 @@ out:
         }
     }
     rightobject = nullptr;
-    list_insert_back(&self->uncommited_objects, &uobject->node, uobject);
+    list_insert_back(&self->uncommitted_objects, &uobject->node, uobject);
     goto out;
 fail_oom:
     heap_free(uobject);
@@ -515,13 +515,13 @@ out:
 
 void vmm_free(struct vmm_object *object) {
     bool prev_interrupts = arch_irq_disable();
-    /* Remove from uncommited memory list *************************************/
-    struct uncommited_object *uobject = find_object_in_uncommited(object->address_space, object->start);
+    /* Remove from uncommitted memory list *************************************/
+    struct uncommitted_object *uobject = find_object_in_uncommitted(object->address_space, object->start);
     if (uobject != nullptr) {
-        list_remove_node(&object->address_space->uncommited_objects, &uobject->node);
+        list_remove_node(&object->address_space->uncommitted_objects, &uobject->node);
         heap_free(uobject);
     }
-    /* Free commited physical pages and unmap it. *****************************/
+    /* Free committed physical pages and unmap it. *****************************/
     for (char *ptr = object->start; (uintptr_t)ptr <= (uintptr_t)object->end; ptr += ARCH_PAGESIZE) {
         PHYSPTR physaddr;
         if (arch_mmu_virtual_to_physical(&physaddr, ptr) == 0) {
@@ -530,8 +530,8 @@ void vmm_free(struct vmm_object *object) {
             }
             int ret = arch_mmu_unmap(ptr, 1);
             if (ret < 0) {
-                co_printf("vmm: commited page %p doesn't exist?\n", ptr);
-                panic("failed to unmap commited pages");
+                co_printf("vmm: committed page %p doesn't exist?\n", ptr);
+                panic("failed to unmap committed pages");
             }
         }
     }
@@ -619,27 +619,27 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
         goto realfault;
     }
 
-    /* See if it's uncommited object *****************************************/
+    /* See if it's an uncommitted object *************************************/
     struct vmm_address_space *address_space = vmm_get_address_space_of(page_base);
     if (address_space == nullptr) {
         /* We don't know what this address is. */
         goto nonpresent;
     }
 
-    struct uncommited_object *uobject = find_object_in_uncommited(address_space, ptr);
+    struct uncommitted_object *uobject = find_object_in_uncommitted(address_space, ptr);
     if (uobject == nullptr) {
-        /* Not part of an uncommited object. */
+        /* Not part of an uncommitted object. */
         goto nonpresent;
     }
 
     long page_index = (long)(((uintptr_t)page_base - (uintptr_t)uobject->object->start) / ARCH_PAGESIZE);
     if (!bitmap_is_bit_set(&uobject->bitmap, page_index)) {
-        /* Already commited page...? */
-        co_printf("non-present page %p(base: %p) but it's already commited. WTF?\n", ptr, page_base);
-        panic("non-present page on already commited page");
+        /* Already committed page...? */
+        co_printf("non-present page %p(base: %p) but it's already committed. WTF?\n", ptr, page_base);
+        panic("non-present page on already committed page");
     }
 
-    /* It is uncommited object *************************************************/
+    /* It is an uncommitted object *********************************************/
     bitmap_clear_bit(&uobject->bitmap, page_index);
     size_t page_count = 1;
     if (uobject->object->phys_base != VMM_PHYSADDR_NOMAP) {
@@ -657,7 +657,7 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
         panic("failed to map allocated memory");
     }
     if (bitmap_find_first_set_bit(&uobject->bitmap, 0) < 0) {
-        list_remove_node(&uobject->object->address_space->uncommited_objects, &uobject->node);
+        list_remove_node(&uobject->object->address_space->uncommitted_objects, &uobject->node);
         heap_free(uobject);
     }
     return;

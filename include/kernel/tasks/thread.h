@@ -14,10 +14,10 @@ struct thread {
      * (e.g. Queued -> Queue's list, Waiting for mutex unlock -> Mutex wait
      * list)
      */
-    struct list_node sched_listnode;
+    struct list_node sched_list_node;
     struct arch_thread *arch_thread;
-    struct mutex *waitingmutex;
-    struct source_location desired_locksource;
+    struct mutex *waiting_mutex;
+    struct source_location desired_lock_source;
     int8_t priority;
     bool shutdown : 1;
 };
@@ -28,6 +28,6 @@ struct thread {
  *
  * Returns nullptr if there's not enough memory.
  */
-[[nodiscard]] struct thread *thread_create(size_t init_stacksize, void (*init_mainfunc)(void *), void *init_data);
+[[nodiscard]] struct thread *thread_create(size_t init_stack_size, void (*init_mainfunc)(void *), void *init_data);
 void thread_delete(struct thread *thread);
 void thread_switch(struct thread *from, struct thread *to);

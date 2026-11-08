@@ -14,7 +14,7 @@ void mutex_init(struct mutex *out) {
     if (!atomic_compare_exchange_strong_explicit(&self->locked, &expected, true, memory_order_acquire, memory_order_relaxed)) {
         return false;
     }
-    vmemcpy(&self->locksource, &loc, sizeof(self->locksource));
+    vmemcpy(&self->lock_source, &loc, sizeof(self->lock_source));
     return true;
 }
 
@@ -29,8 +29,8 @@ void __mutex_lock(struct mutex *self, struct source_location loc) {
 }
 
 void mutex_unlock(struct mutex *self) {
-    self->locksource.filename = nullptr;
-    self->locksource.function = nullptr;
-    self->locksource.line = 0;
+    self->lock_source.filename = nullptr;
+    self->lock_source.function = nullptr;
+    self->lock_source.line = 0;
     atomic_store_explicit(&self->locked, false, memory_order_release);
 }
