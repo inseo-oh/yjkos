@@ -40,15 +40,15 @@ struct kobject_ops test_ops;
 
     [[maybe_unused]] int ret_unused;
     struct kobject *root, *new1, *new2, *new3_auto;
-    ret_unused = kobject_create(&root, "root_object", 0, &test_ops);
+    ret_unused = kobject_create(&root, KOBJECT_TYPE_GENERIC, "root_object", 0, &test_ops);
     co_printf("object created [%s]\n", kobject_get_id(root));
-    ret_unused = kobject_create(&new1, "new_object_1", 0, &test_ops);
-    ret_unused = kobject_create(&new2, "new_object_2", 0, &test_ops);
+    ret_unused = kobject_create(&new1, KOBJECT_TYPE_GENERIC, "new_object_1", 0, &test_ops);
+    ret_unused = kobject_create(&new2, KOBJECT_TYPE_GENERIC, "new_object_2", 0, &test_ops);
     ret_unused = kobject_set_parent(new1, root);
     ret_unused = kobject_set_parent(new2, root);
     /* Add objects with auto-generated IDs */
     for (int i = 0; i < 100; i++) {
-        ret_unused = kobject_create(&new3_auto, NULL, 0, &test_ops);
+        ret_unused = kobject_create(&new3_auto, KOBJECT_TYPE_GENERIC, NULL, 0, &test_ops);
         ret_unused = kobject_set_parent(new3_auto, new2);
     }
 

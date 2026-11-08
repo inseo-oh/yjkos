@@ -74,7 +74,7 @@ static void dexit(int exitcode) {
 
 static char *dgetenv(char const *env) {
     /* STUB */
-    if (strcmp(env, "HOME") == 0) {
+    if (kstrcmp(env, "HOME") == 0) {
         return "/";
     }
     return nullptr;
