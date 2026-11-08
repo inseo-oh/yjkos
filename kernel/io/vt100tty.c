@@ -29,13 +29,13 @@ static void advanceline(struct vt100tty *self, bool wastextoverflow) {
             vmemcpy(dest, src, self->columns * sizeof(*self->chars));
             if (!hasscroll) {
                 for (int col = 0; col < self->columns; col++) {
-                    dest[col].need_supdate = true;
-                    src[col].need_supdate = true;
+                    dest[col].need_update = true;
+                    src[col].need_update = true;
                 }
             }
             self->lineinfos[destline].is_continuation = self->lineinfos[srcline].is_continuation;
             if (!hasscroll) {
-                self->lineinfos[destline].need_supdate = true;
+                self->lineinfos[destline].need_update = true;
             }
         }
         self->currentrow--;
@@ -46,9 +46,9 @@ static void advanceline(struct vt100tty *self, bool wastextoverflow) {
             struct vt100tty_char *dest = char_at(self, self->currentrow, 0);
             for (int col = 0; col < self->columns; col++) {
                 dest[col].chr = ' ';
-                dest[col].need_supdate = true;
+                dest[col].need_update = true;
             }
-            self->lineinfos[self->currentrow].need_supdate = true;
+            self->lineinfos[self->currentrow].need_update = true;
         }
     }
     self->lineinfos[0].is_continuation = false;
@@ -69,8 +69,8 @@ static void write_char(struct vt100tty *self, int chr) {
     }
     struct vt100tty_char *dest = char_at(self, self->currentrow, self->currentcolumn);
     dest->chr = (char)chr;
-    dest->need_supdate = true;
-    self->lineinfos[self->currentrow].need_supdate = true;
+    dest->need_update = true;
+    self->lineinfos[self->currentrow].need_update = true;
     self->currentcolumn++;
 }
 
@@ -113,7 +113,7 @@ static void stream_op_flush(struct stream *stream) {
     struct vt100tty *self = stream->data;
     self->ops->update_screen(self);
     for (int r = 0; r < self->rows; r++) {
-        self->lineinfos[self->currentrow].need_supdate = false;
+        self->lineinfos[self->currentrow].need_update = false;
     }
 }
 
@@ -135,9 +135,9 @@ void vt100tty_init(struct vt100tty *out, struct vt100tty_line_info *lineinfos, s
     for (int r = 0; r < out->rows; r++) {
         for (int c = 0; c < out->columns; c++) {
             char_at(out, r, c)->chr = ' ';
-            char_at(out, r, c)->need_supdate = true;
+            char_at(out, r, c)->need_update = true;
         }
-        out->lineinfos[r].need_supdate = true;
+        out->lineinfos[r].need_update = true;
     }
     co_set_primary_console(&out->stream);
 }

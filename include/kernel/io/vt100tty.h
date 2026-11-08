@@ -4,18 +4,18 @@
 
 struct vt100tty_char {
     char chr;
-    bool need_supdate : 1; /* Does this char need update? */
+    bool need_update : 1; /* Does this char need update? */
 };
 
 struct vt100tty_line_info {
     bool is_continuation : 1; /* Is this line continuation of the last line? */
-    bool need_supdate : 1;    /* Does this line need update? */
+    bool need_update : 1;    /* Does this line need update? */
 };
 
 struct vt100tty;
 
 struct vt100tty_ops {
-    /* NOTE: Callback must clear each character's `need_supdate` flag manually! */
+    /* NOTE: Callback must clear each character's `need_update` flag manually! */
     void (*update_screen)(struct vt100tty *self);
 
     /* Below is optional */

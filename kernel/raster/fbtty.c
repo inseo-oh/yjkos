@@ -17,15 +17,15 @@ static void vt100tty_op_updatescreen(struct vt100tty *self) {
     struct vt100tty_char *src = self->chars;
     for (int32_t row = 0; row < self->rows; row++) {
         for (int32_t col = 0; col < self->columns; col++, src++) {
-            if (src->need_supdate) {
+            if (src->need_update) {
                 if (writelen == 0) {
                     writepos = col;
                 }
                 s_linetempbuf[writelen] = src->chr;
-                src->need_supdate = false;
+                src->need_update = false;
                 writelen++;
             }
-            if ((!src->need_supdate || col == (self->columns - 1)) && (writelen != 0)) {
+            if ((!src->need_update || col == (self->columns - 1)) && (writelen != 0)) {
                 s_linetempbuf[writelen] = '\0';
                 int dest_x = writepos * psf_getwidth();
                 int dest_y = row * psf_getheight();
