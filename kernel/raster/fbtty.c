@@ -8,30 +8,30 @@
 #include <stdint.h>
 
 static struct vt100tty s_tty;
-static char *s_linetempbuf;
+static char *s_line_temp_buf;
 
 static void vt100tty_op_updatescreen(struct vt100tty *self) {
-    assert(s_linetempbuf);
-    int writepos = 0;
-    int writelen = 0;
+    assert(s_line_temp_buf);
+    int write_pos = 0;
+    int write_len = 0;
     struct vt100tty_char *src = self->chars;
     for (int32_t row = 0; row < self->rows; row++) {
         for (int32_t col = 0; col < self->columns; col++, src++) {
             if (src->need_update) {
-                if (writelen == 0) {
-                    writepos = col;
+                if (write_len == 0) {
+                    write_pos = col;
                 }
-                s_linetempbuf[writelen] = src->chr;
+                s_line_temp_buf[write_len] = src->chr;
                 src->need_update = false;
-                writelen++;
+                write_len++;
             }
-            if ((!src->need_update || col == (self->columns - 1)) && (writelen != 0)) {
-                s_linetempbuf[writelen] = '\0';
-                int dest_x = writepos * psf_getwidth();
+            if ((!src->need_update || col == (self->columns - 1)) && (write_len != 0)) {
+                s_line_temp_buf[write_len] = '\0';
+                int dest_x = write_pos * psf_getwidth();
                 int dest_y = row * psf_getheight();
-                fb_draw_rect(writelen * psf_getwidth(), psf_getheight(), dest_x, dest_y, black());
-                fb_draw_text(s_linetempbuf, dest_x, dest_y, white());
-                writelen = 0;
+                fb_draw_rect(write_len * psf_getwidth(), psf_getheight(), dest_x, dest_y, black());
+                fb_draw_text(s_line_temp_buf, dest_x, dest_y, white());
+                write_len = 0;
             }
         }
     }
@@ -55,8 +55,8 @@ void fbtty_init(void) {
     int32_t rows = fb_get_height() / psf_getheight();
     struct vt100tty_line_info *lineinfos = heap_calloc(sizeof(*lineinfos), rows, HEAP_FLAG_ZEROMEMORY);
     struct vt100tty_char *chars = heap_calloc(sizeof(*chars), columns * rows, HEAP_FLAG_ZEROMEMORY);
-    s_linetempbuf = heap_calloc(sizeof(*s_linetempbuf), columns + 1, HEAP_FLAG_ZEROMEMORY);
-    if ((lineinfos == nullptr) || (chars == nullptr) || (s_linetempbuf == nullptr)) {
+    s_line_temp_buf = heap_calloc(sizeof(*s_line_temp_buf), columns + 1, HEAP_FLAG_ZEROMEMORY);
+    if ((lineinfos == nullptr) || (chars == nullptr) || (s_line_temp_buf == nullptr)) {
         goto oom;
     }
     vt100tty_init(&s_tty, lineinfos, chars, &OPS, columns, rows);
@@ -65,5 +65,5 @@ oom:
     co_printf("fbtty: not enough memory to initialize\n");
     heap_free(lineinfos);
     heap_free(chars);
-    heap_free(s_linetempbuf);
+    heap_free(s_line_temp_buf);
 }

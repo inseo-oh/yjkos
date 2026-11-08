@@ -20,15 +20,15 @@ struct vsnprintf_stream {
 [[nodiscard]] static ssize_t vsnprintf_stream_op_write(struct stream *self, void *buf, size_t size) {
     assert(size < STREAM_MAX_TRANSFER_SIZE);
     struct vsnprintf_stream *stream = self->data;
-    size_t writelen = size;
-    if (stream->remaininglen < writelen) {
-        writelen = stream->remaininglen;
+    size_t write_len = size;
+    if (stream->remaininglen < write_len) {
+        write_len = stream->remaininglen;
     }
-    vmemcpy(stream->dest, buf, writelen);
-    stream->dest[writelen] = '\0';
-    stream->remaininglen -= writelen;
-    stream->dest += writelen;
-    return (ssize_t)writelen;
+    vmemcpy(stream->dest, buf, write_len);
+    stream->dest[write_len] = '\0';
+    stream->remaininglen -= write_len;
+    stream->dest += write_len;
+    return (ssize_t)write_len;
 }
 
 static const struct stream_ops VSNPRINTF_STREAM_OPS = {
