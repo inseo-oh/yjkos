@@ -27,10 +27,10 @@ static void vt100tty_op_updatescreen(struct vt100tty *self) {
             }
             if ((!src->need_supdate || col == (self->columns - 1)) && (writelen != 0)) {
                 s_linetempbuf[writelen] = '\0';
-                int destx = writepos * psf_getwidth();
-                int desty = row * psf_getheight();
-                fb_draw_rect(writelen * psf_getwidth(), psf_getheight(), destx, desty, black());
-                fb_draw_text(s_linetempbuf, destx, desty, white());
+                int dest_x = writepos * psf_getwidth();
+                int dest_y = row * psf_getheight();
+                fb_draw_rect(writelen * psf_getwidth(), psf_getheight(), dest_x, dest_y, black());
+                fb_draw_text(s_linetempbuf, dest_x, dest_y, white());
                 writelen = 0;
             }
         }

@@ -10,6 +10,7 @@
 #include <kernel/mem/heap.h>
 #include <kernel/mem/pmm.h>
 #include <kernel/mem/vmm.h>
+#include <kernel/raster/fb.h>
 #include <kernel/tasks/sched.h>
 #include <kernel/version.h>
 #include <stdalign.h>
@@ -22,6 +23,7 @@ struct kobject_ops test_ops;
     co_printf("%zu mibytes allocatable memory\n", pmm_get_total_mem_size() / (1024 * 1024));
 
     heap_expand();
+    fb_init_secondary_backbuffer();
     fsinit_init_all();
     shell_init();
     sched_init_boot_thread();
@@ -35,7 +37,7 @@ struct kobject_ops test_ops;
     co_printf("\n:: system is now mounting the root filesystem\n");
     vfs_mount_root();
 
-    windowd_start();
+    // windowd_start();
     co_ask_primary_console();
 
     [[maybe_unused]] int ret_unused;

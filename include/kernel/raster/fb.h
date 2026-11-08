@@ -9,15 +9,16 @@ FB_COLOR black(void);
 FB_COLOR white(void);
 
 void fb_draw_pixel(int x, int y, FB_COLOR color);
-void fb_draw_image(FB_COLOR *image, int width, int height, int pixels_per_line, int destx, int desty);
-void fb_draw_rect(int width, int height, int destx, int desty, FB_COLOR color);
-void fb_draw_text(char *text, int destx, int desty, FB_COLOR color);
+void fb_draw_image(FB_COLOR *image, int width, int height, int pixels_per_line, int dest_x, int dest_y);
+void fb_draw_rect(int width, int height, int dest_x, int dest_y, FB_COLOR color);
+void fb_draw_text(char *text, int dest_x, int dest_y, FB_COLOR color);
 extern void (*fb_update)(void);
 void fb_scroll(int scrolllen);
 
 int fb_get_width(void);
 int fb_get_height(void);
 
+void fb_init_secondary_backbuffer(void);
 void fb_init_rgb(
     int red_field_pos, int red_mask_size,
     int green_field_pos, int green_mask_size,
