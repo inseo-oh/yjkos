@@ -37,7 +37,7 @@ CFLAGS += -I$(PROJECTDIR)/include
 CFLAGS += -I$(PROJECTDIR)/include/kernel/lib/libc
 CFLAGS += -ffreestanding -fstack-protector-all
 CFLAGS += -Wno-error=unused-function -Wno-error=unused-const-variable -g 
-CFLAGS += -fsanitize=undefined
+# CFLAGS += -fsanitize=undefined
 CFLAGS += -DYJKERNEL_SOURCE
 CFLAGS += -O3 -fno-omit-frame-pointer
 
