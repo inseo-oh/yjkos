@@ -22,7 +22,6 @@ static void vt100tty_op_updatescreen(struct vt100tty *self) {
                     write_pos = col;
                 }
                 s_line_temp_buf[write_len] = src->chr;
-                src->need_update = false;
                 write_len++;
             }
             if ((!src->need_update || col == (self->columns - 1)) && (write_len != 0)) {
@@ -32,6 +31,9 @@ static void vt100tty_op_updatescreen(struct vt100tty *self) {
                 fb_draw_rect(write_len * psf_getwidth(), psf_getheight(), dest_x, dest_y, black());
                 fb_draw_text(s_line_temp_buf, dest_x, dest_y, white());
                 write_len = 0;
+            }
+            if (src->need_update) {
+                src->need_update = false;
             }
         }
     }
