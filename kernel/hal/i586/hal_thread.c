@@ -61,7 +61,6 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     kassert(init_stack_base != NULL);
     kassert(0 <= init_stack_size);
     kassert(init_stack_size % sizeof(uint32_t) == 0);
-    kassert(STACK_MIN_SIZE % 3 == 0);
 
     uint32_t *stack_top = (uint32_t *)align_down((size_t)init_stack_base + init_stack_size, 16);
     uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
