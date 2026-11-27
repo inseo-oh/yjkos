@@ -37,6 +37,9 @@ enum {
     STACK_IDX_EIP,           /* +32 <-- Where RET pops / IRET pop end */
     STACK_IDX_MAIN_RET_ADDR, /* +36                                   */
     STACK_IDX_MAIN_ARG0,     /* +40                                   */
+    STACK_IDX_PAD0,          /* +44                                   */
+    STACK_IDX_PAD1,          /* +48                                   */
+    STACK_IDX_PAD2,          /* +52                                   */
     STACK_ITEM_COUNT,
 };
 #define STACK_MIN_SIZE (STACK_ITEM_COUNT * sizeof(uint32_t))

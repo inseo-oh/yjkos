@@ -46,9 +46,10 @@ hal_i586_context_switch:
 	*       | EBP - 28 | Saved EDI
 	*/
 
-	/*      Load new stack */
+	/*      Save old stack and load new stack */
 	mov     8(%ebp), %ecx
-	mov     %ecx, %esp
+	mov     %esp, (%ecx)
+	mov     12(%ebp), %esp
 
 	/*
 	*       Current stack layout:
@@ -68,7 +69,7 @@ hal_i586_context_switch:
 	pop     %esi /* Restore ESI */
 	pop     %ebx /* Restore EBX */
 1:
-	cmpw    $1, (%ebp) /* restore_with_iret ? */
+	cmpw    $1, 16(%ebp) /* restore_with_iret ? */
 	je      1f
 	jmp     2f
 1:
