@@ -20,6 +20,7 @@ static HAL_SERIAL s_serial;
 
 __attribute__((noreturn)) void hal_i586_init(uint32_t mb_magic, PHYS_PTR mb_info_addr) {
     hal_serial_init(&s_serial, SERIAL_BAUD_RATE);
+    kprintf("\033[?7h"); /* Enable line-wrapping (Either QEUM or GRUB seems to disable this)*/
     hal_i586_mmu_init();
     hal_i586_mmu_write_protect_kernel_text();
     if (!(hal_i586_read_cr0() & (1 << 16))) {
