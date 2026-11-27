@@ -31,13 +31,13 @@ static void delete_object(VMM_OBJECT *object) {
     kfree(object);
 }
 
-static RESULT shrink_at_object_start(VMM_OBJECT *object, long new_size) {
-    new_size = object->size - new_size;
-    if (new_size < 0) {
+static RESULT shrink_at_object_start(VMM_OBJECT *object, long size) {
+    long size_diff = object->size - size;
+    if (size_diff < 0) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
-    object->base = (void *)((uintptr_t)object->base + new_size);
-    object->size = new_size;
+    object->base = (void *)((uintptr_t)object->base + size);
+    object->size = size_diff;
     return RESULT_OK;
 }
 static RESULT set_object_end(VMM_OBJECT *object, void *ptr) {
@@ -81,6 +81,15 @@ static void mark_page_committed(UNCOMMITTED_OBJECT *uobject, long page_index) {
 }
 static bool has_uncommitted_pages(UNCOMMITTED_OBJECT const *uobject) {
     return bitmap_find_first_set_bit(&uobject->bitmap, 0) != BITMAP_NOT_FOUND;
+}
+static bool get_uncommited_count(UNCOMMITTED_OBJECT const *uobject) {
+    long count = 0;
+    for (long i = 0; i < uobject->object->size / hal_mmu_page_size; i++) {
+        if (is_page_uncommitted(uobject, i)) {
+            count++;
+        }
+    }
+    return count;
 }
 
 static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object);
@@ -545,4 +554,68 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
         VMM_ADDRSPACE *addrspace = uobject->object->addrspace;
         remove_from_uncommitted_objects(addrspace, uobject);
     }
+}
+void vmm_show(void) {
+    VMM_ADDRSPACE *kas = vmm_kernel_addrspace();
+    kprintf("# Virtual memory information (Kernel address space)\n");
+    kprintf("\n");
+    kprintf("1. Unallocated virtual memory regions\n");
+    kprintf("| OBJECT     | BASE       | SIZE       | PAGES   |\n");
+    kprintf("+------------+------------+------------+---------+\n");
+    for (long i = 0; i < kas->avail_objects_len; i++) {
+        VMM_OBJECT *obj = &kas->avail_objects[i];
+        kprintf(
+            "| %#10lx | %#10lx | %7ldKiB | %7ld |\n",
+            (long)obj,
+            (long)obj->base,
+            (obj->size) / 1024,
+            (obj->size / hal_mmu_page_size));
+    }
+    kprintf("\n");
+    kprintf("2. Allocated virtual memory regions\n");
+    kprintf("| OBJECT     | PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | FLAGS |\n");
+    kprintf("+------------+------------+------------+------------+---------+-------+\n");
+    for (long i = 0; i < kas->allocated_objects_len; i++) {
+        VMM_OBJECT *obj = &kas->allocated_objects[i];
+        kprintf("| %#10lx ", (long)obj);
+        if (obj->phys_base.addr != VMM_OBJECT_NO_PHYS.addr) {
+            kprintf("| %#10lx ", (long)obj->phys_base.addr);
+        } else {
+            kprintf("| N/A        ");
+        }
+        kprintf(
+            "| %#10lx | %7ldKiB | %7ld | ",
+            (long)obj->base,
+            obj->size / 1024,
+            (obj->size / hal_mmu_page_size));
+        kprintf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        kprintf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
+        kprintf("    |\n");
+    }
+    kprintf("\n");
+    kprintf("3. Uncommited virtual memory regions\n");
+    kprintf("| PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | UNCOMMITED PAGES    | FLAGS |\n");
+    kprintf("+------------+------------+------------+---------+---------------------+-------+\n");
+    for (long i = 0; i < kas->uncommitted_objects_len; i++) {
+        UNCOMMITTED_OBJECT *uobj = &kas->uncommitted_objects[i];
+        VMM_OBJECT *obj = uobj->object;
+        long uncommited_count = get_uncommited_count(uobj);
+        if (obj->phys_base.addr != VMM_OBJECT_NO_PHYS.addr) {
+            kprintf("| %#10lx ", (long)obj->phys_base.addr);
+        } else {
+            kprintf("| N/A        ");
+        }
+        kprintf(
+            "| %#10lx | %7ldKiB | %7ld | %7ld(%7ldKiB) | ",
+            (long)obj->base,
+            obj->size / 1024,
+            (obj->size / hal_mmu_page_size),
+            uncommited_count,
+            (uncommited_count * hal_mmu_page_size) / 1024);
+        kprintf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        kprintf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
+        kprintf("    |\n");
+    }
+    kprintf("\n");
+    kprintf("FLAGS: W=Write, I=(cache)Inhibit\n");
 }
