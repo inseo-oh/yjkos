@@ -297,7 +297,7 @@ void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
     }
     kassert(!"allocation does not belong to any pool");
 }
-long pmm_get_total_mem_size() {
+long pmm_get_total_mem_size(void) {
     enter_critical_section();
     long page_count = 0;
     for (long i = 0; i < s_pools_len; i++) {
@@ -307,3 +307,4 @@ long pmm_get_total_mem_size() {
     leave_critical_section();
     return page_count * hal_mmu_page_size;
 }
+
