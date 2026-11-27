@@ -63,10 +63,10 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     kassert(init_stack_size % sizeof(uint32_t) == 0);
     kassert(STACK_MIN_SIZE % 3 == 0);
 
-    uint32_t *stack_bottom = (uint32_t *)align_up((size_t)init_stack_base, 16);
-    uint32_t *stack_top = &stack_bottom[STACK_ITEM_COUNT];
-    /* Make sure we have stack that's large enough */
-    kassert(init_stack_size <= (long)((size_t)stack_top - (size_t)init_stack_base));
+    uint32_t *stack_top = (uint32_t *)align_down((size_t)init_stack_base + init_stack_size, 16);
+    uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
+    /* Make sure the initial context fits in the allocated stack. */
+    kassert((size_t)init_stack_base <= (size_t)stack_bottom);
 
     stack_bottom[STACK_IDX_EDI] = 0;
     stack_bottom[STACK_IDX_ESI] = 0;
@@ -79,7 +79,7 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
     stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
-    thread->saved_esp = stack_top;
+    thread->saved_esp = stack_bottom;
     thread->restore_with_iret = is_user;
     *thread_out = thread;
     return RESULT_OK;
