@@ -45,6 +45,7 @@ qemu_args = [
     "-serial", "mon:stdio",
     "-serial", "tcp:0.0.0.0:6001,server,nowait",
     "-net", "none",
+    "-nographic",
 ]
 
 if qemu_add_args != None:

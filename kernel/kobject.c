@@ -1,184 +1,85 @@
-#include "kernel/io/co.h"
-#include <errno.h>
-#include <kernel/kobject.h>
-#include <kernel/lib/list.h>
-#include <kernel/lib/strutil.h>
-#include <kernel/mem/heap.h>
-#include <kernel/panic.h>
-#include <stddef.h>
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <kernel/hal.h>
+#include <kernel/kernel.h>
+#include <kernel/lib.h>
 #include <stdint.h>
 
-struct kobject {
-    struct kobject *parent;
-    struct kobject_ops const *ops;
-    struct list child_list;
-    uint32_t type;
-    char *id;
-    size_t ref_count;
-    struct list_node list_node;
-    max_align_t data[];
-};
+typedef struct {
+    HANDLE_TYPE type;
+    HANDLE handle;
+    void *data;
+} HANDLE_SLOT;
 
-const struct kobject_ops KOBJECT_OPS_EMPTY;
+static const HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
+static HANDLE_SLOT *s_slots;
+static long s_slots_len;
 
-int kobject_create(struct kobject **obj_out, uint32_t type, char const *id, size_t data_size, struct kobject_ops const *ops) {
-    struct kobject *obj = heap_alloc(sizeof(*obj) + data_size, HEAP_FLAG_ZEROMEMORY);
-    if (obj == nullptr) {
-        goto fail;
-    }
-    obj->type = type;
-    if (id != nullptr) {
-        /* Use provided ID. In this case, ID cannot start with 0(reserved for numeric IDs) */
-        obj->id = strdup(id);
-        if (obj->id == nullptr) {
-            goto fail;
+static HANDLE_SLOT *get_empty_slot(void) {
+    enter_critical_section();
+    HANDLE_SLOT *res_slot;
+    for (long i = 0; i < s_slots_len; i++) {
+        if (s_slots->type == EMPTY_OBJECT_TYPE) {
+            res_slot = &s_slots[i];
+            goto out;
         }
-        if ((obj->id[0] == '\0') || (('0' <= obj->id[0]) && (obj->id[0] <= '9'))) {
-            goto fail;
-        }
-    } else {
-        /*
-         * Generate numeric ID internally - by that I mean just using the address.
-         * Probably bad for security, but who cares?
-         */
-        uint32_t id = (uintptr_t)obj;
-        obj->id = heap_calloc(sizeof(char), 11, HEAP_FLAG_ZEROMEMORY);
-        if (obj->id == nullptr) {
-            goto fail;
-        }
-        obj->id[0] = '0' + ((id / 1'000'000'000) % 10);
-        obj->id[1] = '0' + ((id / 100'000'000) % 10);
-        obj->id[2] = '0' + ((id / 10'000'000) % 10);
-        obj->id[3] = '0' + ((id / 1'000'000) % 10);
-        obj->id[4] = '0' + ((id / 100'000) % 10);
-        obj->id[5] = '0' + ((id / 10'000) % 10);
-        obj->id[6] = '0' + ((id / 1'000) % 10);
-        obj->id[7] = '0' + ((id / 100) % 10);
-        obj->id[8] = '0' + ((id / 10) % 10);
-        obj->id[9] = '0' + ((id / 1) % 10);
     }
-    list_init(&obj->child_list);
-    obj->ops = ops;
-    obj->ref_count = 1;
-    goto out;
-fail:
-    if (obj != nullptr) {
-        heap_free(obj->id);
+    HANDLE_SLOT *new_slots = krealloc_array(s_slots, sizeof(*new_slots), s_slots_len + 1);
+    if (new_slots == NULL) {
+        /* TODO: Try to find other usable slots before returning NULL */
+        res_slot = NULL;
+        goto out;
     }
-    heap_free(obj);
+    s_slots = new_slots;
+    s_slots_len++;
+    HANDLE_SLOT *new_slot = &s_slots[s_slots_len - 1];
+    new_slot->type = EMPTY_OBJECT_TYPE;
+    res_slot = &s_slots[s_slots_len - 1];
 out:
-    *obj_out = obj;
-    return 0;
+    leave_critical_section();
+    return res_slot;
 }
-struct kobject *kobject_find_direct_child(struct kobject *obj, char const *id) {
-    if (obj == nullptr) {
-        return nullptr;
-    }
-    LIST_FOREACH(&obj->child_list, child_node) {
-        if (child_node == &obj->list_node) {
-            struct kobject *child = list_get_data_or_null(child_node);
-            if (kstrcmp(child->id, id) == 0) {
-                return child;
-            }
-        }
-    };
-    return nullptr;
-}
-int kobject_set_parent(struct kobject *obj, struct kobject *parent) {
-    if ((obj == nullptr) || (obj->parent == parent)) {
-        return 0;
-    }
-    /* Remove from old parent *************************************************/
-    if (obj->parent != nullptr) {
-        LIST_FOREACH(&obj->parent->child_list, child_node) {
-            if (child_node == &obj->list_node) {
-                list_remove_node(&obj->parent->child_list, &obj->list_node);
-            }
-        };
-    }
-    if (parent == nullptr) {
-        obj->parent = nullptr;
-        return 0;
-    }
-    /* Make sure the ID is unique within the parent ***************************/
-    if (kobject_find_direct_child(parent, obj->id) != nullptr) {
-        return -EEXIST;
-    }
-    /* Check if parent is child of the object *********************************/
-    {
-        struct kobject *curr_parent = parent->parent;
-        while (curr_parent != nullptr) {
-            if (curr_parent == obj) {
-                return -EEXIST;
-            }
-            curr_parent = curr_parent->parent;
+static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
+    enter_critical_section();
+    HANDLE_SLOT *res_slot = NULL;
+    for (long i = 0; i < s_slots_len; i++) {
+        if (s_slots[i].handle == handle) {
+            res_slot = &s_slots[i];
+            break;
         }
     }
-    /* Set parent *************************************************************/
-    obj->parent = parent;
-    kobject_ref(parent);
-    list_insert_back(&parent->child_list, &obj->list_node, obj);
-    return 0;
+    leave_critical_section();
+    return res_slot;
 }
 
-void kobject_ref(struct kobject *obj) {
-    if (obj == nullptr) {
+RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
+    HANDLE_SLOT *slot = get_empty_slot();
+    if (slot == NULL) {
+        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    slot->handle = ((uint32_t)(uintptr_t)slot) & ~0xf0000000;
+    slot->type = type;
+    slot->data = data;
+    *handle_out = slot->handle;
+    return RESULT_OK;
+}
+void handle_free(HANDLE handle) {
+    HANDLE_SLOT *slot = get_slot_by_handle(handle);
+    if (slot == NULL) {
+        kprintf("There is no such HANDLE %0lx", (long)handle);
         return;
     }
-    obj->ref_count++;
+    slot->type = EMPTY_OBJECT_TYPE;
+    slot->data = NULL;
 }
-void kobject_unref(struct kobject *obj) {
-    [[maybe_unused]] int ret_unused;
-
-    if (obj == nullptr) {
-        return;
-    }
-    obj->ref_count--;
-    if (obj->ref_count != 0) {
-        return;
-    }
-    /* Destroy object *********************************************************/
-    LIST_FOREACH(&obj->child_list, child_node) {
-        struct kobject *child = list_get_data_or_null(child_node);
-        kobject_unref(child);
-    }
-    ret_unused = kobject_set_parent(obj, nullptr);
-    if (obj->ops->deinit != nullptr) {
-        obj->ops->deinit(obj);
-    }
-
-    heap_free(obj);
+HANDLE_TYPE handle_type_of(HANDLE handle) {
+    HANDLE_SLOT *slot = get_slot_by_handle(handle);
+    return slot->type;
 }
-void *kobject_get_data(struct kobject *obj) {
-    return obj->data;
-}
-char const *kobject_get_id(struct kobject const *obj) {
-    return obj->id;
-}
-struct kobject *kobject_get_parent(struct kobject const *obj) {
-    return obj->parent;
-}
-bool kobject_check_type(struct kobject const *obj, uint32_t type) {
-    return obj->type == type;
-}
-
-static void print_tree(struct kobject const *obj, int indent) {
-    if (obj == nullptr) {
-        return;
-    }
-    for (int i = 0; i < indent; i++) {
-        co_put_char(' ');
-    }
-    co_printf("%s:", obj->id);
-    if (obj->child_list.front == nullptr) {
-        co_printf(" No children objects", obj->id);
-    }
-    co_printf("\n");
-    LIST_FOREACH(&obj->child_list, child_node) {
-        struct kobject *obj = list_get_data_or_null(child_node);
-        print_tree(obj, indent + 4);
-    };
-}
-void kobject_print_tree(struct kobject const *obj) {
-    print_tree(obj, 0);
+void *handle_get(HANDLE handle) {
+    HANDLE_SLOT *slot = get_slot_by_handle(handle);
+    return slot->data;
 }

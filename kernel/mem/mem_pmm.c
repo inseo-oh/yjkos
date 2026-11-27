@@ -1,0 +1,309 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <kernel/hal.h>
+#include <kernel/kernel.h>
+#include <kernel/lib.h>
+#include <kernel/mem.h>
+#include <stdint.h>
+
+/*
+ * Physical memory management is done using buddy allocation algorithm.
+ * There are several levels in metadata area, and each level corresponds to
+ * specific allocation size, which is also size of the block.
+ *
+ * If there are N pages:
+ * -    Level 0: Each block consists of N   pages, and the level has 1 page.
+ * -    Level 1: Each block consists of N/2 pages, and the level has 2 pages.
+ * -    Level 2: Each block consists of N/4 pages, and the level has 4 pages.
+ * - ...
+ * - Last level: Each block consists of 1   page,  and the level has N pages.
+ *
+ * Note that each level's single block at index M is the same as next level's
+ * two blocks at index (M * 2). In other words:
+ * Level 0 | 00000000 |
+ * Level 1 | 00001111 |
+ * Level 2 | 00112233 |
+ * Level 3 | 01234567 |
+ * ...
+ *
+ * Each block is either available(1) or not(0), and this info is stored in bitmap in the metadata area.
+ * Initially blocks at all levels are unavailable, except for the very first level.
+ * When allocating blocks, it first calculates right level for the given size, and then
+ * looks for the suitable block in that level.
+ * If it wasn't found, it keeps decreasing level until something is found. Then it splits blocks:
+ * 1. Mark the block as unavailable
+ * 2. Move to the next level, and mark corresponding blocks as available.
+ * 3. If we haven't reached the level for given size, go to 1.
+ *    (In this case we will use of the blocks we just marked as available above)
+ * 4. Return one of the blocks we made above(by marking it as unavilable).
+ *
+ * Deallocating works in reverse(who's surprised?).
+ * 1. Mark the block as available.
+ * 2. If neighbor block is also available, mark both blocks as unavailable, decrease level, and mark
+ *    the corresponding block as available.
+ * 3. Repeat 2 until neighbor is not marked as available, or there is no neighbor(i.e. The first level).
+ */
+
+typedef struct {
+    long page_count;
+    long bit_count;
+} PAGE_POOL_SIZES;
+
+static PAGE_POOL_SIZES calculate_page_pool_sizes(long page_count) {
+    kassert(page_count > 0);
+    long curr_page_count = page_count;
+    long result_page_count = 1;
+    long bit_count = 1;
+    long blocks = 1;
+    while (1 < curr_page_count) {
+        blocks *= 2;
+        bit_count += blocks;
+        curr_page_count /= 2;
+        result_page_count *= 2;
+    }
+    PAGE_POOL_SIZES res = {
+        .page_count = result_page_count,
+        .bit_count = bit_count,
+    };
+    return res;
+}
+static void bit_indices_range_for_level(long *start_out, long *end_out, long level) {
+    long curr_level = 0;
+    long block_in_level = 1;
+    long bit_offset = 0;
+    while (curr_level < level) {
+        bit_offset += block_in_level;
+        block_in_level *= 2;
+        curr_level += 1;
+    }
+    *start_out = bit_offset;
+    *end_out = bit_offset + block_in_level - 1;
+}
+static long bit_index_for_page_pool_block(long level, long block) {
+    long start, end;
+    bit_indices_range_for_level(&start, &end, level);
+    long blocks_in_level = end - start + 1;
+    kassert(block < blocks_in_level);
+    return start + block;
+}
+
+typedef struct {
+    BITMAP bitmap;
+    PHYS_PTR base;
+    long page_count;
+} PAGE_POOL;
+
+static long to_nearest_block_size(long page_count) {
+    /* Adjust page size to nearest 2^n */
+    long block_size = 1;
+    while (block_size < page_count) {
+        block_size *= 2;
+    }
+    return block_size;
+}
+static long pool_block_size_to_level(PAGE_POOL const *self, long size) {
+    long size_per_block = self->page_count;
+    long curr_level = 0;
+    while (size < size_per_block) {
+        curr_level += 1;
+        size_per_block /= 2;
+    }
+    return curr_level;
+}
+static RESULT pool_prepare_malloc(
+    long *block_size_out, long *wanted_level_out, long *found_level_out, long *found_block_index_out,
+    PAGE_POOL const *self, long page_count) {
+    kassert(page_count != 0);
+    long block_size = to_nearest_block_size(page_count);
+    if (self->page_count < block_size) {
+        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    long wanted_level = pool_block_size_to_level(self, block_size);
+    long found_level = wanted_level;
+    long found_block_index;
+    while (1) {
+        long bit_start, bit_end;
+        bit_indices_range_for_level(&bit_start, &bit_end, found_level);
+        long found_at = bitmap_find_set_bits(&self->bitmap, bit_start, 1);
+        if (found_at != BITMAP_NOT_FOUND && found_at <= bit_end) {
+            /* Found block */
+            found_block_index = found_at - bit_start;
+            break;
+        }
+        if (found_level == 0) {
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
+        found_level -= 1;
+    }
+    *block_size_out = block_size;
+    *wanted_level_out = wanted_level;
+    *found_level_out = found_level;
+    *found_block_index_out = found_block_index;
+    return RESULT_OK;
+}
+static RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
+    long block_size;
+    long wanted_level;
+    long found_level;
+    long found_block_index;
+    RESULT res = pool_prepare_malloc(&block_size, &wanted_level, &found_level, &found_block_index, self, page_count);
+    if (res != RESULT_OK) {
+        return res;
+    }
+    /* If we found block at lower level, split blocks until we reach there. */
+    long curr_level = found_level;
+    long curr_block_index = found_block_index;
+    while (curr_level < wanted_level) {
+        /* Mark current one as unavilable *************************************/
+        long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
+        bitmap_clear_bit(&self->bitmap, bit_index);
+        /* Mark upper block's second block as available. **********************/
+        /* (First block will be marked as unavailable next time, so don't touch that) */
+        bit_index = bit_index_for_page_pool_block(curr_level + 1, (curr_block_index * 2) + 1);
+        bitmap_set_bit(&self->bitmap, bit_index);
+        curr_level += 1;
+        curr_block_index *= 2;
+    }
+    /* Mark resulting block as unavailable ************************************/
+    long bit_index = bit_index_for_page_pool_block(wanted_level, curr_block_index);
+    bitmap_clear_bit(&self->bitmap, bit_index);
+
+    alloc_out->base.addr = self->base.addr + (block_size * curr_block_index * hal_mmu_page_size);
+    alloc_out->page_count = block_size;
+    return RESULT_OK;
+}
+static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
+    kassert(info->page_count > 0);
+    kassert(info->page_count <= self->page_count);
+    long offset = info->base.addr - self->base.addr;
+    long pool_size = self->page_count * hal_mmu_page_size;
+    long alloc_size = info->page_count * hal_mmu_page_size;
+    kassert(offset <= pool_size);
+    kassert(alloc_size <= pool_size - offset);
+    long block_size = info->page_count;
+    long curr_block_index = offset / alloc_size;
+    long curr_level = pool_block_size_to_level(self, block_size);
+    kassert(block_size <= self->page_count);
+
+    long level = curr_level;
+    long index = curr_block_index;
+    while (level > 0) {
+        level -= 1;
+        index /= 2;
+        /* Check if the block is already free in an ancestor */
+        long parent_bit = bit_index_for_page_pool_block(level, index);
+        kassert(!bitmap_is_bit_set(&self->bitmap, parent_bit));
+    }
+    while (1) {
+        /* Mark it as available ***********************************************/
+        long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
+        kassert(!bitmap_is_bit_set(&self->bitmap, bit_index));
+
+        bitmap_set_bit(&self->bitmap, bit_index);
+        if (curr_level == 0) {
+            /* No lower levels */
+            break;
+        }
+        /* See if neighbor block is also available ****************************/
+        long neighbor_bit_index = (curr_block_index % 2 == 0) ? (bit_index + 1) : (bit_index - 1);
+        if (!bitmap_is_bit_set(&self->bitmap, neighbor_bit_index)) {
+            /* Neighbor is in use; No further action is needed. */
+            break;
+        }
+        /* Combine with neighbor block, and move to lower level. **************/
+        bitmap_clear_bit(&self->bitmap, bit_index);
+        bitmap_clear_bit(&self->bitmap, neighbor_bit_index);
+        curr_level -= 1;
+        curr_block_index /= 2;
+    }
+}
+
+/******************************************************************************/
+
+static PAGE_POOL *s_pools;
+static long s_pools_len;
+
+RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
+    enter_critical_section();
+    kassert(page_count != 0);
+    kassert(base.addr % hal_mmu_page_size == 0);
+
+    PHYS_PTR curr_base = base;
+    long remaining_page_count = page_count;
+    while (remaining_page_count != 0) {
+        PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
+        long word_count = bitmap_needed_word_count(page_pool_sizes.bit_count);
+        uint32_t *bitmap_buf = kcalloc(sizeof(*bitmap_buf), word_count);
+        if (bitmap_buf == NULL) {
+            goto oom;
+        }
+        PAGE_POOL *new_pools = krealloc_array(s_pools, sizeof(*new_pools), s_pools_len + 1);
+        if (new_pools == NULL) {
+            goto oom;
+        }
+        s_pools = new_pools;
+        s_pools_len += 1;
+        BITMAP bitmap = {bitmap_buf, word_count};
+        bitmap_set_bit(&bitmap, 0);
+        s_pools[s_pools_len - 1].bitmap = bitmap;
+        s_pools[s_pools_len - 1].page_count = page_pool_sizes.page_count;
+        s_pools[s_pools_len - 1].base = curr_base;
+        long pool_size = page_pool_sizes.page_count * hal_mmu_page_size;
+        curr_base.addr = curr_base.addr + pool_size;
+        remaining_page_count -= page_pool_sizes.page_count;
+        continue;
+    oom:
+        kfree(bitmap_buf);
+        leave_critical_section();
+        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    leave_critical_section();
+    return RESULT_OK;
+}
+RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
+    enter_critical_section();
+    kassert(page_count != 0);
+    for (long i = 0; i < s_pools_len; i++) {
+        if (pool_malloc(alloc_out, &s_pools[i], page_count) == RESULT_OK) {
+            leave_critical_section();
+            return RESULT_OK;
+        }
+    }
+    leave_critical_section();
+    return RESULT_ERR_NOT_ENOUGH_MEMORY;
+}
+void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
+    enter_critical_section();
+    kassert(alloc->base.addr != 0);
+    kassert(alloc->page_count != 0);
+    for (long i = 0; i < s_pools_len; i++) {
+        PAGE_POOL *pool = &s_pools[i];
+        PHYS_PTR pool_data_start = pool->base;
+        PHYS_PTR pool_data_end = {pool_data_start.addr + (hal_mmu_page_size * pool->page_count) - 1};
+        if ((alloc->base.addr < pool_data_start.addr) || (pool_data_end.addr < alloc->base.addr)) {
+            continue;
+        }
+        long pool_size = pool->page_count * hal_mmu_page_size;
+        long alloc_size = alloc->page_count * hal_mmu_page_size;
+        long offset = alloc->base.addr - pool->base.addr;
+        kassert(offset < pool_size);
+        kassert(alloc_size <= pool_size - offset);
+        pool_free(pool, alloc);
+        leave_critical_section();
+        return;
+    }
+    kassert(!"allocation does not belong to any pool");
+}
+long pmm_get_total_mem_size() {
+    enter_critical_section();
+    long page_count = 0;
+    for (long i = 0; i < s_pools_len; i++) {
+        PAGE_POOL *pool = &s_pools[i];
+        page_count += pool->page_count;
+    }
+    leave_critical_section();
+    return page_count * hal_mmu_page_size;
+}
