@@ -22,9 +22,9 @@ void *insert_into_arraylist__(void *ptr, long insert_idx, void *list, long *list
     if (new_list == NULL) {
         return NULL;
     }
-    for (long i = insert_idx; i < *list_len; i++) {
-        long src_pos = i * item_size;
-        long dest_pos = (i + 1) * item_size;
+    for (long i = *list_len; insert_idx < i; i--) {
+        long src_pos = (i - 1) * item_size;
+        long dest_pos = i * item_size;
         kmemcpy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
     }
     kmemcpy(&((uint8_t *)new_list)[insert_idx * item_size], ptr, item_size);
