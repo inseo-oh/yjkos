@@ -141,21 +141,14 @@ static void reset_queues(void) {
     }
     leave_critical_section();
 }
-/* current_queue_index may be -1 if there's no current queue */
-static long find_next_queue_index(long start_index, long current_queue_index) {
+static long find_next_queue_index(long start_index) {
     enter_critical_section();
-    kassert(start_index != current_queue_index);
     long count = s_queues_len;
     long res_idx = -1;
     for (long i = 0; i < count; i++) {
         long index = (start_index + i) % count;
-        if (current_queue_index == index) {
-            res_idx = -1;
-            break;
-        }
         QUEUE const *queue = &s_queues[index];
-        if (
-            (queue->opportunities != 0 && !queue->threads_len)) {
+        if (queue->opportunities != 0 && 0 < queue->threads_len) {
             res_idx = index;
             break;
         }
@@ -181,10 +174,10 @@ static QUEUE *pick_next_queue(void) {
     if (0 <= curr_queue_index) {
         start_index = (curr_queue_index + 1) % queues_len;
     }
-    long res_idx = find_next_queue_index(start_index, curr_queue_index);
+    long res_idx = find_next_queue_index(start_index);
     if (res_idx == -1) {
         reset_queues();
-        res_idx = find_next_queue_index(start_index, curr_queue_index);
+        res_idx = find_next_queue_index(start_index);
     }
     if (res_idx == -1) {
         leave_critical_section();
@@ -269,7 +262,7 @@ void sched_queue(THREAD *thread) {
     QUEUE *queue = NULL;
     RESULT res = get_queue(&queue, thread->process->priority);
     kassert(res == RESULT_OK);
-    THREAD **new_threads = insert_into_arraylist(s_running_thread, 0, queue->threads, &queue->threads_len);
+    THREAD **new_threads = insert_into_arraylist(thread, 0, queue->threads, &queue->threads_len);
     kassert(new_threads != NULL);
     queue->threads = new_threads;
     leave_critical_section();
