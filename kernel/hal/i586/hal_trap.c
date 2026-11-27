@@ -11,17 +11,17 @@
 
 void hal_trap_dump_frame(HAL_TRAP_FRAME const *frame) {
     kprintf(
-        "eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx",
+        "eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx\n",
         (unsigned long)frame->eax, (unsigned long)frame->ebx,
         (unsigned long)frame->ecx, (unsigned long)frame->edx,
         (unsigned long)frame->esi, (unsigned long)frame->edi);
     kprintf(
-        "ebp=%08lx eip=%08lx efl=%08lx cs =%08lx ds =%08lx es =%08lx",
+        "ebp=%08lx eip=%08lx efl=%08lx cs =%08lx ds =%08lx es =%08lx\n",
         (unsigned long)frame->ebp, (unsigned long)frame->eip,
         (unsigned long)frame->eflags, (unsigned long)frame->cs,
         (unsigned long)frame->ds, (unsigned long)frame->es);
     kprintf(
-        "fs =%08lx gs =%08lx",
+        "fs =%08lx gs =%08lx\n",
         (unsigned long)frame->fs, (unsigned long)frame->gs);
 }
 
@@ -29,7 +29,7 @@ void hal_trap_dump_frame(HAL_TRAP_FRAME const *frame) {
 
 static void default_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     kprintf(
-        "fatal exception %d occured (error code %0lx)",
+        "fatal exception %d occured (error code %0lx)\n",
         trap_num, (unsigned long)frame->err_code);
     hal_trap_dump_frame(frame);
     hcf();
