@@ -42,7 +42,7 @@ CFLAGS += -O3 -fno-omit-frame-pointer
 CFLAGS += $(ARCH_CFLAGS)
 
 LINK_EXTRAFLAGS  = -Wno-error=stringop-overflow
-LINK_EXTRAFLAGS += -nostdlib -T $(PROJECTDIR)/support/build/link-$(ARCH).ld -lgcc
+LINK_EXTRAFLAGS += -nostdlib -T $(PROJECTDIR)/support/build/link-$(ARCH)-$(TYPE).ld -lgcc
 
 all: $(TARGET)
 
