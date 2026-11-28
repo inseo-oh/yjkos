@@ -7,7 +7,7 @@
 #include "../thirdparty/multiboot.h"
 
 #define MB_MAGIC      MULTIBOOT_HEADER_MAGIC
-#define MB_FLAGS      (MULTIBOOT_PAGE_ALIGN | MULTIBOOT_MEMORY_INFO | MULTIBOOT_VIDEO_MODE)
+#define MB_FLAGS      (MULTIBOOT_PAGE_ALIGN | MULTIBOOT_MEMORY_INFO)
 #define MB_CHECKSUM   -(MB_MAGIC + MB_FLAGS)
 
 /* Multiboot header */
@@ -16,13 +16,6 @@
 .long MB_MAGIC
 .long MB_FLAGS
 .long MB_CHECKSUM
-/* a.out kludge */
-.skip 160 /* Skip it */
-/* Video mode */
-.long 0   /* mode_type - Linear graphics mode */
-.long 0   /* width     - No preference */
-.long 0   /* height    - No preference */
-.long 0   /* depth     - No preference */
 
 /******************************************************************************/
 .section .text.init
