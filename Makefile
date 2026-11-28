@@ -14,6 +14,7 @@ prepare:
 
 kernel: prepare
 	@$(MAKE) -C src_kernel ARCH=$(ARCH) KDOOM=$(KDOOM)
+	@$(TOOLCHAIN_BINDIR)/grub-file --is-x86-multiboot $(BOOTROOT)/boot/yjkernel
 
 iso: prepare kernel
 	$(info [Target ISO]     $(ISO_NAME))

@@ -5,7 +5,6 @@ ifndef ARCH
 $(error ARCH is not set)
 endif
 
-PROJECTDIR       := $(CURDIR)/..
 TOOLCHAIN_BINDIR  = $(PROJECTDIR)/toolchain/bin
 OUTDIR            = $(PROJECTDIR)/out/$(ARCH)
 
@@ -66,7 +65,6 @@ $(OBJDIR)/%.o: %.S
 $(TARGET_NOSTRIP): prepare $(OBJS)
 	$(info [Target Kernel]  $(TARGET_NOSTRIP))
 	@$(CC) -o $(TARGET_NOSTRIP) $(OBJS) $(CFLAGS) $(LINK_EXTRAFLAGS)
-	@$(TOOLCHAIN_BINDIR)/grub-file --is-x86-multiboot $(TARGET_NOSTRIP)
 
 $(TARGET): $(TARGET_NOSTRIP)
 	$(info [Target Strip]   $(TARGET))
