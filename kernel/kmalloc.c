@@ -54,7 +54,6 @@ void *krealloc_array(void *ptr, long new_size, long new_elems) {
     }
     return krealloc(ptr, new_size * new_elems);
 }
-
 RESULT kmalloc_expand_heap(void) {
     enter_critical_section();
     long heap_size = pmm_get_total_mem_size(); /* TODO: Limit to certain size */
@@ -67,4 +66,11 @@ RESULT kmalloc_expand_heap(void) {
     heap_add_mem(&s_heap, object->base, heap_size);
     leave_critical_section();
     return RESULT_OK;
+}
+void kmalloc_show(void) {
+    kprintf("# Kmalloc heap status\n");
+    kprintf("\n");
+    kprintf("Page size       : %ld bytes\n", s_heap.page_size);
+    kprintf("Heap block size : %ld bytes\n", s_heap.block_size);
+    kprintf("Free block count: %ld blocks (%ldK)\n", s_heap.free_block_count, (s_heap.free_block_count * s_heap.block_size) / 1024);
 }

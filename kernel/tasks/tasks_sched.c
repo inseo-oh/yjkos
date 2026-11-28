@@ -311,3 +311,84 @@ void sched_init_initial_process(void) {
     kassert(res == RESULT_OK);
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
+
+static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
+    kprintf(
+        "|-+ Process %08lx [Addrspace %08lx, Priority %ld, RefCount %ld, Type %s]\n",
+        (long)(uintptr_t)process,
+        (long)(uintptr_t)process->addrspace,
+        (long)(uintptr_t)process->priority,
+        (long)(uintptr_t)process->ref_count,
+        process->addrspace->is_user ? "USER" : "KERNEL");
+    /* Show threads of this process */
+    for (long i = 0; i < threads_len; i++) {
+        THREAD *thread = threads[i];
+        if (thread->process != process) {
+            continue;
+        }
+        char const *status;
+        if (thread->shutdown) {
+            status = "SHUTDOWN";
+        } else if (thread->waiting_mutex != NULL) {
+            status = "MTX-WAIT";
+        } else if (thread == s_running_thread) {
+            status = "RUNNING";
+        } else {
+            status = "QUEUED";
+        }
+        kprintf(
+            "| |-- Thread %08lx [HALThread %08lx, StackObj %08lx, Status %s]\n",
+            (long)(uintptr_t)thread,
+            (long)(uintptr_t)thread->hal_thread,
+            (long)(uintptr_t)thread->stack_object,
+            status);
+        if (thread->waiting_mutex != NULL) {
+            kprintf(
+                "| |   > Mutex %08lx Lock requested by %s:%d (%s)\n",
+                (long)(uintptr_t)thread->waiting_mutex,
+                thread->waiting_mutex_requested_by.file_name,
+                thread->waiting_mutex_requested_by.line,
+                thread->waiting_mutex_requested_by.func_name);
+        }
+    }
+}
+void sched_show(void) {
+    enter_critical_section();
+    kprintf("# Scheduler information\n\n");
+    kprintf("1. Scheduler queues\n");
+    for (long i = 0; i < s_queues_len; i++) {
+        QUEUE *queue = s_queues[i];
+        kprintf(
+            "+ Queue %08lx [Opportunities %ld, Priority %ld, %ld Thread(s)]\n",
+            (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads_len);
+        /* Show processes using list of threads */
+        for (long i = 0; i < queue->threads_len; i++) {
+            PROCESS *process = queue->threads[i]->process;
+            bool found_same = false;
+            for (long j = 0; j < i; j++) {
+                if (queue->threads[j]->process == process) {
+                    found_same = true;
+                    continue;
+                }
+            }
+            if (found_same) {
+                continue;
+            }
+            show_process(process, queue->threads, queue->threads_len);
+        }
+        if (i + 1 < s_queues_len) {
+            kprintf("| |\n");
+        }
+    }
+    kprintf("\n");
+    kprintf("2. Running process\n");
+    show_process(s_running_thread->process, &s_running_thread, 1);
+    kprintf("\n");
+    kprintf("3. Processes containing mutex-wait threads\n");
+    for (long i = 0; i < s_mutex_wait_threads_len; i++) {
+        PROCESS *process = s_mutex_wait_threads[i]->process;
+        show_process(process, s_mutex_wait_threads, s_mutex_wait_threads_len);
+    }
+    kprintf("\n");
+    leave_critical_section();
+}

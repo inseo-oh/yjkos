@@ -53,5 +53,6 @@ void sched_wait_mutex(MUTEX *mutex, SOURCE_LOCATION const *lock_source);
 void sched_queue(THREAD *thread);
 void sched_schedule(void);
 void sched_init_initial_process(void);
+void sched_show(void);
 
 #endif

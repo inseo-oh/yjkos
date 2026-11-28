@@ -307,4 +307,17 @@ long pmm_get_total_mem_size(void) {
     leave_critical_section();
     return page_count * hal_mmu_page_size;
 }
-
+void pmm_show(void) {
+    kprintf("# Physical memory information\n");
+    kprintf("\n");
+    kprintf("| POOL       | BASE       | SIZE       | PAGES   |\n");
+    kprintf("+------------+------------+------------+---------+\n");
+    for (long i = 0; i < s_pools_len; i++) {
+        PAGE_POOL *pool = &s_pools[i];
+        uintptr_t base = pool->base.addr;
+        kprintf("| %#10lx | %#10lx | %7ldKiB | %7ld |\n", (long)(uintptr_t)pool, (long)base, (pool->page_count * hal_mmu_page_size) / 1024, pool->page_count);
+    }
+    kprintf("\n");
+    kprintf("Total memory is around %ldMiB\n", (long)pmm_get_total_mem_size() / (1024 * 1024));
+    kprintf("(Not including memory used for kernel image or computer itself)\n");
+}

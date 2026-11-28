@@ -6,6 +6,7 @@
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
 #include <kernel/mem.h>
+#include <stdint.h>
 
 typedef struct {
     TRAP_CALLBACK **callbacks;
@@ -36,4 +37,19 @@ void traps_trap(int trap_num, HAL_TRAP_FRAME *frame) {
             callbacks[j](trap_num, frame);
         }
     }
+}
+void traps_show(void) {
+    enter_critical_section();
+    kprintf("# Traps information\n");
+    for (int i = 0; i < YJKERNEL_ARCH_TRAP_COUNT; i++) {
+        TRAP_ENTRY const *entry = &s_traps[i];
+        if (entry->callbacks_len == 0) {
+            continue;
+        }
+        kprintf("+ Trap %d\n", i);
+        for (long i = 0; i < entry->callbacks_len; i++) {
+            kprintf("|-+ Callback %08llx]\n", (long long)(uintptr_t)entry->callbacks[i]);
+        }
+    }
+    leave_critical_section();
 }

@@ -53,6 +53,7 @@ void *krealloc(void *ptr, long new_size);
 void *kcalloc(long size, long elements);
 void *krealloc_array(void *ptr, long new_size, long new_elems);
 RESULT kmalloc_expand_heap(void);
+void kmalloc_show(void);
 
 /* handle ********************************************************************/
 
@@ -60,10 +61,11 @@ RESULT kmalloc_expand_heap(void);
 typedef char const *HANDLE_TYPE;
 typedef int32_t HANDLE;
 
-RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
-void handle_free(HANDLE handle);
-HANDLE_TYPE handle_type_of(HANDLE handle);
-void *handle_get(HANDLE handle);
+RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
+void handles_free(HANDLE handle);
+HANDLE_TYPE handles_type_of(HANDLE handle);
+void *handles_get(HANDLE handle);
+void handles_show(void);
 
 /* kprintf() ******************************************************************/
 
@@ -112,6 +114,7 @@ typedef void(TRAP_CALLBACK)(int trap_num, HAL_TRAP_FRAME *frame);
 
 RESULT traps_register_handler(int trap_num, TRAP_CALLBACK callback);
 void traps_trap(int trap_num, HAL_TRAP_FRAME *frame);
+void traps_show(void);
 
 /* misc utilities *************************************************************/
 

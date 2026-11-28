@@ -55,7 +55,7 @@ static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
     return res_slot;
 }
 
-RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
+RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     HANDLE_SLOT *slot = get_empty_slot();
     if (slot == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -66,7 +66,7 @@ RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     *handle_out = slot->handle;
     return RESULT_OK;
 }
-void handle_free(HANDLE handle) {
+void handles_free(HANDLE handle) {
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
         kprintf("There is no such HANDLE %0lx", (long)handle);
@@ -75,11 +75,22 @@ void handle_free(HANDLE handle) {
     slot->type = EMPTY_OBJECT_TYPE;
     slot->data = NULL;
 }
-HANDLE_TYPE handle_type_of(HANDLE handle) {
+HANDLE_TYPE handles_type_of(HANDLE handle) {
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     return slot->type;
 }
-void *handle_get(HANDLE handle) {
+void *handles_get(HANDLE handle) {
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     return slot->data;
+}
+void handles_show(void) {
+    enter_critical_section();
+    kprintf("# Handles information\n");
+    for (long i = 0; i < s_slots_len; i++) {
+        HANDLE_SLOT const *slot = &s_slots[i];
+        kprintf(
+            "[Slot %ld] Handle %08lx, Data %08llx, Type %s\n",
+            i, (long)slot->handle, (long long)(uintptr_t)slot->data, slot->type);
+    }
+    leave_critical_section();
 }

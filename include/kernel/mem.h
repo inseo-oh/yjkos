@@ -19,6 +19,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count);
 RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count);
 void pmm_free(ALLOCATED_PAGE_INFO const *alloc);
 long pmm_get_total_mem_size(void);
+void pmm_show(void);
 
 /* vmm ************************************************************************/
 typedef struct vmm_addrspace VMM_ADDRSPACE;
@@ -68,5 +69,6 @@ RESULT vmm_map_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_
 void *vmm_map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
 void *vmm_map_unaligned_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
 void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame);
+void vmm_show(void);
 
 #endif
