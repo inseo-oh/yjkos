@@ -10,6 +10,7 @@ void _start(void) {
     term_init();
     tb_printf("Starting YJK/OS...\n");
     tb_printf("C:\\>");
+    term_flush();
 
     while (1) {
     }

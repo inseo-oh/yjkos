@@ -103,12 +103,10 @@ static void set_cursor_pos(long x, long y) {
     s_was_auto_newline = false;
 }
 static void clear(void) {
-    long y_pos = get_cursor_y_pos();
     uint8_t attr = attr_byte();
-    long base = y_pos * SCREEN_WIDTH * 2;
     for (long n = 0; n < SCREEN_MEMORY_SIZE; n += 2) {
-        set_char_byte(base + n, ' ');
-        set_char_byte(base + n + 1, attr);
+        set_char_byte(n, ' ');
+        set_char_byte(n + 1, attr);
     }
 }
 static void clear_line(void) {
@@ -175,21 +173,32 @@ static void write_char(char c) {
             flush();
             scroll();
         }
-        push_text_buf_char(c);
-        s_cursor += 1;
-        auto_newline = s_cursor % SCREEN_WIDTH == 0;
+        if (push_text_buf_char(c) == RESULT_OK) {
+            s_cursor += 1;
+            auto_newline = s_cursor % SCREEN_WIDTH == 0;
+        }
         break;
     }
     }
     s_was_auto_newline = auto_newline;
 }
-
+void term_flush(void) {
+    if (s_screen_memory == NULL) {
+        return;
+    }
+    flush();
+}
 void term_init(void) {
+    if (s_screen_memory != NULL) {
+        return;
+    }
     reset_text_buf();
     void *screen_memory;
-    RESULT res = u_vmm_map(&screen_memory, (PHYS_PTR){0xb8000}, SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
+    RESULT res = u_vmm_map(&screen_memory, (PHYS_PTR){0xb8000}, SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE | VMM_MAP_FLAG_CACHE_INHIBIT);
     tb_assert(res == RESULT_OK);
     s_screen_memory = screen_memory;
+    s_text_color = LIGHT_GRAY;
+    s_background_color = BLACK;
     clear();
 }
 void term_write(char const *str) {

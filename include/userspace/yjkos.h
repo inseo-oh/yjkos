@@ -25,6 +25,7 @@ void *u_vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base
 /* term ***********************************************************************/
 void term_init(void);
 void term_write(char const *str);
+void term_flush(void);
 
 /* umalloc ********************************************************************/
 void *umalloc(long size);
