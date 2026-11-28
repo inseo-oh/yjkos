@@ -81,13 +81,6 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
     stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
-    kprintf("stack_bottom[STACK_IDX_MAIN_ARG0]    =%llx\n", (long long)stack_bottom[STACK_IDX_MAIN_ARG0]);
-    kprintf("stack_bottom[STACK_IDX_MAIN_RET_ADDR]=%llx\n", (long long)stack_bottom[STACK_IDX_MAIN_RET_ADDR]);
-    kprintf("stack_bottom[STACK_IDX_IRET_SS]      =%llx\n", (long long)stack_bottom[STACK_IDX_IRET_SS]);
-    kprintf("stack_bottom[STACK_IDX_IRET_ESP]     =%llx\n", (long long)stack_bottom[STACK_IDX_IRET_ESP]);
-    kprintf("stack_bottom[STACK_IDX_EFLAGS]       =%llx\n", (long long)stack_bottom[STACK_IDX_EFLAGS]);
-    kprintf("stack_bottom[STACK_IDX_IRET_CS]      =%llx\n", (long long)stack_bottom[STACK_IDX_IRET_CS]);
-    kprintf("stack_bottom[STACK_IDX_EIP]          =%llx\n", (long long)stack_bottom[STACK_IDX_EIP]);
     thread->saved_esp = stack_bottom;
     thread->restore_with_iret = is_user;
     *thread_out = thread;

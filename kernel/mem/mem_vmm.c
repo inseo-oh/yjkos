@@ -139,6 +139,7 @@ void vmm_snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace) {
 }
 void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace) {
     hal_mmu_load_from_addrspace(addrspace->hal_addrspace);
+    hal_flush_tlb();
 }
 
 static void remove_from_avail_objects(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
@@ -255,6 +256,7 @@ void vmm_switch_to_user_addrspace(VMM_ADDRSPACE *addrspace) {
         hal_mmu_snapshot_current_to_addrspace(s_current_user_addrspace->hal_addrspace);
     }
     hal_mmu_load_from_addrspace(addrspace->hal_addrspace);
+    hal_flush_tlb();
     s_current_user_addrspace = addrspace;
     leave_critical_section();
 }

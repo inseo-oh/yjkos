@@ -160,7 +160,7 @@ void hal_i586_rdtsc(uint32_t *high_out, uint32_t *low_out) {
 void hal_invlpg(void *ptr) {
     __asm__ volatile("invlpg (%%eax)" : : "a"(ptr));
 }
-void hal_i586_reload_cr3(void) {
+void hal_flush_tlb(void) {
     __asm__ volatile(
         "mov %cr3, %eax\n"
         "mov %eax, %cr3");

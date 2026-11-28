@@ -89,6 +89,7 @@ void hal_sti(void);
 bool hal_is_irq_enabled(void);
 void hal_hlt(void);
 void hal_invlpg(void *ptr);
+void hal_flush_tlb(void);
 
 #define enter_critical_section()                        \
     bool crit_irq_saved_state__ = hal_is_irq_enabled(); \

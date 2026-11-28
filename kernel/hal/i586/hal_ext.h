@@ -134,7 +134,6 @@ void hal_i586_trap_init(void);
 /* Misc ************************************************************************/
 uint32_t hal_i586_get_eflags(void);
 void hal_i586_rdtsc(uint32_t *high_out, uint32_t *low_out);
-void hal_i586_reload_cr3(void);
 uint32_t hal_i586_read_cr0(void);
 uint32_t hal_i586_read_cr2(void);
 
