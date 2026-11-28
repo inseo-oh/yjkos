@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-/* #include <kernel/panic.h> */
+#include <kernel/kernel.h>
 #include <stdint.h>
 
 #define STACK_CHECK_GUARD_MAGIC 0x7afebade
@@ -11,7 +11,7 @@
 uintptr_t __stack_chk_guard = STACK_CHECK_GUARD_MAGIC;
 
 void __stack_chk_fail(void) {
-    /* panic("stack smashing detected"); */
+    panic("stack smashing detected");
     while (1)
         ;
 }
