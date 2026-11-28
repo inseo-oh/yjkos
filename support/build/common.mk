@@ -28,11 +28,9 @@ OBJS      = $(addprefix $(OBJDIR)/, $(OBJ_NAMES))
 DEPS      = $(patsubst %.o, %.d, $(OBJS))
 OBJDIRS   = $(sort $(dir $(OBJS)))
 
-CFLAGS  = -std=c11
+CFLAGS += -std=c11
 CFLAGS += -Wall -Wextra -Werror -pedantic
 CFLAGS += -I$(PROJECTDIR)/include
-CFLAGS += -I$(PROJECTDIR)/kernel/thirdparty/
-CFLAGS += -I$(PROJECTDIR)/kernel/thirdparty/libelf/include
 CFLAGS += -ffreestanding -fstack-protector-all
 CFLAGS += -Wno-error=unused-function -Wno-error=unused-const-variable -g 
 # CFLAGS += -fsanitize=undefined

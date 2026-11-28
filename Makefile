@@ -13,14 +13,14 @@ prepare:
 	@./support/tools/genversionfile.sh > include/kernel/version.h
 
 kernel: prepare
-	@$(MAKE) -C kernel ARCH=$(ARCH) KDOOM=$(KDOOM)
+	@$(MAKE) -C src_kernel ARCH=$(ARCH) KDOOM=$(KDOOM)
 
 iso: prepare kernel
 	$(info [Target ISO]     $(ISO_NAME))
 	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
 clean:
-	@$(MAKE) -C kernel ARCH=$(ARCH) clean
+	@$(MAKE) -C src_kernel ARCH=$(ARCH) clean
 	@rm -rf out
 
 run: all
