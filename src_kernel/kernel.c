@@ -11,16 +11,6 @@
 #include <stdint.h>
 #include <toolbox.h>
 
-static void multithreading_test(void);
-static void thread_context_switch_test(void);
-static void thread_priority_test(void);
-static void mutex_try_lock_test(void);
-static void mutex_try_lock_thread_test(void);
-static void independent_mutex_test(void);
-static void same_priority_round_robin_test(void);
-static void multithreading_stress_test(void);
-static void user_mode_multithreading_test(void);
-
 /* for tb_printf */
 void _putchar(char character) {
     hal_console_write(character);
