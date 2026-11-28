@@ -5,7 +5,7 @@
  */
 #include "asm/interrupt_entry.h"
 #include "hal_ext.h"
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stdint.h>
 
 /* Gate descriptor (GD for short below) ****************************************/
@@ -27,7 +27,7 @@ typedef struct {
 
 static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
     GATE_DESCRIPTOR res;
-    kmemset(&res, 0, sizeof(res));
+    tb_memset(&res, 0, sizeof(res));
     res.offset_b15_to_b0 = offset & 0xffff;
     res.segment_selector = hal_i586_gdt_kernel_cs;
     res.flags = flags;
@@ -313,7 +313,7 @@ static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
         KERNEL_INT_HANDLER_COUNT = sizeof(KERNEL_INTERRUPT_HANDLERS) / sizeof(*KERNEL_INTERRUPT_HANDLERS),
         TOTAL_HANDLER_COUNT = sizeof(idt->gates) / sizeof(*idt->gates),
     };
-    kmemset(idt, 0, sizeof(*idt));
+    tb_memset(idt, 0, sizeof(*idt));
     for (int i = 0; i < KERNEL_TRAP_COUNT; ++i) {
         idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
     }

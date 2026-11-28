@@ -3,17 +3,17 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/lib.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox.h>
 
-static const BITMAP_WORD WORD_ALL_ONES = ~0;
+static const TB_BITMAP_WORD WORD_ALL_ONES = ~0;
 
-static long find_first_set_bit(BITMAP_WORD word, size_t start_pos) {
+static long find_first_set_bit(TB_BITMAP_WORD word, size_t start_pos) {
     if (BITS_PER_WORD <= start_pos) {
         return BITMAP_NOT_FOUND;
     }
-    BITMAP_WORD shifted = (word >> start_pos);
+    TB_BITMAP_WORD shifted = (word >> start_pos);
     if (shifted == 0) {
         return BITMAP_NOT_FOUND;
     }
@@ -27,14 +27,14 @@ static long find_first_set_bit(BITMAP_WORD word, size_t start_pos) {
     }
     return index;
 }
-static long find_last_contiguous_bit(BITMAP_WORD word, size_t start_pos) {
+static long find_last_contiguous_bit(TB_BITMAP_WORD word, size_t start_pos) {
     if (BITS_PER_WORD <= start_pos) {
         return BITMAP_NOT_FOUND;
     }
     if (word == WORD_ALL_ONES) {
         return BITS_PER_WORD - 1;
     }
-    BITMAP_WORD shifted = word >> start_pos;
+    TB_BITMAP_WORD shifted = word >> start_pos;
     if (!(shifted & 0x1)) {
         return BITMAP_NOT_FOUND;
     }
@@ -45,14 +45,14 @@ static long find_last_contiguous_bit(BITMAP_WORD word, size_t start_pos) {
     }
     return index - 1;
 }
-static BITMAP_WORD make_bitmask(size_t offset, size_t len) {
+static TB_BITMAP_WORD make_bitmask(size_t offset, size_t len) {
     if (len == 0) {
         return 0;
     }
     return (WORD_ALL_ONES >> (BITS_PER_WORD - len)) << offset;
 }
 
-long bitmap_find_first_set_bit(BITMAP const *self, long start_pos) {
+long tb_bitmap_find_first_set_bit(TB_BITMAP const *self, long start_pos) {
     long start_word_idx = start_pos / BITS_PER_WORD;
     long bit_offset = start_pos % BITS_PER_WORD;
     for (long word_idx = start_word_idx; word_idx < self->words_len; word_idx++) {
@@ -64,7 +64,7 @@ long bitmap_find_first_set_bit(BITMAP const *self, long start_pos) {
     }
     return BITMAP_NOT_FOUND;
 }
-long bitmap_find_last_contiguous_bit(BITMAP const *self, long start_pos) {
+long tb_bitmap_find_last_contiguous_bit(TB_BITMAP const *self, long start_pos) {
     long start_word_idx = start_pos / BITS_PER_WORD;
     long bit_offset = start_pos % BITS_PER_WORD;
     if (self->words_len <= start_word_idx) {
@@ -81,16 +81,16 @@ long bitmap_find_last_contiguous_bit(BITMAP const *self, long start_pos) {
     }
     return (self->words_len * BITS_PER_WORD) - 1;
 }
-long bitmap_find_set_bits(BITMAP const *self, long start_pos, long min_len) {
+long tb_bitmap_find_set_bits(TB_BITMAP const *self, long start_pos, long min_len) {
     long first_bit_idx = start_pos;
     long last_bit_idx;
     while (1) {
-        long found = bitmap_find_first_set_bit(self, first_bit_idx);
+        long found = tb_bitmap_find_first_set_bit(self, first_bit_idx);
         if (found == BITMAP_NOT_FOUND) {
             return BITMAP_NOT_FOUND;
         }
         first_bit_idx = found;
-        last_bit_idx = bitmap_find_last_contiguous_bit(self, first_bit_idx);
+        last_bit_idx = tb_bitmap_find_last_contiguous_bit(self, first_bit_idx);
         long found_len = last_bit_idx - first_bit_idx + 1;
         if (min_len <= found_len) {
             return first_bit_idx;
@@ -98,7 +98,7 @@ long bitmap_find_set_bits(BITMAP const *self, long start_pos, long min_len) {
         first_bit_idx = last_bit_idx + 1;
     }
 }
-bool bitmap_are_bits_set(BITMAP const *self, long offset, long len) {
+bool tb_bitmap_are_bits_set(TB_BITMAP const *self, long offset, long len) {
     if (len == 0) {
         return false;
     }
@@ -110,7 +110,7 @@ bool bitmap_are_bits_set(BITMAP const *self, long offset, long len) {
         if (self->words_len <= word_idx) {
             return false;
         }
-        BITMAP_WORD word = self->words[word_idx];
+        TB_BITMAP_WORD word = self->words[word_idx];
         if (word == 0) {
             return false;
         }
@@ -118,7 +118,7 @@ bool bitmap_are_bits_set(BITMAP const *self, long offset, long len) {
         if ((long)BITS_PER_WORD < (bit_offset + current_len)) {
             current_len = BITS_PER_WORD - bit_offset;
         }
-        BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
+        TB_BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
         if ((word & mask) != mask) {
             return false;
         }
@@ -128,7 +128,7 @@ bool bitmap_are_bits_set(BITMAP const *self, long offset, long len) {
     }
     return true;
 }
-void bitmap_set_bits(BITMAP *self, long offset, long len) {
+void tb_bitmap_set_bits(TB_BITMAP *self, long offset, long len) {
     if (len == 0) {
         return;
     }
@@ -144,14 +144,14 @@ void bitmap_set_bits(BITMAP *self, long offset, long len) {
         if ((long)BITS_PER_WORD < (bit_offset + current_len)) {
             current_len = BITS_PER_WORD - bit_offset;
         }
-        BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
+        TB_BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
         self->words[word_idx] |= mask;
         remaining_len -= current_len;
         word_idx += 1;
         bit_offset = 0;
     }
 }
-void bitmap_clear_bits(BITMAP *self, long offset, long len) {
+void tb_bitmap_clear_bits(TB_BITMAP *self, long offset, long len) {
     if (len == 0) {
         return;
     }
@@ -167,26 +167,26 @@ void bitmap_clear_bits(BITMAP *self, long offset, long len) {
         if ((long)BITS_PER_WORD < (bit_offset + current_len)) {
             current_len = BITS_PER_WORD - bit_offset;
         }
-        BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
+        TB_BITMAP_WORD mask = make_bitmask(bit_offset, current_len);
         self->words[word_idx] &= ~mask;
         remaining_len -= current_len;
         word_idx += 1;
         bit_offset = 0;
     }
 }
-void bitmap_set_bit(BITMAP *self, long offset) {
+void tb_bitmap_set_bit(TB_BITMAP *self, long offset) {
     if (self->words_len <= (long)(offset / BITS_PER_WORD)) {
         return;
     }
     self->words[offset / BITS_PER_WORD] |= 1 << (offset % BITS_PER_WORD);
 }
-void bitmap_clear_bit(BITMAP *self, long offset) {
+void tb_bitmap_clear_bit(TB_BITMAP *self, long offset) {
     if (self->words_len <= (long)(offset / BITS_PER_WORD)) {
         return;
     }
     self->words[offset / BITS_PER_WORD] &= ~(1 << (offset % BITS_PER_WORD));
 }
-bool bitmap_is_bit_set(BITMAP const *self, long offset) {
+bool tb_bitmap_is_bit_set(TB_BITMAP const *self, long offset) {
     if (self->words_len <= (long)(offset / BITS_PER_WORD)) {
         return false;
     }

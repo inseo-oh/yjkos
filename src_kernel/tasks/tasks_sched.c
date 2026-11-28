@@ -9,6 +9,7 @@
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 /*
  * Each queue has associated priority, and when selecting the next thread we
@@ -51,7 +52,7 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
             insert_idx = i + 1;
         }
     }
-    kassert(insert_after == NULL || insert_idx != -1);
+    tb_assert(insert_after == NULL || insert_idx != -1);
     QUEUE *queue = kmalloc(sizeof(*queue));
     if (queue == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -194,7 +195,7 @@ static THREAD *pick_next_task_from_mutex_wait_list(void) {
     THREAD *result = NULL;
     for (long i = 0; i < s_mutex_wait_threads_len; i++) {
         THREAD *thread = s_mutex_wait_threads[i];
-        kassert(thread->waiting_mutex != NULL);
+        tb_assert(thread->waiting_mutex != NULL);
         if (__mutex_try_lock(thread->waiting_mutex, thread->waiting_mutex_requested_by)) {
             remove_from_arraylist(&s_mutex_wait_threads[i], s_mutex_wait_threads, &s_mutex_wait_threads_len);
             result = thread;
@@ -241,22 +242,22 @@ static THREAD *pick_next_task(void) {
     leave_critical_section();
     return result;
 }
-void sched_wait_mutex(MUTEX *mutex, SOURCE_LOCATION const *lock_source) {
+void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source) {
     enter_critical_section();
 
-    kassert(mutex->locked);
-    kassert(s_running_thread != NULL);
-    kmemcpy(&s_running_thread->waiting_mutex_requested_by, lock_source, sizeof(*lock_source));
-    kassert(s_running_thread->waiting_mutex == NULL);
+    tb_assert(mutex->locked);
+    tb_assert(s_running_thread != NULL);
+    tb_memcpy(&s_running_thread->waiting_mutex_requested_by, lock_source, sizeof(*lock_source));
+    tb_assert(s_running_thread->waiting_mutex == NULL);
     s_running_thread->waiting_mutex = mutex;
 
     THREAD *next_thread = pick_next_task();
-    kassert(next_thread != NULL);
+    tb_assert(next_thread != NULL);
     THREAD *old_thread = s_running_thread;
-    kassert(next_thread != old_thread);
+    tb_assert(next_thread != old_thread);
 
     THREAD **new_mutex_wait_threads = insert_into_arraylist(&s_running_thread, 0, s_mutex_wait_threads, &s_mutex_wait_threads_len);
-    kassert(new_mutex_wait_threads != NULL);
+    tb_assert(new_mutex_wait_threads != NULL);
     s_mutex_wait_threads = new_mutex_wait_threads;
     s_running_thread = next_thread;
     thread_switch(old_thread, next_thread);
@@ -267,12 +268,12 @@ void sched_queue(THREAD *thread) {
     enter_critical_section();
     QUEUE *queue = NULL;
     RESULT res = get_queue(&queue, thread->process->priority);
-    kassert(res == RESULT_OK);
+    tb_assert(res == RESULT_OK);
     for (long i = 0; i < queue->threads_len; i++) {
-        kassert(queue->threads[i] != thread);
+        tb_assert(queue->threads[i] != thread);
     }
     THREAD **new_threads = insert_into_arraylist(&thread, 0, queue->threads, &queue->threads_len);
-    kassert(new_threads != NULL);
+    tb_assert(new_threads != NULL);
     queue->threads = new_threads;
     leave_critical_section();
 }
@@ -289,31 +290,31 @@ void sched_schedule(void) {
      * If there are no other threads to switch, we will never reach here,
      * so it doesn't trip below assertion.
      */
-    kassert(s_running_thread != NULL);
+    tb_assert(s_running_thread != NULL);
     sched_queue(s_running_thread);
     THREAD *old_thread = s_running_thread;
-    kassert(old_thread != NULL);
-    kassert(next_thread != old_thread);
+    tb_assert(old_thread != NULL);
+    tb_assert(next_thread != old_thread);
     s_running_thread = next_thread;
     thread_switch(old_thread, next_thread);
 out:
     leave_critical_section();
 }
 void sched_init_initial_process(void) {
-    kassert(s_running_thread == NULL);
+    tb_assert(s_running_thread == NULL);
     /*
      * Init values for thread is not used, as those are only used for fresh new
      * threads, and boot thread is what we are running now.
      */
     RESULT res = process_create(&s_kernel_process, false);
-    kassert(res == RESULT_OK);
+    tb_assert(res == RESULT_OK);
     res = thread_create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
-    kassert(res == RESULT_OK);
+    tb_assert(res == RESULT_OK);
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
 static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
-    kprintf(
+    tb_printf(
         "|-+ Process %08lx [Addrspace %08lx, Priority %ld, RefCount %ld, Type %s]\n",
         (long)(uintptr_t)process,
         (long)(uintptr_t)process->addrspace,
@@ -336,14 +337,14 @@ static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
         } else {
             status = "QUEUED";
         }
-        kprintf(
+        tb_printf(
             "| |-- Thread %08lx [HALThread %08lx, StackObj %08lx, Status %s]\n",
             (long)(uintptr_t)thread,
             (long)(uintptr_t)thread->hal_thread,
             (long)(uintptr_t)thread->stack_object,
             status);
         if (thread->waiting_mutex != NULL) {
-            kprintf(
+            tb_printf(
                 "| |   > Mutex %08lx Lock requested by %s:%d (%s)\n",
                 (long)(uintptr_t)thread->waiting_mutex,
                 thread->waiting_mutex_requested_by.file_name,
@@ -354,11 +355,11 @@ static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
 }
 void sched_show(void) {
     enter_critical_section();
-    kprintf("# Scheduler information\n\n");
-    kprintf("1. Scheduler queues\n");
+    tb_printf("# Scheduler information\n\n");
+    tb_printf("1. Scheduler queues\n");
     for (long i = 0; i < s_queues_len; i++) {
         QUEUE *queue = s_queues[i];
-        kprintf(
+        tb_printf(
             "+ Queue %08lx [Opportunities %ld, Priority %ld, %ld Thread(s)]\n",
             (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads_len);
         /* Show processes using list of threads */
@@ -377,18 +378,18 @@ void sched_show(void) {
             show_process(process, queue->threads, queue->threads_len);
         }
         if (i + 1 < s_queues_len) {
-            kprintf("| |\n");
+            tb_printf("| |\n");
         }
     }
-    kprintf("\n");
-    kprintf("2. Running process\n");
+    tb_printf("\n");
+    tb_printf("2. Running process\n");
     show_process(s_running_thread->process, &s_running_thread, 1);
-    kprintf("\n");
-    kprintf("3. Processes containing mutex-wait threads\n");
+    tb_printf("\n");
+    tb_printf("3. Processes containing mutex-wait threads\n");
     for (long i = 0; i < s_mutex_wait_threads_len; i++) {
         PROCESS *process = s_mutex_wait_threads[i]->process;
         show_process(process, s_mutex_wait_threads, s_mutex_wait_threads_len);
     }
-    kprintf("\n");
+    tb_printf("\n");
     leave_critical_section();
 }

@@ -5,7 +5,7 @@
  */
 #include "hal_ext.h"
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -39,11 +39,11 @@ typedef struct {
     uint16_t ldtr, _reserved10;
     uint16_t _reserved11, iopb;
     uint16_t ssp;
-    BITMAP_WORD io_bitmap[bitmap_needed_word_count_(65536)];
+    TB_BITMAP_WORD io_bitmap[tb_bitmap_needed_word_count_(65536)];
 } TASK_STATE_SEGMENT;
 
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
-    kmemset(tss, 0, sizeof(*tss));
+    tb_memset(tss, 0, sizeof(*tss));
     tss->esp0 = (uint32_t)esp0;
     tss->ss0 = hal_i586_gdt_kernel_ds;
     tss->iopb = sizeof(TASK_STATE_SEGMENT);
@@ -80,7 +80,7 @@ typedef struct {
 
 static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
     SEGMENT_DESCRIPTOR res;
-    kmemset(&res, 0, sizeof(res));
+    tb_memset(&res, 0, sizeof(res));
     res.limit_b15_to_b0 = limit & 0xffff;
     res.base_b15_to_b0 = base & 0xffff;
     res.base_b23_to_b16 = (base >> 16) & 0xffff;
@@ -108,7 +108,7 @@ typedef struct {
 #define TSS offsetof(GLOBAL_DESCRIPTOR_TABLE, tss)
 
 static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt, TASK_STATE_SEGMENT *tss_base) {
-    kmemset(gdt, 0, sizeof(*gdt));
+    tb_memset(gdt, 0, sizeof(*gdt));
     gdt->kernel_code = make_segment_descriptor(
         0,
         0xfffff,
@@ -171,7 +171,7 @@ void hal_i586_gdt_load(void) {
     lgdt(&s_gdt, sizeof(s_gdt));
 }
 void hal_i586_gdt_set_esp0(uint8_t *esp0_stack) {
-    kassert(is_aligned((uint32_t)esp0_stack, 16));
+    tb_assert(tb_is_aligned((uint32_t)esp0_stack, 16));
     uint8_t *stack_top = &esp0_stack[HAL_I586_ESP0_STACK_SIZE];
     s_tss.esp0 = (uint32_t)stack_top;
 }

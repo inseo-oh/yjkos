@@ -7,9 +7,9 @@
 #include <kernel/diagshell.h>
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
+#include <toolbox.h>
 
 static KEYWORD s_keywords[] = {
     {"pmemory", "Physical memory"},
@@ -38,21 +38,21 @@ static void execute(char *args[], long args_len) {
     (void)args;
     (void)args_len;
     if (args_len < 1) {
-        kprintf("Usage: show <type>\n");
+        tb_printf("Usage: show <type>\n");
     }
-    if (kstrcmp(args[0], "pmemory") == 0) {
+    if (tb_strcmp(args[0], "pmemory") == 0) {
         pmm_show();
-    } else if (kstrcmp(args[0], "vmemory") == 0) {
+    } else if (tb_strcmp(args[0], "vmemory") == 0) {
         vmm_show();
-    } else if (kstrcmp(args[0], "kmalloc") == 0) {
+    } else if (tb_strcmp(args[0], "kmalloc") == 0) {
         kmalloc_show();
-    } else if (kstrcmp(args[0], "scheduler") == 0) {
+    } else if (tb_strcmp(args[0], "scheduler") == 0) {
         sched_show();
-    } else if (kstrcmp(args[0], "traps") == 0) {
+    } else if (tb_strcmp(args[0], "traps") == 0) {
         traps_show();
-    } else if (kstrcmp(args[0], "handles") == 0) {
+    } else if (tb_strcmp(args[0], "handles") == 0) {
         handles_show();
-    } else if (kstrcmp(args[0], "ticktime") == 0) {
+    } else if (tb_strcmp(args[0], "ticktime") == 0) {
         long long total_msecs = ticktime_load();
 
         long long total_secs = total_msecs / 1000;
@@ -67,7 +67,7 @@ static void execute(char *args[], long args_len) {
         long long total_days = total_hours / 24;
         int hours = total_hours % 24;
 
-        kprintf(
+        tb_printf(
             "%08llx %lld days %02d:%02d:%02d %dms\n",
             (long long)ticktime_load(), total_days, hours, mins, secs, msecs);
     }

@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stddef.h>
@@ -18,7 +18,7 @@ RESULT thread_create(THREAD **thread_out, PROCESS *process, long init_stack_size
     RESULT res;
     VMM_ADDRSPACE *addrspace = process->addrspace;
     bool is_user = addrspace->is_user;
-    kassert(!is_user || (is_user && 0 < init_stack_size));
+    tb_assert(!is_user || (is_user && 0 < init_stack_size));
     VMM_OBJECT *stack_object = NULL;
     THREAD *thread = NULL;
     void *stack_base = NULL;

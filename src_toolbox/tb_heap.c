@@ -3,20 +3,19 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.h>
-#include <kernel/lib.h>
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 static uint8_t const POISON_VALUES[] = {
     0xe9, 0x29, 0xf3, 0xfb,
     0xd7, 0x67, 0xaa, 0x5a};
 
 typedef struct {
-    LIST_NODE_HEADER list_node_header;
+    TB_LIST_NODE_HEADER list_node_header;
     max_align_t *block_pool;
-    BITMAP block_bitmap;
+    TB_BITMAP block_bitmap;
     long block_count;
     long used_block_count;
     long page_count;
@@ -24,7 +23,7 @@ typedef struct {
 } POOL_HEADER;
 
 typedef struct {
-    LIST_NODE_HEADER list_node_header;
+    TB_LIST_NODE_HEADER list_node_header;
     POOL_HEADER *pool;
     long block_count;
     long size;
@@ -35,45 +34,46 @@ struct heap {
     long page_size;
     long block_size;
     long free_block_count;
-    LIST heap_pool_list; /* POOL_HEADER items */
-    LIST alloc_list;     /* ALLOC_HEADER items */
+    TB_LIST heap_pool_list; /* POOL_HEADER items */
+    TB_LIST alloc_list;     /* ALLOC_HEADER items */
 };
 
 static long actual_alloc_size(long size) {
     return size + sizeof(ALLOC_HEADER) + sizeof(POISON_VALUES);
 }
 static ALLOC_HEADER *alloc_header_of(void *ptr) {
-    if ((ptr == NULL) || (!is_aligned((uintptr_t)ptr, alignof(max_align_t))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
+    if ((ptr == NULL) || (!tb_is_aligned((uintptr_t)ptr, alignof(max_align_t))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
         return NULL;
     }
     return (ALLOC_HEADER *)(void *)((char *)ptr - offsetof(ALLOC_HEADER, data));
 }
 
-static void check_heap_overflow(HEAP *self) {
+static void check_heap_overflow(TB_HEAP *self) {
     bool die = false;
     for (ALLOC_HEADER *alloc = self->alloc_list.front; alloc != NULL; alloc = alloc->list_node_header.next) {
         bool corrupted = false;
         uint8_t *poision = &((uint8_t *)alloc->data)[alloc->size];
         for (size_t i = 0; i < sizeof(POISON_VALUES); i++) {
             if (poision[i] != POISON_VALUES[i]) {
-                kprintf("Heap: Bad poision value at offset %lu: expected %02x, got %02x\n", (long)i, POISON_VALUES[i], poision[i]);
+                tb_printf("Heap: Bad poision value at offset %lu: expected %02x, got %02x\n", (long)i, POISON_VALUES[i], poision[i]);
                 corrupted = true;
             }
         }
         if (corrupted) {
-            kprintf("Heap: Allocation at %p is corrupted\n", (void *)alloc);
+            tb_printf("Heap: Allocation at %p is corrupted\n", (void *)alloc);
             die = true;
         }
     }
     if (die) {
-        kprintf("Heap overflow detected");
-        hcf();
+        tb_printf("Heap overflow detected");
+        while (1) {
+        }
     }
 }
-static long byte_count_for_block_count(HEAP *self, long block_count) {
+static long byte_count_for_block_count(TB_HEAP *self, long block_count) {
     return (self->block_size * block_count) - (sizeof(ALLOC_HEADER) + sizeof(POISON_VALUES));
 }
-static void *alloc_from_pool(HEAP *self, POOL_HEADER *pool, long size) {
+static void *alloc_from_pool(TB_HEAP *self, POOL_HEADER *pool, long size) {
     if (size == 0) {
         return NULL;
     }
@@ -82,20 +82,20 @@ static void *alloc_from_pool(HEAP *self, POOL_HEADER *pool, long size) {
         return NULL;
     }
     long actual_size = actual_alloc_size(size);
-    long block_count = size_to_blocks(actual_size, self->block_size);
-    long block_index = bitmap_find_set_bits(&pool->block_bitmap, 0, block_count);
+    long block_count = tb_size_to_blocks(actual_size, self->block_size);
+    long block_index = tb_bitmap_find_set_bits(&pool->block_bitmap, 0, block_count);
     if (block_index < 0) {
         goto out;
     }
     for (long i = 0; i < block_count; i++) {
-        kassert(bitmap_is_bit_set(&pool->block_bitmap, block_index + i));
+        tb_assert(tb_bitmap_is_bit_set(&pool->block_bitmap, block_index + i));
     }
-    bitmap_clear_bits(&pool->block_bitmap, block_index, block_count);
+    tb_bitmap_clear_bits(&pool->block_bitmap, block_index, block_count);
     for (long i = 0; i < block_count; i++) {
-        kassert(!bitmap_is_bit_set(&pool->block_bitmap, block_index + i));
+        tb_assert(!tb_bitmap_is_bit_set(&pool->block_bitmap, block_index + i));
     }
     uintptr_t alloc_off = block_index * self->block_size;
-    kassert(is_aligned(alloc_off, alignof(max_align_t)));
+    tb_assert(tb_is_aligned(alloc_off, alignof(max_align_t)));
     alloc = (ALLOC_HEADER *)((char *)pool->block_pool + alloc_off);
     pool->used_block_count += block_count;
 out:
@@ -105,24 +105,24 @@ out:
     alloc->pool = pool;
     alloc->block_count = block_count;
     alloc->size = size;
-    kassert(block_count <= self->free_block_count);
+    tb_assert(block_count <= self->free_block_count);
     self->free_block_count -= block_count;
-    kmemset(alloc->data, 0x90, size);
+    tb_memset(alloc->data, 0x90, size);
     /* Setup poision values ***************************************************/
     uint8_t *poison_dest = &((uint8_t *)alloc->data)[size];
     for (size_t i = 0; i < sizeof(POISON_VALUES); i++) {
         poison_dest[i] = POISON_VALUES[i];
     }
-    list_insert_back(&self->alloc_list, &alloc->list_node_header);
+    tb_list_insert_back(&self->alloc_list, &alloc->list_node_header);
     return alloc->data;
 }
-void heap_add_mem(HEAP *self, void *mem, long mem_size) {
-    long max_block_count = size_to_blocks(mem_size, self->block_size);
+void tb_heap_add_mem(TB_HEAP *self, void *mem, long mem_size) {
+    long max_block_count = tb_size_to_blocks(mem_size, self->block_size);
 
-    long words_len = bitmap_needed_word_count(max_block_count);
+    long words_len = tb_bitmap_needed_word_count(max_block_count);
     long metadata_size = sizeof(POOL_HEADER) + (words_len * sizeof(uint32_t));
     long max_size = metadata_size + (max_block_count * self->block_size);
-    long page_count = size_to_blocks(max_size, self->page_size);
+    long page_count = tb_size_to_blocks(max_size, self->page_size);
     POOL_HEADER *pool = mem;
     long bitmap_size = 0;
     long pool_block_count = 0;
@@ -133,9 +133,9 @@ void heap_add_mem(HEAP *self, void *mem, long mem_size) {
     }
 
     /* Now we calculate the actual size ***************************************/
-    long total_block_count = size_to_blocks(page_count * self->page_size, self->block_size);
+    long total_block_count = tb_size_to_blocks(page_count * self->page_size, self->block_size);
 
-    words_len = bitmap_needed_word_count(total_block_count);
+    words_len = tb_bitmap_needed_word_count(total_block_count);
     bitmap_size = words_len * sizeof(uint32_t);
     /* Don't forget to align! *************************************************/
     bitmap_size += (alignof(max_align_t) - (bitmap_size % alignof(max_align_t)));
@@ -146,23 +146,23 @@ void heap_add_mem(HEAP *self, void *mem, long mem_size) {
 
     /* Initialize the pool.****************************************************/
     char *pool_start = ((char *)pool->data) + bitmap_size;
-    kassert(((uintptr_t)pool_start % alignof(max_align_t)) == 0);
+    tb_assert(((uintptr_t)pool_start % alignof(max_align_t)) == 0);
     pool->page_count = page_count;
     pool->block_bitmap.words_len = words_len;
     pool->block_bitmap.words = (uint32_t *)pool->data;
     pool->block_pool = (max_align_t *)pool_start;
     pool->block_count = pool_block_count;
     pool->used_block_count = 0;
-    kmemset(pool->block_bitmap.words, 0, pool->block_bitmap.words_len * sizeof(*pool->block_bitmap.words));
-    bitmap_set_bits(&pool->block_bitmap, 0, pool_block_count);
+    tb_memset(pool->block_bitmap.words, 0, pool->block_bitmap.words_len * sizeof(*pool->block_bitmap.words));
+    tb_bitmap_set_bits(&pool->block_bitmap, 0, pool_block_count);
 
     self->free_block_count += pool->block_count;
-    list_insert_back(&self->heap_pool_list, &pool->list_node_header);
+    tb_list_insert_back(&self->heap_pool_list, &pool->list_node_header);
 }
-void *heap_alloc(HEAP *self, long size) {
+void *tb_heap_alloc(TB_HEAP *self, long size) {
     check_heap_overflow(self);
     long actual_size = actual_alloc_size(size);
-    long actual_block_count = size_to_blocks(actual_size, self->block_size);
+    long actual_block_count = tb_size_to_blocks(actual_size, self->block_size);
 
     if (size == 0) {
         return NULL;
@@ -180,57 +180,57 @@ void *heap_alloc(HEAP *self, long size) {
         }
     }
     if (result != NULL) {
-        kmemset(result, 0, size);
+        tb_memset(result, 0, size);
     }
     check_heap_overflow(self);
     return result;
 }
-void heap_free(HEAP *self, void *ptr) {
+void tb_heap_free(TB_HEAP *self, void *ptr) {
     if (ptr == NULL) {
         return;
     }
     check_heap_overflow(self);
     ALLOC_HEADER *alloc = alloc_header_of(ptr);
-    list_remove(&self->alloc_list, &alloc->list_node_header);
-    kassert(alloc != NULL);
-    kassert(alloc->pool);
+    tb_list_remove(&self->alloc_list, &alloc->list_node_header);
+    tb_assert(alloc != NULL);
+    tb_assert(alloc->pool);
     uintptr_t pool_start_addr = (uintptr_t)alloc->pool->block_pool;
     uintptr_t pool_end_addr = pool_start_addr + (alloc->pool->block_count * self->block_size);
     uintptr_t alloc_start_addr = (uintptr_t)ptr;
     uintptr_t alloc_end_addr = (uintptr_t)alloc + alloc->block_count * self->block_size;
-    kassert(pool_start_addr <= alloc_start_addr);
-    kassert(alloc_start_addr < pool_end_addr);
-    kassert(pool_start_addr <= alloc_end_addr);
-    kassert(alloc_end_addr < pool_end_addr);
-    kassert(alloc->block_count <= alloc->pool->used_block_count);
+    tb_assert(pool_start_addr <= alloc_start_addr);
+    tb_assert(alloc_start_addr < pool_end_addr);
+    tb_assert(pool_start_addr <= alloc_end_addr);
+    tb_assert(alloc_end_addr < pool_end_addr);
+    tb_assert(alloc->block_count <= alloc->pool->used_block_count);
     uintptr_t offset_in_pool = (uintptr_t)alloc - pool_start_addr;
     long block_index = offset_in_pool / self->block_size;
-    bitmap_set_bits(&alloc->pool->block_bitmap, (long)block_index, alloc->block_count);
+    tb_bitmap_set_bits(&alloc->pool->block_bitmap, (long)block_index, alloc->block_count);
     alloc->pool->used_block_count -= alloc->block_count;
     self->free_block_count += alloc->block_count;
-    kmemset(alloc, 0x6f, alloc->block_count * self->block_size);
+    tb_memset(alloc, 0x6f, alloc->block_count * self->block_size);
     check_heap_overflow(self);
     return;
 }
-void *heap_realloc(HEAP *self, void *ptr, long new_size) {
+void *tb_heap_realloc(TB_HEAP *self, void *ptr, long new_size) {
     if (ptr == NULL) {
-        return heap_alloc(self, new_size);
+        return tb_heap_alloc(self, new_size);
     }
     check_heap_overflow(self);
     ALLOC_HEADER *alloc = alloc_header_of(ptr);
-    kassert(alloc != NULL);
+    tb_assert(alloc != NULL);
     long copy_size = 0;
     if (new_size < alloc->size) {
         copy_size = new_size;
     } else {
         copy_size = alloc->size;
     }
-    void *new_mem = heap_alloc(self, new_size);
+    void *new_mem = tb_heap_alloc(self, new_size);
     if (new_mem == NULL) {
         goto out;
     }
-    kmemcpy(new_mem, ptr, copy_size);
-    heap_free(self, ptr);
+    tb_memcpy(new_mem, ptr, copy_size);
+    tb_heap_free(self, ptr);
 out:
     check_heap_overflow(self);
     return new_mem;

@@ -5,8 +5,8 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 typedef struct {
     HANDLE_TYPE type;
@@ -69,7 +69,7 @@ RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
 void handles_free(HANDLE handle) {
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
-        kprintf("There is no such HANDLE %0lx", (long)handle);
+        tb_printf("There is no such HANDLE %0lx", (long)handle);
         return;
     }
     slot->type = EMPTY_OBJECT_TYPE;
@@ -85,10 +85,10 @@ void *handles_get(HANDLE handle) {
 }
 void handles_show(void) {
     enter_critical_section();
-    kprintf("# Handles information\n");
+    tb_printf("# Handles information\n");
     for (long i = 0; i < s_slots_len; i++) {
         HANDLE_SLOT const *slot = &s_slots[i];
-        kprintf(
+        tb_printf(
             "[Slot %ld] Handle %08lx, Data %08llx, Type %s\n",
             i, (long)slot->handle, (long long)(uintptr_t)slot->data, slot->type);
     }

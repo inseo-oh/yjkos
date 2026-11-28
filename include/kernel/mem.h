@@ -7,7 +7,7 @@
 #define YJKERNEL_KERNEL_MEM_H__
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 
 /* pmm ************************************************************************/
 typedef struct {
@@ -34,7 +34,7 @@ typedef struct {
 
 typedef struct {
     VMM_OBJECT *object; /* Non-owning reference */
-    BITMAP bitmap;
+    TB_BITMAP bitmap;
 } UNCOMMITTED_OBJECT;
 
 struct vmm_addrspace {

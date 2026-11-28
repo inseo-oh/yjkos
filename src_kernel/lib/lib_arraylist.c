@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <stdint.h>
 
@@ -13,7 +13,7 @@ void remove_from_arraylist__(void *ptr, void *list, long *list_len, long item_si
     for (long i = item_idx + 1; i < *list_len; i++) {
         long src_pos = i * item_size;
         long dest_pos = (i - 1) * item_size;
-        kmemcpy(&((uint8_t *)list)[dest_pos], &((uint8_t const *)list)[src_pos], item_size);
+        tb_memcpy(&((uint8_t *)list)[dest_pos], &((uint8_t const *)list)[src_pos], item_size);
     }
     (*list_len)--;
 }
@@ -25,9 +25,9 @@ void *insert_into_arraylist__(void *ptr, long insert_idx, void *list, long *list
     for (long i = *list_len; insert_idx < i; i--) {
         long src_pos = (i - 1) * item_size;
         long dest_pos = i * item_size;
-        kmemcpy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
+        tb_memcpy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
     }
-    kmemcpy(&((uint8_t *)new_list)[insert_idx * item_size], ptr, item_size);
+    tb_memcpy(&((uint8_t *)new_list)[insert_idx * item_size], ptr, item_size);
     (*list_len)++;
     return new_list;
 }

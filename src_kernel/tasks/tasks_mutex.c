@@ -5,28 +5,28 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stdatomic.h>
 
-bool __mutex_try_lock(MUTEX *self, SOURCE_LOCATION loc) {
+bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     enter_critical_section();
     bool expected = false;
     if (!atomic_compare_exchange_strong_explicit(&self->locked, &expected, true, memory_order_acquire, memory_order_relaxed)) {
         leave_critical_section();
         return false;
     }
-    kmemcpy(&self->lock_source, &loc, sizeof(self->lock_source));
+    tb_memcpy(&self->lock_source, &loc, sizeof(self->lock_source));
     leave_critical_section();
     return true;
 }
 
-void __mutex_lock(MUTEX *self, SOURCE_LOCATION loc) {
+void __mutex_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     enter_critical_section();
     if (!__mutex_try_lock(self, loc)) {
         sched_wait_mutex(self, &loc);
-        kassert(self->locked);
+        tb_assert(self->locked);
     }
     leave_critical_section();
 }

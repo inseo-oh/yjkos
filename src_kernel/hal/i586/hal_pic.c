@@ -6,7 +6,7 @@
 #include "hal_ext.h"
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -52,13 +52,13 @@ static bool check_spurious_irq(int irq) {
     bool is_real = (read_isr() & (1 << irq)) != 0;
     if (irq == 7) {
         if (!is_real) {
-            kprintf("pic: spurious IRQ %d received", irq);
+            tb_printf("pic: spurious IRQ %d received", irq);
         }
         return !is_real;
     }
     if (irq == 15) {
         if (!is_real) {
-            kprintf("pic: spurious IRQ %d received", irq);
+            tb_printf("pic: spurious IRQ %d received", irq);
             /*
              * If spurious IRQ occured on the slave PIC, master PIC has no idea that it is spurious at all.
              * So we must send EOI to the master.
@@ -95,14 +95,14 @@ static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
 static void irq_trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     (void)frame;
     int irq_num = (trap_num - PIC_VECTOR_BASE);
-    kassert(irq_num < IRQS_TOTAL);
+    tb_assert(irq_num < IRQS_TOTAL);
     bool is_suprious_irq = check_spurious_irq(irq_num);
     if (!is_suprious_irq) {
         hal_i586_pic_send_eoi(irq_num);
     }
     IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
     if (irq_ctx->handlers == NULL) {
-        kprintf("no IRQ handler registered for IRQ %d\n", irq_num);
+        tb_printf("no IRQ handler registered for IRQ %d\n", irq_num);
     } else {
         for (long i = 0; i < irq_ctx->handlers_len; i++) {
             irq_ctx->handlers[i](irq_num);
@@ -134,7 +134,7 @@ void hal_i586_pic_init(void) {
 
 RESULT hal_i586_pic_register_irq_handler(int irq_num, HAL_I586_IRQ_HANDLER handler) {
     enter_critical_section();
-    kassert(irq_num < IRQS_TOTAL);
+    tb_assert(irq_num < IRQS_TOTAL);
     IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
     HAL_I586_IRQ_HANDLER *new_handlers = krealloc_array(irq_ctx->handlers, sizeof(*new_handlers), irq_ctx->handlers_len + 1);
     if (new_handlers == NULL) {

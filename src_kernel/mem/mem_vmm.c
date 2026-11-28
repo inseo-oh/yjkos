@@ -8,6 +8,7 @@
 #include <kernel/lib.h>
 #include <kernel/mem.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 static const PHYS_PTR VMM_OBJECT_NO_PHYS = {0xffffffff};
 
@@ -51,13 +52,13 @@ static RESULT set_object_end(VMM_OBJECT *object, void *ptr) {
 }
 
 static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJECT *object, long page_count) {
-    long word_count = bitmap_needed_word_count(page_count);
-    BITMAP_WORD *bitmap_data = kcalloc(sizeof(*bitmap_data), word_count);
+    long word_count = tb_bitmap_needed_word_count(page_count);
+    TB_BITMAP_WORD *bitmap_data = kcalloc(sizeof(*bitmap_data), word_count);
     if (bitmap_data == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
-    BITMAP bitmap = {bitmap_data, word_count};
-    bitmap_set_bits(&bitmap, 0, page_count);
+    TB_BITMAP bitmap = {bitmap_data, word_count};
+    tb_bitmap_set_bits(&bitmap, 0, page_count);
     UNCOMMITTED_OBJECT *uobject = kmalloc(sizeof(*uobject));
     if (uobject == NULL) {
         kfree(bitmap_data);
@@ -74,13 +75,13 @@ static void delete_uncommited_object(UNCOMMITTED_OBJECT *object) {
 }
 
 static bool is_page_uncommitted(UNCOMMITTED_OBJECT const *uobject, long page_index) {
-    return bitmap_is_bit_set(&uobject->bitmap, page_index);
+    return tb_bitmap_is_bit_set(&uobject->bitmap, page_index);
 }
 static void mark_page_committed(UNCOMMITTED_OBJECT *uobject, long page_index) {
-    bitmap_clear_bit(&uobject->bitmap, page_index);
+    tb_bitmap_clear_bit(&uobject->bitmap, page_index);
 }
 static bool has_uncommitted_pages(UNCOMMITTED_OBJECT const *uobject) {
-    return bitmap_find_first_set_bit(&uobject->bitmap, 0) != BITMAP_NOT_FOUND;
+    return tb_bitmap_find_first_set_bit(&uobject->bitmap, 0) != BITMAP_NOT_FOUND;
 }
 static bool get_uncommited_count(UNCOMMITTED_OBJECT const *uobject) {
     long count = 0;
@@ -163,16 +164,16 @@ static void *insert_into_uncommitted_objects(VMM_ADDRSPACE *addrspace, UNCOMMITT
 
 static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     VMM_OBJECT *new_obj = kmalloc(sizeof(*new_obj));
-    kassert(new_obj != NULL); /* TODO: Handle errors */
+    tb_assert(new_obj != NULL); /* TODO: Handle errors */
     *new_obj = *object;
     *out = new_obj;
     remove_from_avail_objects(addrspace, object);
 }
 static bool take_avail_object_with_min_size(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, long page_count) {
-    kassert(0 < page_count);
+    tb_assert(0 < page_count);
     for (long i = 0; i < addrspace->avail_objects_len; i++) {
         VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
-        long obj_page_count = size_to_blocks(avail_obj->size, hal_mmu_page_size);
+        long obj_page_count = tb_size_to_blocks(avail_obj->size, hal_mmu_page_size);
         if (page_count <= obj_page_count) {
             take_avail_object(out, addrspace, avail_obj);
             return true;
@@ -195,8 +196,8 @@ static bool take_avail_object_including(VMM_OBJECT **out, VMM_ADDRSPACE *addrspa
 static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     uintptr_t new_start = (uintptr_t)object->base;
     long new_size = (uintptr_t)object->size;
-    kassert(0 < new_size);
-    kassert(is_aligned(new_size, hal_mmu_page_size));
+    tb_assert(0 < new_size);
+    tb_assert(tb_is_aligned(new_size, hal_mmu_page_size));
     uintptr_t new_end = new_start + new_size - 1;
 
     /* Verify that it doesn't overlap with existing objects, and find sorted position to insert to. */
@@ -205,7 +206,7 @@ static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
         VMM_OBJECT *old_object = &addrspace->avail_objects[i];
         uintptr_t old_start = (uintptr_t)old_object->base;
         uintptr_t old_end = old_start + old_object->size - 1;
-        kassert(new_end < old_start || old_end < new_start);
+        tb_assert(new_end < old_start || old_end < new_start);
         if (insert_pos == addrspace->avail_objects_len && new_start < old_start) {
             insert_pos = i;
         }
@@ -218,7 +219,7 @@ static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     return RESULT_OK;
 }
 static UNCOMMITTED_OBJECT *find_object_in_uncommitted(VMM_ADDRSPACE *addrspace, uintptr_t addr) {
-    uintptr_t page_base = align_down(addr, hal_mmu_page_size);
+    uintptr_t page_base = tb_align_down(addr, hal_mmu_page_size);
     for (long i = 0; i < addrspace->uncommitted_objects_len; i++) {
         UNCOMMITTED_OBJECT *uobj = &addrspace->uncommitted_objects[i];
         uintptr_t uobj_start = (uintptr_t)uobj->object->base;
@@ -241,7 +242,7 @@ VMM_ADDRSPACE *vmm_kernel_addrspace(void) {
         void *kernel_start = hal_mmu_kernel_vm_start();
         long kernel_size = (uintptr_t)hal_mmu_kernel_vm_end() - (uintptr_t)kernel_start + 1;
         VMM_ADDRSPACE *as;
-        kassert(vmm_create_addrspace(&as, kernel_start, kernel_size, false) == RESULT_OK);
+        tb_assert(vmm_create_addrspace(&as, kernel_start, kernel_size, false) == RESULT_OK);
         s_kernel_addrspace = as;
     }
     leave_critical_section();
@@ -284,17 +285,17 @@ void *vmm_ezmap(PHYS_PTR phys_base, long size) {
         phys_base,
         size,
         VMM_MAP_FLAG_WRITE);
-    kassert(ptr != NULL);
+    tb_assert(ptr != NULL);
     return ptr;
 }
 RESULT vmm_alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
     enter_critical_section();
     RESULT res;
-    kassert(0 < size);
-    long page_count = size_to_blocks(size, hal_mmu_page_size);
+    tb_assert(0 < size);
+    long page_count = tb_size_to_blocks(size, hal_mmu_page_size);
     long new_size = page_count * hal_mmu_page_size;
     if (!is_vmm_no_phys(phys_base)) {
-        kassert(phys_base.addr % hal_mmu_page_size == 0);
+        tb_assert(phys_base.addr % hal_mmu_page_size == 0);
     }
     VMM_OBJECT *new_object = NULL;
     UNCOMMITTED_OBJECT *uobject = NULL;
@@ -346,13 +347,13 @@ out:
 RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
     enter_critical_section();
     RESULT res;
-    kassert(0 < size);
-    long page_count = size_to_blocks(size, hal_mmu_page_size);
+    tb_assert(0 < size);
+    long page_count = tb_size_to_blocks(size, hal_mmu_page_size);
     long new_size = page_count * hal_mmu_page_size;
     if (!is_vmm_no_phys(phys_base)) {
-        kassert(phys_base.addr % hal_mmu_page_size == 0);
+        tb_assert(phys_base.addr % hal_mmu_page_size == 0);
     }
-    kassert(is_aligned((uintptr_t)virt_base, hal_mmu_page_size));
+    tb_assert(tb_is_aligned((uintptr_t)virt_base, hal_mmu_page_size));
     uintptr_t end_addr = (uintptr_t)virt_base + new_size - 1;
     VMM_OBJECT *new_object = NULL, *r_object = NULL;
     UNCOMMITTED_OBJECT *uobject = NULL;
@@ -382,7 +383,7 @@ RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, vo
     if (old_start < (uintptr_t)virt_base) {
         long left_end = (uintptr_t)virt_base - 1;
         res = set_object_end(l_object, (void *)left_end);
-        kassert(res == RESULT_OK);
+        tb_assert(res == RESULT_OK);
         add_avail_object(addrspace, l_object);
     }
     if (end_addr < old_end) {
@@ -390,7 +391,7 @@ RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, vo
         r_object->base = (void *)right_start;
         r_object->flags = l_object->flags;
         res = set_object_end(r_object, (void *)old_end);
-        kassert(res == RESULT_OK);
+        tb_assert(res == RESULT_OK);
         add_avail_object(addrspace, r_object);
     }
     UNCOMMITTED_OBJECT *new_uobj_list = insert_into_uncommitted_objects(addrspace, uobject, addrspace->uncommitted_objects_len);
@@ -434,13 +435,13 @@ void vmm_free(VMM_OBJECT *object) {
     while ((uintptr_t)ptr <= (uintptr_t)object->base + object->size - 1) {
         PHYS_PTR phys_ptr;
         RESULT res = hal_mmu_virtual_to_physical(&phys_ptr, ptr);
-        kassert(res == RESULT_OK);
+        tb_assert(res == RESULT_OK);
         if (is_vmm_no_phys(object->phys_base)) {
             ALLOCATED_PAGE_INFO info = {phys_ptr, 1};
             pmm_free(&info);
         }
         res = hal_mmu_unmap(ptr, 1);
-        kassert(res == RESULT_OK);
+        tb_assert(res == RESULT_OK);
         ptr = (void *)((uintptr_t)ptr + hal_mmu_page_size);
     }
     // Return object back to the tree
@@ -489,7 +490,7 @@ static void real_page_fault(HAL_TRAP_FRAME *frame) {
     panic("fatal memory access fault");
 }
 static void page_not_present(HAL_TRAP_FRAME *frame, bool was_write, void *ptr) {
-    kprintf(
+    tb_printf(
         "NON-PRESENT PAGE: attempted to %s on page at %#08lx\n",
         was_write ? "write" : "read",
         (unsigned long)ptr);
@@ -497,7 +498,7 @@ static void page_not_present(HAL_TRAP_FRAME *frame, bool was_write, void *ptr) {
 }
 void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame) {
     PHYS_PTR translated_unused;
-    void *page_base = (void *)align_down((uintptr_t)ptr, hal_mmu_page_size);
+    void *page_base = (void *)tb_align_down((uintptr_t)ptr, hal_mmu_page_size);
     // Is it valid address? ================================================
     if (hal_mmu_emulate(
             &translated_unused,
@@ -508,16 +509,16 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
         return;
     }
     if (was_present) {
-        kprintf("ACCESS VIOLATION: attempted to %s on page at %#08lx\n",
-                was_write ? "write" : "read",
-                (unsigned long)ptr);
+        tb_printf("ACCESS VIOLATION: attempted to %s on page at %#08lx\n",
+                  was_write ? "write" : "read",
+                  (unsigned long)ptr);
         real_page_fault(frame);
         return;
     }
     if (page_base == NULL) {
-        kprintf("NULL DEREFERENCE: attempted to %s on page at %#08lx\n",
-                was_write ? "write" : "read",
-                (unsigned long)ptr);
+        tb_printf("NULL DEREFERENCE: attempted to %s on page at %#08lx\n",
+                  was_write ? "write" : "read",
+                  (unsigned long)ptr);
         real_page_fault(frame);
         return;
     }
@@ -538,7 +539,7 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
     }
     long page_index = ((uintptr_t)page_base - (uintptr_t)uobject->object->base) / hal_mmu_page_size;
     // It is an uncommitted object =========================================
-    kassert(is_page_uncommitted(uobject, page_index));
+    tb_assert(is_page_uncommitted(uobject, page_index));
     mark_page_committed(uobject, page_index);
     long page_count = 1;
     PHYS_PTR phys_ptr = {0};
@@ -547,7 +548,7 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
     } else {
         ALLOCATED_PAGE_INFO alloc_info;
         RESULT res = pmm_malloc(&alloc_info, page_count);
-        kassert(res == RESULT_OK); /* TODO: Run the OOM killer */
+        tb_assert(res == RESULT_OK); /* TODO: Run the OOM killer */
         phys_ptr = alloc_info.base;
     };
     hal_mmu_map(page_base, phys_ptr, 1, uobject->object->flags | (uobject->object->addrspace->is_user ? VMM_MAP_FLAG_USER : 0));
@@ -559,65 +560,65 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
 }
 void vmm_show(void) {
     VMM_ADDRSPACE *kas = vmm_kernel_addrspace();
-    kprintf("# Virtual memory information (Kernel address space)\n");
-    kprintf("\n");
-    kprintf("1. Unallocated virtual memory regions\n");
-    kprintf("| OBJECT     | BASE       | SIZE       | PAGES   |\n");
-    kprintf("+------------+------------+------------+---------+\n");
+    tb_printf("# Virtual memory information (Kernel address space)\n");
+    tb_printf("\n");
+    tb_printf("1. Unallocated virtual memory regions\n");
+    tb_printf("| OBJECT     | BASE       | SIZE       | PAGES   |\n");
+    tb_printf("+------------+------------+------------+---------+\n");
     for (long i = 0; i < kas->avail_objects_len; i++) {
         VMM_OBJECT *obj = &kas->avail_objects[i];
-        kprintf(
+        tb_printf(
             "| %#10lx | %#10lx | %7ldKiB | %7ld |\n",
             (long)obj,
             (long)obj->base,
             (obj->size) / 1024,
             (obj->size / hal_mmu_page_size));
     }
-    kprintf("\n");
-    kprintf("2. Allocated virtual memory regions\n");
-    kprintf("| OBJECT     | PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | FLAGS |\n");
-    kprintf("+------------+------------+------------+------------+---------+-------+\n");
+    tb_printf("\n");
+    tb_printf("2. Allocated virtual memory regions\n");
+    tb_printf("| OBJECT     | PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | FLAGS |\n");
+    tb_printf("+------------+------------+------------+------------+---------+-------+\n");
     for (long i = 0; i < kas->allocated_objects_len; i++) {
         VMM_OBJECT *obj = &kas->allocated_objects[i];
-        kprintf("| %#10lx ", (long)obj);
+        tb_printf("| %#10lx ", (long)obj);
         if (obj->phys_base.addr != VMM_OBJECT_NO_PHYS.addr) {
-            kprintf("| %#10lx ", (long)obj->phys_base.addr);
+            tb_printf("| %#10lx ", (long)obj->phys_base.addr);
         } else {
-            kprintf("| N/A        ");
+            tb_printf("| N/A        ");
         }
-        kprintf(
+        tb_printf(
             "| %#10lx | %7ldKiB | %7ld | ",
             (long)obj->base,
             obj->size / 1024,
             (obj->size / hal_mmu_page_size));
-        kprintf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
-        kprintf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
-        kprintf("    |\n");
+        tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        tb_printf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
+        tb_printf("    |\n");
     }
-    kprintf("\n");
-    kprintf("3. Uncommited virtual memory regions\n");
-    kprintf("| PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | UNCOMMITED PAGES    | FLAGS |\n");
-    kprintf("+------------+------------+------------+---------+---------------------+-------+\n");
+    tb_printf("\n");
+    tb_printf("3. Uncommited virtual memory regions\n");
+    tb_printf("| PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | UNCOMMITED PAGES    | FLAGS |\n");
+    tb_printf("+------------+------------+------------+---------+---------------------+-------+\n");
     for (long i = 0; i < kas->uncommitted_objects_len; i++) {
         UNCOMMITTED_OBJECT *uobj = &kas->uncommitted_objects[i];
         VMM_OBJECT *obj = uobj->object;
         long uncommited_count = get_uncommited_count(uobj);
         if (obj->phys_base.addr != VMM_OBJECT_NO_PHYS.addr) {
-            kprintf("| %#10lx ", (long)obj->phys_base.addr);
+            tb_printf("| %#10lx ", (long)obj->phys_base.addr);
         } else {
-            kprintf("| N/A        ");
+            tb_printf("| N/A        ");
         }
-        kprintf(
+        tb_printf(
             "| %#10lx | %7ldKiB | %7ld | %7ld(%7ldKiB) | ",
             (long)obj->base,
             obj->size / 1024,
             (obj->size / hal_mmu_page_size),
             uncommited_count,
             (uncommited_count * hal_mmu_page_size) / 1024);
-        kprintf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
-        kprintf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
-        kprintf("    |\n");
+        tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        tb_printf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
+        tb_printf("    |\n");
     }
-    kprintf("\n");
-    kprintf("FLAGS: W=Write, I=(cache)Inhibit\n");
+    tb_printf("\n");
+    tb_printf("FLAGS: W=Write, I=(cache)Inhibit\n");
 }

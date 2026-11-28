@@ -7,7 +7,7 @@
 #include <elf/elf.h>
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -69,7 +69,7 @@ RESULT elfloader(void const *program, long program_len, VMM_ADDRSPACE *addrspace
         if (p_type != PT_LOAD || p_memsz == 0) {
             continue;
         }
-        kassert(p_filesz <= p_memsz);
+        tb_assert(p_filesz <= p_memsz);
         uintptr_t start_addr = p_vaddr;
         uintptr_t end_addr = p_vaddr + p_memsz;
         uintptr_t start_page = start_addr / hal_mmu_page_size;
@@ -154,7 +154,7 @@ RESULT elfloader(void const *program, long program_len, VMM_ADDRSPACE *addrspace
             entry->flags | VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
         );
         map_flags[i] = entry->flags;
-        kassert(res == RESULT_OK); /* TODO: Error handling */
+        tb_assert(res == RESULT_OK); /* TODO: Error handling */
     }
 
     /* Now we finally load program ********************************************/

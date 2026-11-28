@@ -10,6 +10,7 @@ TOOLCHAIN_BINDIR  = $(PROJECTDIR)/toolchain/bin
 OUTDIR            = $(PROJECTDIR)/out/$(ARCH)
 
 C_SRCS        := $(shell find . -name '*.c' | sed 's/^.\///')
+C_SRCS        += $(shell find $(PROJECTDIR)/src_toolbox -name '*.c' | sed 's/^.\///')
 C_OBJ_NAMES    = $(patsubst %.c, %.o, $(C_SRCS))
 ASM_SRCS      := $(shell find . -name '*.S' | sed 's/^.\///')
 ASM_OBJ_NAMES  = $(patsubst %.S, %.o, $(ASM_SRCS))
@@ -31,6 +32,7 @@ OBJDIRS   = $(sort $(dir $(OBJS)))
 CFLAGS += -std=c11
 CFLAGS += -Wall -Wextra -Werror -pedantic
 CFLAGS += -I$(PROJECTDIR)/include
+CFLAGS += -I$(PROJECTDIR)/src_toolbox/thirdparty/
 CFLAGS += -ffreestanding -fstack-protector-all
 CFLAGS += -Wno-error=unused-function -Wno-error=unused-const-variable -g 
 # CFLAGS += -fsanitize=undefined

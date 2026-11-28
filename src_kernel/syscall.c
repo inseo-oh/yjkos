@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stddef.h>
@@ -27,7 +27,7 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
      * SYSCALL_WRITE_CHAR(chr)
      **************************************************************************/
     case SYSCALL_WRITE_CHAR:
-        kprintf("%c", (char)input.args[0]);
+        tb_printf("%c", (char)input.args[0]);
         break;
 
     /***************************************************************************
@@ -97,7 +97,7 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
         if (found_object != NULL) {
             vmm_free(found_object);
         } else {
-            kprintf("syscall: SYSCALL_VMM_FREE: %p does not match any VM object\n", ptr);
+            tb_printf("syscall: SYSCALL_VMM_FREE: %p does not match any VM object\n", ptr);
         }
     }
     }

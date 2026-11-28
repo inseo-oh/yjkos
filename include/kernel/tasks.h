@@ -6,22 +6,22 @@
 #ifndef YJKERNEL_KERNEL_TASKS_H__
 #define YJKERNEL_KERNEL_TASKS_H__
 #include <kernel/hal.h>
-#include <kernel/lib.h>
 #include <kernel/mem.h>
 #include <stdbool.h>
+#include <toolbox.h>
 
 /* mutex **********************************************************************/
 typedef struct {
     _Atomic bool locked;
-    SOURCE_LOCATION lock_source;
+    TB_SOURCE_LOCATION lock_source;
 } MUTEX;
 
-bool __mutex_try_lock(MUTEX *self, SOURCE_LOCATION loc);
-void __mutex_lock(MUTEX *self, SOURCE_LOCATION loc);
+bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc);
+void __mutex_lock(MUTEX *self, TB_SOURCE_LOCATION loc);
 void mutex_unlock(MUTEX *self);
 
-#define mutex_try_lock(self) __mutex_try_lock(self, source_location())
-#define mutex_lock(self) __mutex_lock(self, source_location())
+#define mutex_try_lock(self) __mutex_try_lock(self, tb_source_location())
+#define mutex_lock(self) __mutex_lock(self, tb_source_location())
 
 /* process ********************************************************************/
 typedef struct {
@@ -39,7 +39,7 @@ typedef struct {
     HAL_THREAD *hal_thread;
     PROCESS *process;     /* Non-owning reference */
     MUTEX *waiting_mutex; /* Non-owning reference */
-    SOURCE_LOCATION waiting_mutex_requested_by;
+    TB_SOURCE_LOCATION waiting_mutex_requested_by;
     VMM_OBJECT *stack_object;
     bool shutdown;
 } THREAD;
@@ -49,7 +49,7 @@ void thread_delete(THREAD *self);
 void thread_switch(THREAD *from, THREAD *to);
 
 /* sched **********************************************************************/
-void sched_wait_mutex(MUTEX *mutex, SOURCE_LOCATION const *lock_source);
+void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source);
 void sched_queue(THREAD *thread);
 void sched_schedule(void);
 void sched_init_initial_process(void);

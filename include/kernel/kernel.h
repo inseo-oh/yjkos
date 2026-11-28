@@ -35,12 +35,6 @@ typedef struct hal_trap_frame HAL_TRAP_FRAME;
 /* hcf() **********************************************************************/
 void hcf(void) __attribute__((noreturn));
 
-/* kassert() ******************************************************************/
-
-void kassert_fail__(char const *expr, char const *file, int line);
-#define kassert(expr) \
-    ((expr) ? (void)0 : kassert_fail__(#expr, __FILE__, __LINE__))
-
 /* kmain() ********************************************************************/
 
 void kmain(void) __attribute__((noreturn));
@@ -66,10 +60,6 @@ void handles_free(HANDLE handle);
 HANDLE_TYPE handles_type_of(HANDLE handle);
 void *handles_get(HANDLE handle);
 void handles_show(void);
-
-/* kprintf() ******************************************************************/
-
-#define kprintf printf_
 
 /* mem ************************************************************************/
 

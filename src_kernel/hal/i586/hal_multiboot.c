@@ -6,7 +6,7 @@
 #include "hal_ext.h"
 #include "hal_sections.h"
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <multiboot.h>
 #include <stddef.h>
@@ -41,7 +41,7 @@ typedef struct {
 static bool process_mmap_entry(MEM_REGION *entry_out, multiboot_memory_map_t const *entry_in) {
     uint64_t first_addr = entry_in->addr;
     if (UINT32_MAX < first_addr) {
-        kprintf("Memory Map Warning: First address %0llx is outside of 32-bit range", first_addr);
+        tb_printf("Memory Map Warning: First address %0llx is outside of 32-bit range", first_addr);
         return false;
     }
     uint64_t last_addr = first_addr + entry_in->len - 1;
@@ -49,7 +49,7 @@ static bool process_mmap_entry(MEM_REGION *entry_out, multiboot_memory_map_t con
         last_addr = UINT64_MAX;
     }
     if (UINT32_MAX < last_addr) {
-        kprintf("Memory Map Warning: Last address %0llx is outside of 32-bit range", last_addr);
+        tb_printf("Memory Map Warning: Last address %0llx is outside of 32-bit range", last_addr);
         last_addr = UINT32_MAX;
     }
     entry_out->base.addr = first_addr;
@@ -69,7 +69,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         pmemcpy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size), false);
         mb_entry_size += sizeof(uint32_t);
         if (mb_entry_size < sizeof(multiboot_memory_map_t)) {
-            kprintf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
+            tb_printf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
             continue;
         }
         /* Then read full entry ***********************************************/
@@ -91,7 +91,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         MEM_REGION *new_entries = krealloc_array(res_entries, sizeof(*new_entries), res_entries_len + 1);
         if (new_entries == NULL) {
             /* Not enough memory */
-            kprintf("Memory Map entry %d Warning: Not enough memory to load more", entry_idx);
+            tb_printf("Memory Map entry %d Warning: Not enough memory to load more", entry_idx);
             break;
         }
         res_entries = new_entries;
@@ -102,15 +102,15 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
     *entries_len_out = res_entries_len;
 }
 static void print_mmap(MEM_REGION const *entries, long entries_len) {
-    kprintf("# Memory map\n");
-    kprintf("| From address | To address | Length | Type             |\n");
-    kprintf("+--------------+------------+--------+------------------+\n");
+    tb_printf("# Memory map\n");
+    tb_printf("| From address | To address | Length | Type             |\n");
+    tb_printf("+--------------+------------+--------+------------------+\n");
     for (long i = 0; i < entries_len; i++) {
         MEM_REGION const *entry = &entries[i];
         long disp_len;
         char const *disp_len_unit;
-        to_human_readable_len(&disp_len, &disp_len_unit, entry->len);
-        kprintf("|     %08lx |   %08lx |  %4ld%s | %-16s |\n",
+        tb_to_human_readable_len(&disp_len, &disp_len_unit, entry->len);
+        tb_printf("|     %08lx |   %08lx |  %4ld%s | %-16s |\n",
                 (unsigned long)entry->base.addr,
                 (unsigned long)entry->base.addr + entry->len - 1,
                 disp_len, disp_len_unit,
@@ -131,7 +131,7 @@ static void exclude_mem_region(MEM_REGION *before_out, MEM_REGION *after_out, ME
         before_out->base = in_start;
         before_out->len = in->len;
         before_out->type = in->type;
-        kmemset(after_out, 0, sizeof(*after_out));
+        tb_memset(after_out, 0, sizeof(*after_out));
         return;
     }
     PHYS_PTR before_start = in_start;
@@ -188,7 +188,7 @@ static void exclude_regions(MEM_REGION **entries_out, long *entries_len_out, MEM
                 res_regions[j].len = r2.len;
             } else {
                 /* No region */
-                kmemset(&res_regions[j], 0, sizeof(res_regions[j]));
+                tb_memset(&res_regions[j], 0, sizeof(res_regions[j]));
             }
         }
     }
@@ -207,7 +207,7 @@ static void register_region(MEM_REGION const *in) {
         return;
     }
     RESULT res = pmm_register_mem(region.base, page_count);
-    kassert(res == RESULT_OK);
+    tb_assert(res == RESULT_OK);
 }
 static void process_mmap(MEM_REGION const *entries, long entries_len) {
     MEM_REGION regions_to_exclude[] = {
@@ -246,6 +246,6 @@ void hal_i586_multiboot_parse(PHYS_PTR mb_info_addr) {
         process_mmap(mmap, mmap_len);
         kfree(mmap);
     } else {
-        kprintf("Warning: No Memory Map from bootloader. No memory will be registered.\n");
+        tb_printf("Warning: No Memory Map from bootloader. No memory will be registered.\n");
     }
 }

@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stdint.h>
 
 #define REG_DATA 0 /* When LCR.DLAB=0 */
@@ -177,7 +177,7 @@ out:
 void hal_serial_init(HAL_SERIAL *self, long baud_rate) {
     long divisor;
 
-    kmemset(self, 0, sizeof(*self));
+    tb_memset(self, 0, sizeof(*self));
     self->base_addr = 0x3f8;
     self->master_clock = 115200;
     divisor = get_divisor(self, baud_rate);

@@ -6,7 +6,7 @@
 #include "hal_ext.h"
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -56,19 +56,19 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     }
     if (init_stack_base == NULL) {
         /* Special case for boot thread: It already has stack */
-        kassert(init_stack_size == 0);
+        tb_assert(init_stack_size == 0);
         *thread_out = thread;
         return RESULT_OK;
     }
     /* Now we initialize the stack ********************************************/
-    kassert(init_stack_base != NULL);
-    kassert(0 <= init_stack_size);
-    kassert(init_stack_size % sizeof(uint32_t) == 0);
+    tb_assert(init_stack_base != NULL);
+    tb_assert(0 <= init_stack_size);
+    tb_assert(init_stack_size % sizeof(uint32_t) == 0);
 
-    uint32_t *stack_top = (uint32_t *)align_down((size_t)init_stack_base + init_stack_size, 16);
+    uint32_t *stack_top = (uint32_t *)tb_align_down((size_t)init_stack_base + init_stack_size, 16);
     uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
     /* Make sure the initial context fits in the allocated stack. */
-    kassert((size_t)init_stack_base <= (size_t)stack_bottom);
+    tb_assert((size_t)init_stack_base <= (size_t)stack_bottom);
 
     stack_bottom[STACK_IDX_EDI] = 0;
     stack_bottom[STACK_IDX_ESI] = 0;
@@ -94,8 +94,8 @@ void hal_i586_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t
 void hal_i586_context_switch_iret(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
 void hal_thread_switch(HAL_THREAD *from, HAL_THREAD *to) {
-    kassert(from);
-    kassert(to);
+    tb_assert(from);
+    tb_assert(to);
     hal_i586_gdt_set_esp0(to->esp0_stack);
     void **from_saved_esp = &from->saved_esp;
     void *to_saved_esp = to->saved_esp;

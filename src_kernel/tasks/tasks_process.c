@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stddef.h>

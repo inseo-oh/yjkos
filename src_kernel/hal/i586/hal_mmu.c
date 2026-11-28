@@ -8,7 +8,7 @@
 #include "kernel/mem.h"
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -76,9 +76,9 @@ static int pte_index_of(void *ptr) {
 }
 
 #define assert_addr_valid(_addr, _page_count)                                                                                    \
-    kassert(0 < (_page_count));                                                                                                  \
-    kassert(!mul_will_overflow((size_t)(_page_count), HAL_I586_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
-    kassert(!add_will_overflow(_addr, (size_t)(_page_count) * HAL_I586_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
+    tb_assert(0 < (_page_count));                                                                                                  \
+    tb_assert(!mul_will_overflow((size_t)(_page_count), HAL_I586_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
+    tb_assert(!add_will_overflow(_addr, (size_t)(_page_count) * HAL_I586_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
 
 static RESULT create_page_directory(int pde_index) {
     RESULT result;
@@ -150,7 +150,7 @@ static void remap_single_page(void *virt_ptr, VMM_MAP_FLAGS flags) {
     int pte_index = pte_index_of(virt_ptr);
     uint32_t old_pte = read_pte(pde_index, pte_index);
     bool should_flush = false;
-    kassert(old_pte & HAL_I586_MMU_PTE_FLAG_P);
+    tb_assert(old_pte & HAL_I586_MMU_PTE_FLAG_P);
     /* See if we need to invalidate old TLB ***********************************/
     if ((old_pte & HAL_I586_MMU_PTE_FLAG_RW) && !(flags & VMM_MAP_FLAG_WRITE)) {
         should_flush = true;
@@ -219,10 +219,10 @@ RESULT hal_mmu_map(void *virt_base, PHYS_PTR phys_base, long page_count, VMM_MAP
     RESULT res;
     bool pd_created = false;
 
-    kassert(!hal_is_irq_enabled());
+    tb_assert(!hal_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     assert_addr_valid(phys_base.addr, page_count);
-    kassert(is_aligned(phys_base.addr, HAL_I586_MMU_PAGE_SIZE));
+    tb_assert(tb_is_aligned(phys_base.addr, HAL_I586_MMU_PAGE_SIZE));
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I586_MMU_PAGE_SIZE));
         long pde_index = pde_index_of(virt_ptr);
@@ -253,7 +253,7 @@ out:
 RESULT hal_mmu_remap(void *virt_base, long page_count, VMM_MAP_FLAGS flags) {
     RESULT res;
 
-    kassert(!hal_is_irq_enabled());
+    tb_assert(!hal_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I586_MMU_PAGE_SIZE));
@@ -273,7 +273,7 @@ out:
 RESULT hal_mmu_unmap(void *virt_base, long page_count) {
     RESULT res;
 
-    kassert(!hal_is_irq_enabled());
+    tb_assert(!hal_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I586_MMU_PAGE_SIZE));
@@ -294,9 +294,9 @@ out:
     return res;
 }
 void hal_mmu_scratch_map(PHYS_PTR phys_base, bool cache_inhibit) {
-    kassert(!hal_is_irq_enabled());
+    tb_assert(!hal_is_irq_enabled());
     assert_addr_valid(phys_base.addr, 1);
-    kassert(is_aligned(phys_base.addr, HAL_I586_MMU_PAGE_SIZE));
+    tb_assert(tb_is_aligned(phys_base.addr, HAL_I586_MMU_PAGE_SIZE));
     uint32_t old_pte = read_pte(HAL_I586_MMU_SCRATCH_PDE, HAL_I586_MMU_SCRATCH_PTE);
     bool should_flush = false;
     /* See if we need to invalidate old TLB ***********************************/
@@ -347,8 +347,8 @@ typedef struct hal_addrspace {
     long pde_count;
 } HAL_ADDRSPACE;
 RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
-    kassert(is_aligned((uintptr_t)base, HAL_I586_MMU_PAGE_SIZE));
-    kassert(0 < page_count);
+    tb_assert(tb_is_aligned((uintptr_t)base, HAL_I586_MMU_PAGE_SIZE));
+    tb_assert(0 < page_count);
     RESULT res;
     HAL_ADDRSPACE *self = kmalloc(sizeof(*self));
     uint32_t *pde_list = kcalloc(sizeof(*pde_list), HAL_I586_MMU_KERNEL_PDE_START);

@@ -4,11 +4,11 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.h>
-#include <kernel/lib.h>
+#include <toolbox.h>
 
-void list_insert_front(LIST *self, LIST_NODE_HEADER *node) {
+void tb_list_insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (self->front) {
-        ((LIST_NODE_HEADER *)self->front)->prev = node;
+        ((TB_LIST_NODE_HEADER *)self->front)->prev = node;
     }
     node->prev = NULL;
     node->next = self->front;
@@ -17,9 +17,9 @@ void list_insert_front(LIST *self, LIST_NODE_HEADER *node) {
         self->back = node;
     }
 }
-void list_insert_back(LIST *self, LIST_NODE_HEADER *node) {
+void tb_list_insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (self->back) {
-        ((LIST_NODE_HEADER *)self->back)->next = node;
+        ((TB_LIST_NODE_HEADER *)self->back)->next = node;
     }
     node->next = NULL;
     node->prev = self->back;
@@ -28,36 +28,36 @@ void list_insert_back(LIST *self, LIST_NODE_HEADER *node) {
         self->front = node;
     }
 }
-void list_insert_after(LIST *self, LIST_NODE_HEADER *after, LIST_NODE_HEADER *node) {
-    kassert(after != node);
+void tb_list_insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NODE_HEADER *node) {
+    tb_assert(after != node);
     node->prev = after;
     node->next = after->next;
     if (node->next) {
-        ((LIST_NODE_HEADER *)node->next)->prev = node;
+        ((TB_LIST_NODE_HEADER *)node->next)->prev = node;
     }
     after->next = node;
     if (self->back == after) {
         self->back = node;
     }
 }
-void list_insert_before(LIST *self, LIST_NODE_HEADER *before, LIST_NODE_HEADER *node) {
-    kassert(before != node);
+void tb_list_insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_NODE_HEADER *node) {
+    tb_assert(before != node);
     node->next = before;
     node->prev = before->prev;
     if (node->prev) {
-        ((LIST_NODE_HEADER *)node->prev)->next = node;
+        ((TB_LIST_NODE_HEADER *)node->prev)->next = node;
     }
     before->prev = node;
     if (self->front == before) {
         self->front = node;
     }
 }
-void list_remove(LIST *self, LIST_NODE_HEADER *node) {
+void tb_list_remove(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (node->prev) {
-        ((LIST_NODE_HEADER *)node->prev)->next = node->next;
+        ((TB_LIST_NODE_HEADER *)node->prev)->next = node->next;
     }
     if (node->next) {
-        ((LIST_NODE_HEADER *)node->next)->prev = node->prev;
+        ((TB_LIST_NODE_HEADER *)node->next)->prev = node->prev;
     }
     if (self->front == node) {
         self->front = node->next;
@@ -65,7 +65,7 @@ void list_remove(LIST *self, LIST_NODE_HEADER *node) {
     if (self->back == node) {
         self->back = node->prev;
     }
-    kassert((self->front == NULL) == !self->back);
+    tb_assert((self->front == NULL) == !self->back);
     node->prev = NULL;
     node->next = NULL;
 }

@@ -6,14 +6,14 @@
 #ifndef YJKERNEL_STRING_H__
 #define YJKERNEL_STRING_H__
 
-#include <kernel/lib.h>
+#include <toolbox.h>
 
-#define memcpy kmemcpy
-#define memset kmemset
-#define memcmp kmemcmp
-#define memmove kmemmove
-#define strlen kstrlen
-#define strcmp kstrcmp
-#define strncmp kstrncmp
+#define memcpy tb_memcpy
+#define memset tb_memset
+#define memcmp tb_memcmp
+#define memmove tb_memmove
+#define strlen tb_strlen
+#define strcmp tb_strcmp
+#define strncmp tb_strncmp
 
 #endif

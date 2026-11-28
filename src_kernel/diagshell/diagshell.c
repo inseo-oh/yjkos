@@ -9,6 +9,7 @@
 #include <kernel/kernel.h>
 #include <kernel/lib.h>
 #include <stddef.h>
+#include <toolbox.h>
 
 static COMMAND const *s_commands[] = {
     &diagshell_reboot,
@@ -104,7 +105,7 @@ static RESULT candidates_for_token(SUGGESTION **sugg_out, long *sugg_len_out, TO
         goto out;
     }
     for (long i = 0; i < sugg_len; i++) {
-        if (kstrncmp(sugg[i].value, input->str, input->len) == 0) {
+        if (tb_strncmp(sugg[i].value, input->str, input->len) == 0) {
             res_sugg[res_sugg_len] = sugg[i];
             sugg[i].value = NULL;
             res_sugg_len++;
@@ -155,14 +156,14 @@ static RESULT push_str(char **str, char const *s) {
     char *old_str = *str;
     size_t old_strlen = 0;
     if (old_str != NULL) {
-        old_strlen = kstrlen(old_str);
+        old_strlen = tb_strlen(old_str);
     }
-    size_t push_strlen = kstrlen(s);
+    size_t push_strlen = tb_strlen(s);
     char *new_str = krealloc(old_str, old_strlen + push_strlen + 1);
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
-    kmemcpy(&new_str[old_strlen], s, push_strlen);
+    tb_memcpy(&new_str[old_strlen], s, push_strlen);
     size_t new_len = old_strlen + push_strlen;
     new_str[new_len] = 0;
     *str = new_str;
@@ -170,7 +171,7 @@ static RESULT push_str(char **str, char const *s) {
 }
 static RESULT push_char(char **str, char c) {
     char *old_str = *str;
-    size_t old_strlen = kstrlen(old_str);
+    size_t old_strlen = tb_strlen(old_str);
     char *new_str = krealloc(old_str, old_strlen + 2);
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -210,14 +211,14 @@ static RESULT push_command_buf_str(char const *str) {
 }
 static void pop_command_buf_char(void) {
     enter_critical_section();
-    size_t old_strlen = kstrlen(s_command_buf);
+    size_t old_strlen = tb_strlen(s_command_buf);
     s_command_buf[old_strlen - 1] = 0;
     leave_critical_section();
 }
 static void reset_command_buf(void) {
     kfree(s_command_buf);
     s_command_buf = kmalloc(1);
-    kassert(s_command_buf != NULL);
+    tb_assert(s_command_buf != NULL);
 }
 static RESULT command_tokens(TOKEN **tokens_out, long *tokens_len_out) {
     enter_critical_section();
@@ -231,9 +232,9 @@ static RESULT command_tokens(TOKEN **tokens_out, long *tokens_len_out) {
         }
         char const *token_str = next;
         long token_len;
-        char *next_space = kstrchr(next, ' ');
+        char *next_space = tb_strchr(next, ' ');
         if (next_space == NULL) {
-            token_len = kstrlen(next);
+            token_len = tb_strlen(next);
         } else {
             token_len = next_space - next;
         }
@@ -284,12 +285,12 @@ static RESULT candidates(SUGGESTION **sugg_out, long *sugg_len_out) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (kstrcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
         }
-        kassert(command != NULL);
+        tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
     /* Autocomplete command except the last component */
@@ -361,12 +362,12 @@ static RESULT try_autocomplete(char **str_out) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (kstrcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
         }
-        kassert(command != NULL);
+        tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
     if (1 < tokens_len) {
@@ -378,7 +379,7 @@ static RESULT try_autocomplete(char **str_out) {
     }
     long param_idx = 0;
     while (param_idx + 1 < tokens_len) {
-        kassert(args != NULL);
+        tb_assert(args != NULL);
         COMPLETABLE_HEADER *param;
         res = command->parameter(&param, args, args_len, param_idx);
         if (res != RESULT_OK) {
@@ -446,12 +447,12 @@ static RESULT execute(void) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (kstrcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
         }
-        kassert(command != NULL);
+        tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
     if (1 < tokens_len) {
@@ -463,14 +464,14 @@ static RESULT execute(void) {
     }
     long param_idx = 0;
     while (param_idx + 1 < tokens_len) {
-        kassert(args != NULL);
+        tb_assert(args != NULL);
         TOKEN const *token = &tokens[param_idx + 1];
         args[args_len] = kmalloc(token->len + 1);
         if (args[args_len] == NULL) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
-        kmemcpy(args[args_len], token->str, token->len);
+        tb_memcpy(args[args_len], token->str, token->len);
         args[args_len][token->len] = 0;
         param_idx++;
         args_len++;
@@ -487,12 +488,12 @@ out:
 }
 static RESULT prompt(void) {
     RESULT res;
-    kprintf("diag> %s", s_command_buf);
+    tb_printf("diag> %s", s_command_buf);
     while (1) {
         int c = hal_console_read();
         switch (c) {
         case '\r':
-            kprintf("\n");
+            tb_printf("\n");
             if (!is_empty_trimmed(s_command_buf)) {
                 char *completed_str = NULL;
                 res = try_autocomplete(&completed_str);
@@ -523,21 +524,21 @@ static RESULT prompt(void) {
                 }
                 /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
                 char const *last_comp = tokens[tokens_len - 1].str;
-                size_t last_comp_len = kstrlen(last_comp);
+                size_t last_comp_len = tb_strlen(last_comp);
                 char const *remaining = &sugg[0].value[last_comp_len];
                 push_command_buf_str(remaining);
-                kprintf("%s", remaining);
+                tb_printf("%s", remaining);
             } else if (0 < sugg_len) {
-                kprintf("\n");
+                tb_printf("\n");
                 size_t max_len = 0;
                 for (long i = 0; i < sugg_len; i++) {
-                    size_t l = kstrlen(sugg[i].value);
+                    size_t l = tb_strlen(sugg[i].value);
                     if (max_len < l) {
                         max_len = l;
                     }
                 }
                 for (long i = 0; i < sugg_len; i++) {
-                    kprintf(" %-*s - %s\n", (int)max_len, sugg[i].value, sugg[i].help);
+                    tb_printf(" %-*s - %s\n", (int)max_len, sugg[i].value, sugg[i].help);
                 }
             }
             res = RESULT_OK;
@@ -558,11 +559,11 @@ static RESULT prompt(void) {
         case '\x7f':
             if (s_command_buf[0] != 0) {
                 pop_command_buf_char();
-                kprintf("\x08 \x08");
+                tb_printf("\x08 \x08");
             }
             break;
         default:
-            kprintf("%c", c);
+            tb_printf("%c", c);
             push_command_buf_char(c);
             break;
         }
@@ -574,7 +575,7 @@ void diagshell(void) {
     while (1) {
         RESULT res = prompt();
         if (res != RESULT_OK) {
-            kprintf("KNL-%lX: %s\n", (long)res, kstrerror(res));
+            tb_printf("KNL-%lX: %s\n", (long)res, kstrerror(res));
         }
     }
 }
