@@ -12,7 +12,10 @@ prepare:
 	@cp support/res/grub.cfg $(BOOTROOT)/boot/grub/
 	@./support/tools/genversionfile.sh > include/kernel/version.h
 
-kernel: prepare
+user-yjkos:
+	@$(MAKE) -C src_userspace/yjkos ARCH=$(ARCH)
+
+kernel: prepare user-yjkos
 	@$(MAKE) -C src_kernel ARCH=$(ARCH) KDOOM=$(KDOOM)
 	@$(TOOLCHAIN_BINDIR)/grub-file --is-x86-multiboot $(BOOTROOT)/boot/yjkernel
 
@@ -27,4 +30,4 @@ clean:
 run: all
 	@support/tools/run.py
 
-.PHONY: all clean kernel iso
+.PHONY: all clean kernel user-yjkos iso

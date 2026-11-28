@@ -63,7 +63,7 @@ $(OBJDIR)/%.o: %.S
 	@$(CC) -o $@ -c -MMD $< $(CFLAGS) -DYJKERNEL_ASMFILE
 
 $(TARGET_NOSTRIP): prepare $(OBJS)
-	$(info [Target Kernel]  $(TARGET_NOSTRIP))
+	$(info [Target Exec]    $(TARGET_NOSTRIP))
 	@$(CC) -o $(TARGET_NOSTRIP) $(OBJS) $(CFLAGS) $(LINK_EXTRAFLAGS)
 
 $(TARGET): $(TARGET_NOSTRIP)

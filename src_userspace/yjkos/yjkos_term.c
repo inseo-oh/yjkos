@@ -1,0 +1,202 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <kernel/kernel.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <toolbox.h>
+#include <userspace/yjkos.h>
+
+#define SCREEN_WIDTH 80
+#define SCREEN_HEIGHT 25
+#define SCREEN_MEMORY_SIZE (SCREEN_WIDTH * SCREEN_HEIGHT * 2)
+
+static RESULT push_char(char **str, char c) {
+    char *old_str = *str;
+    long old_strlen = tb_strlen(old_str);
+    char *new_str = urealloc(old_str, old_strlen + 2);
+    if (new_str == NULL) {
+        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    new_str[old_strlen] = c;
+    new_str[old_strlen + 1] = 0;
+    *str = new_str;
+    return RESULT_OK;
+}
+
+typedef enum {
+    BLACK,
+    BLUE,
+    GREEN,
+    CYAN,
+    RED,
+    MAGENTA,
+    BROWN,
+    LIGHT_GRAY,
+    DARK_GRAY,
+    LIGHT_BLUE,
+    LIGHT_GREEN,
+    LIGHT_CYAN,
+    LIGHT_RED,
+    LIGHT_MAGENTA,
+    YELLOW,
+    WHITE,
+} COLOR;
+
+static uint8_t volatile *s_screen_memory;
+static long s_cursor;
+static long s_flush_start_cursor;
+static char *s_text_buf;
+static bool s_was_auto_newline;
+static COLOR s_text_color;
+static COLOR s_background_color;
+
+static RESULT push_text_buf_char(char c) {
+    RESULT res = push_char(&s_text_buf, c);
+    return res;
+}
+static void reset_text_buf(void) {
+    ufree(s_text_buf);
+    s_text_buf = umalloc(1);
+    tb_assert(s_text_buf != NULL);
+}
+
+static uint8_t attr_byte(void) {
+    return (s_background_color << 4) | s_text_color;
+}
+static uint8_t get_char_byte(long offset) {
+    tb_assert(offset < SCREEN_MEMORY_SIZE);
+    return s_screen_memory[offset];
+}
+static void set_char_byte(long offset, uint8_t value) {
+    tb_assert(offset < SCREEN_MEMORY_SIZE);
+    s_screen_memory[offset] = value;
+}
+static void flush(void) {
+    long flush_len = tb_strlen(s_text_buf);
+    long flush_end_cursor = s_flush_start_cursor + flush_len;
+    tb_assert(flush_end_cursor == s_cursor);
+    tb_assert(flush_end_cursor <= SCREEN_WIDTH * SCREEN_HEIGHT);
+    uint8_t attr = attr_byte();
+    for (long i = 0; i < flush_len; i++) {
+        char c = s_text_buf[i];
+        long offset = (s_flush_start_cursor + i) * 2;
+        set_char_byte(offset, (0x20 <= c && c <= 0x7e) ? c : '?');
+        set_char_byte(offset + 1, attr);
+    }
+    s_flush_start_cursor = s_cursor;
+    reset_text_buf();
+}
+static long get_cursor_y_pos(void) {
+    return s_cursor / SCREEN_WIDTH;
+}
+static long get_cursor_x_pos(void) {
+    return s_cursor % SCREEN_WIDTH;
+}
+static void set_cursor_pos(long x, long y) {
+    tb_assert(x < SCREEN_WIDTH);
+    tb_assert(y < SCREEN_HEIGHT);
+    s_cursor = y * SCREEN_WIDTH + x;
+    s_flush_start_cursor = s_cursor;
+    s_was_auto_newline = false;
+}
+static void clear(void) {
+    long y_pos = get_cursor_y_pos();
+    uint8_t attr = attr_byte();
+    long base = y_pos * SCREEN_WIDTH * 2;
+    for (long n = 0; n < SCREEN_MEMORY_SIZE; n += 2) {
+        set_char_byte(base + n, ' ');
+        set_char_byte(base + n + 1, attr);
+    }
+}
+static void clear_line(void) {
+    long y_pos = get_cursor_y_pos();
+    uint8_t attr = attr_byte();
+    long base = y_pos * SCREEN_WIDTH * 2;
+    for (long n = 0; n < (SCREEN_WIDTH * 2); n += 2) {
+        set_char_byte(base + n, ' ');
+        set_char_byte(base + n + 1, attr);
+    }
+}
+static void scroll(void) {
+    long src_offset = SCREEN_WIDTH * 2;
+    long dest_offset = 0;
+    for (int y = 0; y < SCREEN_HEIGHT - 1; y++) {
+        for (int x = 0; x < SCREEN_WIDTH * 2; x++) {
+            int src = get_char_byte(src_offset);
+            set_char_byte(dest_offset, src);
+            src_offset += 1;
+            dest_offset += 1;
+        }
+    }
+    /* Clear last line */
+    set_cursor_pos(0, SCREEN_HEIGHT - 1);
+    clear_line();
+}
+static void write_char(char c) {
+    bool auto_newline = false;
+    switch (c) {
+    case '\n': {
+        flush();
+        if (s_was_auto_newline) {
+            s_was_auto_newline = false;
+            return;
+        }
+        long old_y = get_cursor_y_pos();
+        if (old_y >= SCREEN_HEIGHT - 1) {
+            scroll();
+        } else {
+            set_cursor_pos(0, old_y + 1);
+        }
+        break;
+    }
+    case '\r': {
+        flush();
+        long old_y = get_cursor_y_pos();
+        if (SCREEN_HEIGHT - 1 < old_y) {
+            set_cursor_pos(0, SCREEN_HEIGHT - 1);
+        } else {
+            set_cursor_pos(0, old_y);
+        }
+        break;
+    }
+    case '\x08': {
+        flush();
+        if (s_cursor > 0) {
+            s_cursor -= 1;
+            s_flush_start_cursor = s_cursor;
+        }
+        break;
+    }
+    default: {
+        if (s_cursor >= SCREEN_WIDTH * SCREEN_HEIGHT) {
+            flush();
+            scroll();
+        }
+        push_text_buf_char(c);
+        s_cursor += 1;
+        auto_newline = s_cursor % SCREEN_WIDTH == 0;
+        break;
+    }
+    }
+    s_was_auto_newline = auto_newline;
+}
+
+void term_init(void) {
+    reset_text_buf();
+    void *screen_memory;
+    RESULT res = u_vmm_map(&screen_memory, (PHYS_PTR){0xb8000}, SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
+    tb_assert(res == RESULT_OK);
+    s_screen_memory = screen_memory;
+    clear();
+}
+void term_write(char const *str) {
+    if (s_screen_memory == NULL) {
+        return;
+    }
+    for (char const *next_chr = str; *next_chr != 0; next_chr++) {
+        write_char(*next_chr);
+    }
+}

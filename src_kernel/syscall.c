@@ -5,16 +5,11 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
 #include <stddef.h>
 #include <stdint.h>
-
-#define SYSCALL_WRITE_CHAR 0x00
-#define SYSCALL_VMM_ALLOC_OBJECT 0x01
-#define SYSCALL_VMM_ALLOC_OBJECT_AT 0x02
-#define SYSCALL_VMM_FREE 0x03
+#include <toolbox.h>
 
 static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     (void)trap_num;

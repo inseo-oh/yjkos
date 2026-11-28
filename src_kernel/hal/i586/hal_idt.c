@@ -5,8 +5,8 @@
  */
 #include "asm/interrupt_entry.h"
 #include "hal_ext.h"
-#include <toolbox.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 /* Gate descriptor (GD for short below) ****************************************/
 
@@ -19,10 +19,10 @@ typedef struct {
 
 #define GD_FLAG_TYPE_INT32 (0xe << 0)  /* Type = Interrupt(32-bit) */
 #define GD_FLAG_TYPE_TRAP32 (0xf << 0) /* Type = Trap(32-bit) */
-#define GD_FLAG_DPL0 (1 << 5)          /* DPL=0 */
-#define GD_FLAG_DPL1 (2 << 5)          /* DPL=1 */
-#define GD_FLAG_DPL2 (3 << 5)          /* DPL=2 */
-#define GD_FLAG_DPL3 (4 << 5)          /* DPL=3 */
+#define GD_FLAG_DPL0 (0 << 5)          /* DPL=0 */
+#define GD_FLAG_DPL1 (1 << 5)          /* DPL=1 */
+#define GD_FLAG_DPL2 (2 << 5)          /* DPL=2 */
+#define GD_FLAG_DPL3 (3 << 5)          /* DPL=3 */
 #define GD_FLAG_P (1 << 7)             /* Present? */
 
 static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
@@ -318,7 +318,9 @@ static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
         idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
     }
     for (int i = 0; i < KERNEL_INT_HANDLER_COUNT; ++i) {
-        idt->gates[i + KERNEL_TRAP_COUNT] = make_gate_descriptor((uint32_t)KERNEL_INTERRUPT_HANDLERS[i], GD_FLAG_P | GD_FLAG_TYPE_INT32 | GD_FLAG_DPL0);
+        idt->gates[i + KERNEL_TRAP_COUNT] = make_gate_descriptor(
+            (uint32_t)KERNEL_INTERRUPT_HANDLERS[i],
+            GD_FLAG_P | GD_FLAG_TYPE_INT32 | ((i + KERNEL_TRAP_COUNT) == 0xa1 ? GD_FLAG_DPL3 : GD_FLAG_DPL0));
     }
 }
 

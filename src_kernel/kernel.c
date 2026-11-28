@@ -11,6 +11,16 @@
 #include <stdint.h>
 #include <toolbox.h>
 
+static void multithreading_test(void);
+static void thread_context_switch_test(void);
+static void thread_priority_test(void);
+static void mutex_try_lock_test(void);
+static void mutex_try_lock_thread_test(void);
+static void independent_mutex_test(void);
+static void same_priority_round_robin_test(void);
+static void multithreading_stress_test(void);
+static void user_mode_multithreading_test(void);
+
 /* for tb_printf */
 void _putchar(char character) {
     hal_console_write(character);
@@ -24,6 +34,21 @@ void kmain(void) {
     }
     syscall_init();
     sched_init_initial_process();
+
+    PROCESS *user_proc;
+    res = process_create(&user_proc, true);
+    tb_assert(res == RESULT_OK);
+    extern const unsigned char _binary_yjkos_sys_start[];
+    extern const unsigned char _binary_yjkos_sys_end[];
+    long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
+    void *entrypoint;
+    res = elfloader(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
+    tb_assert(res == RESULT_OK);
+    THREAD *user_thrd;
+    res = thread_create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
+    tb_assert(res == RESULT_OK);
+    sched_queue(user_thrd);
+
     tb_printf("Welcome to YJKernel\n");
     diagshell();
 }

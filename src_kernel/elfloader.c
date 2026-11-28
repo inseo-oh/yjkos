@@ -7,10 +7,10 @@
 #include <elf/elf.h>
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <toolbox.h>
 #include <kernel/mem.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 typedef struct {
     uintptr_t start_page;
@@ -18,12 +18,13 @@ typedef struct {
     VMM_MAP_FLAGS flags;
 } ALLOC_RANGE;
 
-RESULT elfloader(void const *program, long program_len, VMM_ADDRSPACE *addrspace) {
+RESULT elfloader(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace) {
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
         return RESULT_ERR_INVALID_EXECUTABLE;
     }
 
+    *entrypoint_out = (void *)elf_getEntryPoint(&elf);
     long needed_range_len = 0;
     for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
         uint32_t p_type = elf_getProgramHeaderType(&elf, i);
@@ -142,7 +143,7 @@ RESULT elfloader(void const *program, long program_len, VMM_ADDRSPACE *addrspace
     }
 
     /* Allocate VM objects *****************************************************/
-    for (long i = 0; i < merged_ranges_len - 1; i++) {
+    for (long i = 0; i < merged_ranges_len; i++) {
         ALLOC_RANGE const *entry = &merged_ranges[i];
         uintptr_t address = entry->start_page * hal_mmu_page_size;
         long alloc_size = (entry->end_page - entry->start_page) * hal_mmu_page_size;
@@ -158,16 +159,22 @@ RESULT elfloader(void const *program, long program_len, VMM_ADDRSPACE *addrspace
     }
 
     /* Now we finally load program ********************************************/
-    VMM_ADDRSPACE *old_addrspace = vmm_current_user_addrspace();
-    vmm_switch_to_user_addrspace(addrspace);
-    elf_loadFile(&elf, VIRTUAL);
-    /* Protect pages as needed */
-    for (long i = 0; i < merged_ranges_len - 1; i++) {
-        VMM_OBJECT *object = objects[i];
-        VMM_MAP_FLAGS flags = map_flags[i];
-        hal_mmu_remap(object->base, object->size / hal_mmu_page_size, flags | (addrspace->is_user ? VMM_MAP_FLAG_USER : 0));
+    {
+        enter_critical_section();
+        VMM_ADDRSPACE *old_addrspace = vmm_current_user_addrspace();
+        vmm_switch_to_user_addrspace(addrspace);
+        elf_loadFile(&elf, VIRTUAL);
+        /* Protect pages as needed */
+        for (long i = 0; i < merged_ranges_len; i++) {
+            VMM_OBJECT *object = objects[i];
+            VMM_MAP_FLAGS flags = map_flags[i];
+            hal_mmu_remap(object->base, object->size / hal_mmu_page_size, flags | (addrspace->is_user ? VMM_MAP_FLAG_USER : 0));
+        }
+        if (old_addrspace != NULL) {
+            vmm_switch_to_user_addrspace(old_addrspace);
+        }
+        leave_critical_section();
     }
-    vmm_switch_to_user_addrspace(old_addrspace);
 
     /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
     kfree(alloc_ranges);

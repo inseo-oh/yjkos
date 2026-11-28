@@ -10,7 +10,6 @@
 #include <stdint.h>
 #include <toolbox.h>
 
-static const PHYS_PTR VMM_OBJECT_NO_PHYS = {0xffffffff};
 
 static bool is_vmm_no_phys(PHYS_PTR ptr) {
     return ptr.addr == VMM_OBJECT_NO_PHYS.addr;

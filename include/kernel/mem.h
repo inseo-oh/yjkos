@@ -15,14 +15,17 @@ typedef struct {
     long page_count;
 } ALLOCATED_PAGE_INFO;
 
+#ifdef YJKERNEL_SOURCE
 RESULT pmm_register_mem(PHYS_PTR base, long page_count);
 RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count);
 void pmm_free(ALLOCATED_PAGE_INFO const *alloc);
 long pmm_get_total_mem_size(void);
 void pmm_show(void);
+#endif
 
 /* vmm ************************************************************************/
 typedef struct vmm_addrspace VMM_ADDRSPACE;
+static const PHYS_PTR VMM_OBJECT_NO_PHYS = {0xffffffff};
 
 typedef struct {
     PHYS_PTR phys_base;
@@ -48,6 +51,7 @@ struct vmm_addrspace {
     bool is_user;
 };
 
+#ifdef YJKERNEL_SOURCE
 /* TODO: Do this really need to be heap allocated? */
 RESULT vmm_create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user);
 void vmm_delete_addrspace(VMM_ADDRSPACE *addrspace);
@@ -70,5 +74,7 @@ void *vmm_map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_
 void *vmm_map_unaligned_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
 void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame);
 void vmm_show(void);
+
+#endif
 
 #endif
