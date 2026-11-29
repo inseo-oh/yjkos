@@ -5,15 +5,30 @@
  */
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <toolbox.h>
 #include <kernel/mem.h>
 #include <kernel/tasks.h>
-#include <stdatomic.h>
+#include <toolbox.h>
+
+static inline bool atomic_exchange_bool(volatile bool *ptr, bool value) {
+    __asm__ volatile(
+        "xchgb %0, %1"
+        : "+q"(value), "+m"(*ptr)
+        :
+        : "memory");
+
+    return value;
+}
+static inline void atomic_store_bool(volatile bool *ptr, bool value) {
+    __asm__ volatile(
+        "movb %1, %0"
+        : "=m"(*ptr)
+        : "q"(value)
+        : "memory");
+}
 
 bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     enter_critical_section();
-    bool expected = false;
-    if (!atomic_compare_exchange_strong_explicit(&self->locked, &expected, true, memory_order_acquire, memory_order_relaxed)) {
+    if (!atomic_exchange_bool(&self->locked, true)) {
         leave_critical_section();
         return false;
     }
@@ -35,5 +50,5 @@ void mutex_unlock(MUTEX *self) {
     self->lock_source.file_name = NULL;
     self->lock_source.func_name = NULL;
     self->lock_source.line = 0;
-    atomic_store_explicit(&self->locked, false, memory_order_release);
+    atomic_store_bool(&self->locked, false);
 }

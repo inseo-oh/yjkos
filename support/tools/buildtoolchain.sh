@@ -28,8 +28,8 @@ ARCH=$1
 PREFIX=$PWD/toolchain
 
 case $ARCH in
-    "i586")
-        TARGET=i586-elf;
+    "i386")
+        TARGET=i386-elf;
         ;;
     *)
         echo "Unknown arch $ARCH";

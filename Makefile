@@ -1,4 +1,4 @@
-ARCH            ?= i586
+ARCH            ?= i386
 OUTDIR           = out/$(ARCH)
 BOOTROOT         = $(OUTDIR)/bootroot
 ISO_NAME         = $(OUTDIR)/YJKOS_$(ARCH).iso

@@ -43,7 +43,7 @@ static void default_handler(int trap_num, HAL_TRAP_FRAME *frame) {
 
 static void page_fault_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     (void)trap_num;
-    uint32_t fault_addr = hal_i586_read_cr2();
+    uint32_t fault_addr = hal_i386_read_cr2();
     vmm_page_fault(
         (void *)fault_addr,
         (frame->err_code & PF_FLAG_P) != 0,
@@ -54,7 +54,7 @@ static void page_fault_handler(int trap_num, HAL_TRAP_FRAME *frame) {
 
 /* Initialization *************************************************************/
 
-void hal_i586_trap_init(void) {
+void hal_i386_trap_init(void) {
     for (int i = 0; i < 32; i++) {
         switch (i) {
         case 14:

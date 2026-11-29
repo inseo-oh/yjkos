@@ -44,9 +44,9 @@ static void irq_handler(int irq_num) {
     sched_schedule();
 }
 
-void hal_i586_pit_init() {
+void hal_i386_pit_init() {
     enter_critical_section();
-    hal_i586_pic_mask_irq(PIT_IRQ);
+    hal_i386_pic_mask_irq(PIT_IRQ);
     uint16_t init_counter = counter_from_millis(FREQ_MILLIS);
     hal_io_out8(
         PIT_MODE_PORT,
@@ -54,7 +54,7 @@ void hal_i586_pit_init() {
     hal_io_out8(PIT_CH0_DATA_PORT, init_counter);
     short_internal_delay();
     hal_io_out8(PIT_CH0_DATA_PORT, init_counter >> 8);
-    hal_i586_pic_register_irq_handler(PIT_IRQ, irq_handler);
-    hal_i586_pic_unmask_irq(PIT_IRQ);
+    hal_i386_pic_register_irq_handler(PIT_IRQ, irq_handler);
+    hal_i386_pic_unmask_irq(PIT_IRQ);
     leave_critical_section();
 }

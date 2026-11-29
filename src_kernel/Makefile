@@ -17,6 +17,6 @@ $(TARGET_NOSTRIP): $(USERSPACE_INIT_OBJ)
 $(USERSPACE_INIT_OBJ): $(USERSPACE_INIT)
 	@echo "[Target InitObj] $@"
 	@mkdir -p $(OBJDIR)
-	@cd $(OUTDIR) && $(TOOLCHAIN_BINDIR)/i586-elf-objcopy \
+	@cd $(OUTDIR) && $(TOOLCHAIN_BINDIR)/i386-elf-objcopy \
 		-I binary -O elf32-i386 -B i386 \
 		yjkos.sys obj/yjkos_sys.o

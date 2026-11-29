@@ -197,12 +197,12 @@ static void exclude_regions(MEM_REGION **entries_out, long *entries_len_out, MEM
 }
 static void register_region(MEM_REGION const *in) {
     MEM_REGION region = *in;
-    if ((region.base.addr % HAL_I586_MMU_PAGE_SIZE) != 0) {
-        long incr = HAL_I586_MMU_PAGE_SIZE - (region.base.addr % HAL_I586_MMU_PAGE_SIZE);
+    if ((region.base.addr % HAL_I386_MMU_PAGE_SIZE) != 0) {
+        long incr = HAL_I386_MMU_PAGE_SIZE - (region.base.addr % HAL_I386_MMU_PAGE_SIZE);
         region.base.addr += incr;
         region.len -= incr;
     }
-    long page_count = region.len / HAL_I586_MMU_PAGE_SIZE;
+    long page_count = region.len / HAL_I386_MMU_PAGE_SIZE;
     if (page_count == 0) {
         return;
     }
@@ -212,7 +212,7 @@ static void register_region(MEM_REGION const *in) {
 static void process_mmap(MEM_REGION const *entries, long entries_len) {
     MEM_REGION regions_to_exclude[] = {
         {.base = {0}, .len = 0x10000},
-        {.base = {(uint32_t)HAL_I586__KERNEL_PHYSICAL_ADDR_BEGIN}, .len = (long)((uint32_t)HAL_I586__KERNEL_PHYSICAL_ADDR_END - (uint32_t)HAL_I586__KERNEL_PHYSICAL_ADDR_BEGIN)},
+        {.base = {(uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_BEGIN}, .len = (long)((uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END - (uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_BEGIN)},
     };
     for (long i = 0; i < entries_len; i++) {
         MEM_REGION const *entry = &entries[i];
@@ -235,7 +235,7 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
  * Parser entrypoint
  ******************************************************************************/
 
-void hal_i586_multiboot_parse(PHYS_PTR mb_info_addr) {
+void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
     pmemcpy_in(&info, mb_info_addr, sizeof(info), false);
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {

@@ -35,7 +35,7 @@ tfault_debug  = os.getenv('YJK_TFAULT_DEBUG') == '1' # Triple-fault debug?
 penguin_qemu  = os.getenv('YJK_PENGUINQEMU')  == '1' # Use Linux QEMU under WSL2?
 qemu_add_args = os.getenv('YJK_QEMUFLAGS')           # Additional QEMU flags
 
-cdrompath = "out/i586/YJKOS_i586.iso"
+cdrompath = "out/i386/YJKOS_i386.iso"
 hddpath   = "harddisk.img"
 qemuexe   = "qemu-system-i386"
 

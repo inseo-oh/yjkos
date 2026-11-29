@@ -19,11 +19,11 @@
 
 /******************************************************************************/
 .section .text.init
-.global hal_i586_kernelentry
+.global hal_i386_kernelentry
 
-#define PAGING_FLAGS   (HAL_I586_MMU_COMMON_FLAG_P | HAL_I586_MMU_COMMON_FLAG_RW)
+#define PAGING_FLAGS   (HAL_I386_MMU_COMMON_FLAG_P | HAL_I386_MMU_COMMON_FLAG_RW)
 
-hal_i586_kernelentry:
+hal_i386_kernelentry:
     /* Setup initial bootstrap stack */
     mov $earlystacktop, %esp
 
@@ -34,10 +34,10 @@ hal_i586_kernelentry:
 10:
     mov %esi, %ecx
     or $PAGING_FLAGS, %ecx
-    mov %ecx, lower2mpagetable(,%edi,HAL_I586_MMU_ENTRY_SIZE)
-    add $HAL_I586_MMU_PAGE_SIZE, %esi
+    mov %ecx, lower2mpagetable(,%edi,HAL_I386_MMU_ENTRY_SIZE)
+    add $HAL_I386_MMU_PAGE_SIZE, %esi
     inc %edi
-    cmp $HAL_I586_MMU_ENTRY_COUNT, %edi
+    cmp $HAL_I386_MMU_ENTRY_COUNT, %edi
     jne 10b
     /* -> Initialize kernel page table */
     mov $__physaddr_kernel_begin__, %esi
@@ -49,32 +49,32 @@ hal_i586_kernelentry:
      */
     mov %esi, %ecx
     or $PAGING_FLAGS, %ecx
-    mov %ecx, kernelpagetable(,%edi,HAL_I586_MMU_ENTRY_SIZE)
-    add $HAL_I586_MMU_PAGE_SIZE, %esi
+    mov %ecx, kernelpagetable(,%edi,HAL_I386_MMU_ENTRY_SIZE)
+    add $HAL_I386_MMU_PAGE_SIZE, %esi
     inc %edi
-    cmp $(HAL_I586_MMU_KERNEL_PDE_COUNT * HAL_I586_MMU_ENTRY_COUNT), %edi
+    cmp $(HAL_I386_MMU_KERNEL_PDE_COUNT * HAL_I386_MMU_ENTRY_COUNT), %edi
     jne 10b
     /* Initialize page directory */
     /* -> Lower 2M page table */
     mov $0, %edi
     mov $lower2mpagetable, %ecx
     or $PAGING_FLAGS, %ecx
-    mov %ecx, pagedir(,%edi,HAL_I586_MMU_ENTRY_SIZE)
+    mov %ecx, pagedir(,%edi,HAL_I386_MMU_ENTRY_SIZE)
     /* -> Kernel page table */
-    mov $HAL_I586_MMU_KERNEL_PDE_START, %edi
+    mov $HAL_I386_MMU_KERNEL_PDE_START, %edi
     mov $kernelpagetable, %ecx
     or $PAGING_FLAGS, %ecx
 10:
-    mov %ecx, pagedir(,%edi,HAL_I586_MMU_ENTRY_SIZE)
-    add $HAL_I586_MMU_PAGE_SIZE, %ecx
+    mov %ecx, pagedir(,%edi,HAL_I386_MMU_ENTRY_SIZE)
+    add $HAL_I386_MMU_PAGE_SIZE, %ecx
     inc %edi
-    cmp $HAL_I586_MMU_ENTRY_COUNT, %edi
+    cmp $HAL_I386_MMU_ENTRY_COUNT, %edi
     jne 10b
     /* -> Map directory table itself to one of PDEs */
-    mov $HAL_I586_MMU_PAGEDIR_PDE, %edi
+    mov $HAL_I386_MMU_PAGEDIR_PDE, %edi
     mov $pagedir, %ecx
     or $PAGING_FLAGS, %ecx
-    mov %ecx, pagedir(,%edi,HAL_I586_MMU_ENTRY_SIZE)
+    mov %ecx, pagedir(,%edi,HAL_I386_MMU_ENTRY_SIZE)
 
     /* Enable paging */
     mov $pagedir, %esi
@@ -91,7 +91,7 @@ hal_i586_kernelentry:
     sub $8, %esp /* Subtract 8 bytes for 16-byte alignment */
     push %ebx
     push %eax
-    call hal_i586_init
+    call hal_i386_init
 
 	cli
 1:	hlt
@@ -107,17 +107,17 @@ earlystacktop:
 
 .align 4096
 pagedir:
-.skip HAL_I586_MMU_PAGE_SIZE
+.skip HAL_I386_MMU_PAGE_SIZE
 pagedirend:
 
 .align 4096
 lower2mpagetable:
-.skip HAL_I586_MMU_PAGE_SIZE
+.skip HAL_I386_MMU_PAGE_SIZE
 lower2mpagetableend:
 
 .align 4096
 kernelpagetable:
-.skip (HAL_I586_MMU_KERNEL_PDE_COUNT * HAL_I586_MMU_PAGE_SIZE)
+.skip (HAL_I386_MMU_KERNEL_PDE_COUNT * HAL_I386_MMU_PAGE_SIZE)
 kernelpagetableend:
 
 /******************************************************************************/
@@ -130,10 +130,10 @@ kernelpagetableend:
  * It won't prevent kernel from triple-fault, but at least it will do so with CR2 pointing to recongnizable
  * address, which will make debugging with emulators like QEMU a bit easier.
  */
-.global hal_i586_stack_bottom_trap
-hal_i586_stack_bottom_trap:
+.global hal_i386_stack_bottom_trap
+hal_i386_stack_bottom_trap:
 .skip 4096
-hal_i586_stack_bottom_trapend:
+hal_i386_stack_bottom_trapend:
 
 stackbottom:
 .skip 16384

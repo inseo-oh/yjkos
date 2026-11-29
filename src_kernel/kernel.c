@@ -70,13 +70,18 @@ char const *kstrerror(RESULT result) {
 }
 
 /* ticktime *******************************************************************/
-static uint64_t s_ticktime;
+static volatile uint64_t s_ticktime;
 
 uint64_t ticktime_load(void) {
-    return __atomic_load_n(&s_ticktime, __ATOMIC_RELAXED);
+    enter_critical_section();
+    uint64_t res = s_ticktime;
+    leave_critical_section();
+    return res;
 }
 void ticktime_increment(void) {
-    __atomic_fetch_add(&s_ticktime, 1, __ATOMIC_RELAXED);
+    enter_critical_section();
+    s_ticktime++;
+    leave_critical_section();
 }
 
 /* hcf() **********************************************************************/

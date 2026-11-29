@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 struct hal_thread {
-    uint8_t esp0_stack[HAL_I586_ESP0_STACK_SIZE] __attribute__((aligned(16)));
+    uint8_t esp0_stack[HAL_I386_ESP0_STACK_SIZE] __attribute__((aligned(16)));
     void *saved_esp;
     bool restore_with_iret;
 };
@@ -74,10 +74,10 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     stack_bottom[STACK_IDX_ESI] = 0;
     stack_bottom[STACK_IDX_EBX] = 0;
     stack_bottom[STACK_IDX_EBP] = 0;
-    stack_bottom[STACK_IDX_IRET_SS] = is_user ? hal_i586_gdt_user_ds : hal_i586_gdt_kernel_ds;
+    stack_bottom[STACK_IDX_IRET_SS] = is_user ? hal_i386_gdt_user_ds : hal_i386_gdt_kernel_ds;
     stack_bottom[STACK_IDX_IRET_ESP] = (uint32_t)stack_top;
-    stack_bottom[STACK_IDX_EFLAGS] = HAL_I586_EFLAGS_IF;
-    stack_bottom[STACK_IDX_IRET_CS] = is_user ? hal_i586_gdt_user_cs : hal_i586_gdt_kernel_cs;
+    stack_bottom[STACK_IDX_EFLAGS] = HAL_I386_EFLAGS_IF;
+    stack_bottom[STACK_IDX_IRET_CS] = is_user ? hal_i386_gdt_user_cs : hal_i386_gdt_kernel_cs;
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
     stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
@@ -90,18 +90,18 @@ void hal_thread_delete(HAL_THREAD *thread) {
     kfree(thread);
 }
 
-void hal_i586_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
-void hal_i586_context_switch_iret(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
+void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
+void hal_i386_context_switch_iret(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
 void hal_thread_switch(HAL_THREAD *from, HAL_THREAD *to) {
     tb_assert(from);
     tb_assert(to);
-    hal_i586_gdt_set_esp0(to->esp0_stack);
+    hal_i386_gdt_set_esp0(to->esp0_stack);
     void **from_saved_esp = &from->saved_esp;
     void *to_saved_esp = to->saved_esp;
     bool restore_with_iret = to->restore_with_iret;
     if (restore_with_iret) {
         to->restore_with_iret = false;
     }
-    hal_i586_context_switch(from_saved_esp, to_saved_esp, restore_with_iret);
+    hal_i386_context_switch(from_saved_esp, to_saved_esp, restore_with_iret);
 }

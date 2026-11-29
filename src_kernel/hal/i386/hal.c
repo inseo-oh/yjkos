@@ -19,32 +19,32 @@ static HAL_SERIAL s_serial;
 
 /* Initialization *************************************************************/
 
-__attribute__((noreturn)) void hal_i586_init(uint32_t mb_magic, PHYS_PTR mb_info_addr) {
+__attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic, PHYS_PTR mb_info_addr) {
     hal_serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEUM or GRUB seems to disable this)*/
-    hal_i586_mmu_init();
-    hal_i586_mmu_write_protect_kernel_text();
-    if (!(hal_i586_read_cr0() & (1 << 16))) {
+    hal_i386_mmu_init();
+    hal_i386_mmu_write_protect_kernel_text();
+    if (!(hal_i386_read_cr0() & (1 << 16))) {
         /* CR0.WP should've been enabled during early boot process, but if it isn't, the CPU probably doesn't support the feature. */
         tb_printf("Warning: CR0.WP does not work. Kernel cannot be write-protected.\n");
     }
-    hal_i586_gdt_init();
-    hal_i586_idt_init();
-    hal_i586_mmu_write_protect_after_early_init();
+    hal_i386_gdt_init();
+    hal_i386_idt_init();
+    hal_i386_mmu_write_protect_after_early_init();
     /* TODO: Init traps */
-    hal_i586_gdt_load();
-    hal_i586_reload_selectors();
-    hal_i586_idt_load();
-    hal_i586_trap_init();
+    hal_i386_gdt_load();
+    hal_i386_reload_selectors();
+    hal_i386_idt_load();
+    hal_i386_trap_init();
     if (mb_magic != MULTIBOOT_BOOTLOADER_MAGIC) {
         tb_printf("Warning: Invalid Multiboot magic found. Ignoring Multiboot info.\n");
         tb_printf("> EXPECTED: %08X\n", MULTIBOOT_BOOTLOADER_MAGIC);
         tb_printf("> GOT: %08lX\n", (unsigned long)mb_magic);
     } else {
-        hal_i586_multiboot_parse(mb_info_addr);
+        hal_i386_multiboot_parse(mb_info_addr);
     }
-    hal_i586_pic_init();
-    hal_i586_pit_init();
+    hal_i386_pic_init();
+    hal_i386_pit_init();
     hal_sti();
     kmain();
 }
@@ -140,19 +140,19 @@ void hal_sti(void) {
     __asm__ volatile("sti");
 }
 bool hal_is_irq_enabled(void) {
-    return hal_i586_get_eflags() & HAL_I586_EFLAGS_IF;
+    return hal_i386_get_eflags() & HAL_I386_EFLAGS_IF;
 }
 void hal_hlt(void) {
     __asm__ volatile("hlt");
 }
-uint32_t hal_i586_get_eflags(void) {
+uint32_t hal_i386_get_eflags(void) {
     uint32_t result = 0;
     __asm__ volatile(
         "pushf\n"
         "pop %%eax" : "=a"(result));
     return result;
 }
-void hal_i586_rdtsc(uint32_t *high_out, uint32_t *low_out) {
+void hal_i386_rdtsc(uint32_t *high_out, uint32_t *low_out) {
     uint32_t low, high;
     __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
     *low_out = low;
@@ -166,12 +166,12 @@ void hal_flush_tlb(void) {
         "mov %cr3, %eax\n"
         "mov %eax, %cr3");
 }
-uint32_t hal_i586_read_cr0(void) {
+uint32_t hal_i386_read_cr0(void) {
     uint32_t cr0;
     __asm__ volatile("mov %%cr0, %%eax" : "=a"(cr0));
     return cr0;
 }
-uint32_t hal_i586_read_cr2(void) {
+uint32_t hal_i386_read_cr2(void) {
     uint32_t cr0;
     __asm__ volatile("mov %%cr2, %%eax" : "=a"(cr0));
     return cr0;

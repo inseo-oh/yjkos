@@ -6,7 +6,7 @@ However, there might be cases where you want to rebuild certain parts of toolcha
 
 ## Marker files
 
-Marker files are stored to `toolchain/markers-<arch>` directory(e.g. `toolchain/markers-i586`), and whenever toolchain build script finishes one step, it creates marker file here to remember that it doesn't need to redo it next time. So to force script to redo certain parts of the build process, simply delete the corresponding marker file.
+Marker files are stored to `toolchain/markers-<arch>` directory(e.g. `toolchain/markers-i386`), and whenever toolchain build script finishes one step, it creates marker file here to remember that it doesn't need to redo it next time. So to force script to redo certain parts of the build process, simply delete the corresponding marker file.
 
 Name of each file follows `<package>.<step>` format. For example, `gcc.configure` file means configure step of gcc.
 

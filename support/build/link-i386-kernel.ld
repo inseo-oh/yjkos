@@ -1,11 +1,11 @@
-ENTRY(hal_i586_kernelentry)
+ENTRY(hal_i386_kernelentry)
 
 VIRTUAL_BASE     = 0xc0000000;
 
 SECTIONS
 {
     . = 1M;
-    __HAL_I586_KERNEL_PHYSICAL_ADDR_BEGIN__ = .;
+    __HAL_I386_KERNEL_PHYSICAL_ADDR_BEGIN__ = .;
 
     .text.init : ALIGN(4096) {
         __init_text_begin__ = .;
@@ -19,16 +19,16 @@ SECTIONS
     LOAD_ADDR_OFFSET = .;
 
     . = VIRTUAL_BASE;
-    __HAL_I586_KERNEL_VIRTUAL_ADDR_BEGIN__ = .;
+    __HAL_I386_KERNEL_VIRTUAL_ADDR_BEGIN__ = .;
     __physaddr_kernel_begin__ = (. - VIRTUAL_BASE + LOAD_ADDR_OFFSET);
 
     .text : AT(ADDR(.text) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
         . = ALIGN(4096);
-        __HAL_I586_KERNEL_TEXT_BEGIN__ = .;
+        __HAL_I386_KERNEL_TEXT_BEGIN__ = .;
         *(.text)
         *(.text.*)
         . = ALIGN(4096);
-        __HAL_I586_KERNEL_TEXT_END__ = .;
+        __HAL_I386_KERNEL_TEXT_END__ = .;
     }
     .ctors : AT(ADDR(.ctors) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
         __initarray_begin__ = .;
@@ -40,10 +40,10 @@ SECTIONS
     }
     .data : AT(ADDR(.data) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
         . = ALIGN(4096);
-        __HAL_I586_KERNEL_RO_AFTER_EARLY_INIT_BEGIN__ = .;
+        __HAL_I386_KERNEL_RO_AFTER_EARLY_INIT_BEGIN__ = .;
         *(.data.ro_after_early_init)
         . = ALIGN(4096);
-        __HAL_I586_KERNEL_RO_AFTER_EARLY_INIT_END__ = .;
+        __HAL_I386_KERNEL_RO_AFTER_EARLY_INIT_END__ = .;
         *(.data)
         *(.data.*)
     }
@@ -57,6 +57,6 @@ SECTIONS
         *(.bss.*)
     }
     . = ALIGN(4096);
-    __HAL_I586_KERNEL_VIRTUAL_ADDR_END__ = .;
-    __HAL_I586_KERNEL_PHYSICAL_ADDR_END__ = (. - VIRTUAL_BASE + LOAD_ADDR_OFFSET);
+    __HAL_I386_KERNEL_VIRTUAL_ADDR_END__ = .;
+    __HAL_I386_KERNEL_PHYSICAL_ADDR_END__ = (. - VIRTUAL_BASE + LOAD_ADDR_OFFSET);
 }

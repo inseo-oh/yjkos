@@ -63,30 +63,30 @@ static bool check_spurious_irq(int irq) {
              * If spurious IRQ occured on the slave PIC, master PIC has no idea that it is spurious at all.
              * So we must send EOI to the master.
              */
-            hal_i586_pic_send_eoi(SLAVEPIN_ON_MASTER);
+            hal_i386_pic_send_eoi(SLAVEPIN_ON_MASTER);
         }
         return !is_real;
     }
     return false;
 }
-void hal_i586_pic_send_eoi(int irq) {
+void hal_i386_pic_send_eoi(int irq) {
     if (IRQS_PER_PIC <= irq) {
         hal_io_out8(CMD_PORT_SLAVE, CMD_EOI);
     }
     hal_io_out8(CMD_PORT_MASTER, CMD_EOI);
 }
-bool hal_i586_pic_is_irq_masked(int irq) {
+bool hal_i386_pic_is_irq_masked(int irq) {
     return (get_irq_mask() & (1 << irq)) != 0;
 }
-void hal_i586_pic_mask_irq(int irq) {
+void hal_i386_pic_mask_irq(int irq) {
     set_irq_mask(get_irq_mask() | (1 << irq));
 }
-void hal_i586_pic_unmask_irq(int irq) {
+void hal_i386_pic_unmask_irq(int irq) {
     set_irq_mask(get_irq_mask() & ~(1 << irq));
 }
 
 typedef struct {
-    HAL_I586_IRQ_HANDLER *handlers;
+    HAL_I386_IRQ_HANDLER *handlers;
     long handlers_len;
 } IRQ_CONTEXT;
 
@@ -98,7 +98,7 @@ static void irq_trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     tb_assert(irq_num < IRQS_TOTAL);
     bool is_suprious_irq = check_spurious_irq(irq_num);
     if (!is_suprious_irq) {
-        hal_i586_pic_send_eoi(irq_num);
+        hal_i386_pic_send_eoi(irq_num);
     }
     IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
     if (irq_ctx->handlers == NULL) {
@@ -110,7 +110,7 @@ static void irq_trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     }
 }
 
-void hal_i586_pic_init(void) {
+void hal_i386_pic_init(void) {
     /* ICW1 *******************************************************************/
     hal_io_out8(CMD_PORT_MASTER, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
     hal_io_out8(CMD_PORT_SLAVE, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
@@ -132,11 +132,11 @@ void hal_i586_pic_init(void) {
     set_irq_mask(~(1 << 2));
 }
 
-RESULT hal_i586_pic_register_irq_handler(int irq_num, HAL_I586_IRQ_HANDLER handler) {
+RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER handler) {
     enter_critical_section();
     tb_assert(irq_num < IRQS_TOTAL);
     IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
-    HAL_I586_IRQ_HANDLER *new_handlers = krealloc_array(irq_ctx->handlers, sizeof(*new_handlers), irq_ctx->handlers_len + 1);
+    HAL_I386_IRQ_HANDLER *new_handlers = krealloc_array(irq_ctx->handlers, sizeof(*new_handlers), irq_ctx->handlers_len + 1);
     if (new_handlers == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }

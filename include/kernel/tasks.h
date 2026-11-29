@@ -12,7 +12,7 @@
 
 /* mutex **********************************************************************/
 typedef struct {
-    _Atomic bool locked;
+    bool locked;
     TB_SOURCE_LOCATION lock_source;
 } MUTEX;
 

@@ -6,9 +6,9 @@
 
 
 
-	.global hal_i586_context_switch
-	.type   hal_i586_context_switch, @function
-hal_i586_context_switch:
+	.global hal_i386_context_switch
+	.type   hal_i386_context_switch, @function
+hal_i386_context_switch:
 	/*
 	*       Registers to preserve: ebx, esi, edi, ebp, esp, eflags
 	*       Register that doesn't need to be preserved: eax, ecx, edx
@@ -17,10 +17,10 @@ hal_i586_context_switch:
 	mov     %esp, %ebp
 	/*
 	*       Current stack layout:
-	*       | EBP + 16 | Argument #3 of hal_i586_context_switch(): uint32_t restore_with_iret (boolean)
-	*       | EBP + 12 | Argument #2 of hal_i586_context_switch(): void *new_stack_ptr
-	*       | EBP + 8  | Argument #1 of hal_i586_context_switch(): void **old_stack_ptr
-	*       | EBP + 4  | Return address for hal_i586_context_switch() call
+	*       | EBP + 16 | Argument #3 of hal_i386_context_switch(): uint32_t restore_with_iret (boolean)
+	*       | EBP + 12 | Argument #2 of hal_i386_context_switch(): void *new_stack_ptr
+	*       | EBP + 8  | Argument #1 of hal_i386_context_switch(): void **old_stack_ptr
+	*       | EBP + 4  | Return address for hal_i386_context_switch() call
 	*       | EBP      | Saved EBP
 	*/
 	pushf   /* Save EFLAGS */
@@ -35,7 +35,7 @@ hal_i586_context_switch:
 	/*
 	*       Current stack layout:
 	*       | EBP + 8  | Arguments above
-	*       | EBP + 4  | Return address for hal_i586_context_switch() call
+	*       | EBP + 4  | Return address for hal_i386_context_switch() call
 	*       | EBP      | Saved EBP (IRET_ESP in the context layout, but unused during save)
 	*       | EBP - 4  | Saved EFLAGS
 	*       | EBP - 8  | IRET_CS (Ignored)
@@ -92,7 +92,7 @@ hal_i586_context_switch:
 	mov     %ecx, 0(%esp)   /* <IRET_SS> = ECX */
 
 	/*      Load data segment selectors */
-	mov     hal_i586_gdt_user_ds, %ecx
+	mov     hal_i386_gdt_user_ds, %ecx
 	mov     %cx, %ds
 	mov     %cx, %es
 	mov     %cx, %fs
@@ -122,5 +122,5 @@ hal_i586_context_switch:
 	*       | ESP + 0 | Saved EIP (Where RET will be executed)
 	*/
 	ret
-	.size   hal_i586_context_switch, .-hal_i586_context_switch
+	.size   hal_i386_context_switch, .-hal_i386_context_switch
 
