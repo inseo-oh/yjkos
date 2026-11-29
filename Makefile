@@ -23,11 +23,25 @@ iso: prepare kernel
 	$(info [Target ISO]     $(ISO_NAME))
 	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
+floppy:
+	make -C src_bootstrap ARCH=$(ARCH)
+	mformat -C -i $(OUTDIR)/YJKOS_$(ARCH).img -f 1440 -B $(OUTDIR)/boot0_$(ARCH).bin ::
+	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(OUTDIR)/boot1_$(ARCH).sys ::/BOOT1.SYS
+
 clean:
 	@$(MAKE) -C src_kernel ARCH=$(ARCH) clean
 	@rm -rf out
 
 run: all
 	@support/tools/run.py
+
+run-floppy: floppy
+	qemu-system-i386 \
+		-drive file=$(OUTDIR)/YJKOS_$(ARCH).img,format=raw,if=floppy \
+		-boot a \
+		-m 16M \
+		-no-reboot \
+		-no-shutdown \
+		-nographic
 
 .PHONY: all clean kernel user-yjkos iso
