@@ -50,21 +50,21 @@ char const *kstrerror(RESULT result) {
     case RESULT_ERR_TIMEOUT:
         return "Operation timed out";
     case RESULT_ERR_IO:
-        return "Input/Output operation failed";
+        return "An input or output operation failed";
     case RESULT_ERR_NON_PRESENT_PAGE:
-        return "Requested memory page is not present";
+        return "The requested memory page is not present";
     case RESULT_ERR_ACCESS_VIOLATION:
-        return "Access to the requested access was denied";
+        return "The requested access was denied";
     case RESULT_ERR_NOT_ENOUGH_MEMORY:
         return "Insufficient memory is available";
     case RESULT_ERR_INVALID_EXECUTABLE:
-        return "Executable image is invalid";
+        return "The executable image is invalid";
     case RESULT_ERR_ILLEGAL_POINTER:
-        return "Pointer value is invalid";
+        return "The pointer value is invalid";
     case RESULT_ERR_DSH_INVALID_NAME_OR_ARGS:
-        return "Command or operand not recognized";
+        return "The command name or its operands are not recognized";
     case RESULT_ERR_DSH_AMBIGUOUS_COMMAND:
-        return "Command or operand is ambiguous";
+        return "The command name or an operand is ambiguous";
     }
     return "Unrecognized error code";
 }

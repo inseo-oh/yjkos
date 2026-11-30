@@ -120,12 +120,12 @@ void hal_reboot(void) {
 
 uint32_t hal_syscall_trap_number = 0xa1;
 
-void hal_syscall_unpack_input(SYSCALL_INPUT *args_out, HAL_TRAP_FRAME const *frame) {
-    args_out->func = frame->eax;
-    args_out->args[0] = frame->ebx;
-    args_out->args[1] = frame->ecx;
-    args_out->args[2] = frame->edx;
-    args_out->args[3] = frame->edi;
+void hal_syscall_unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame) {
+    input_out->func = frame->eax;
+    input_out->args[0] = frame->ebx;
+    input_out->args[1] = frame->ecx;
+    input_out->args[2] = frame->edx;
+    input_out->args[3] = frame->edi;
 }
 void hal_syscall_prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;

@@ -6,9 +6,9 @@
 #include "hal_ext.h"
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
-#include <toolbox.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox.h>
 
 struct hal_thread {
     uint8_t esp0_stack[HAL_I386_ESP0_STACK_SIZE] __attribute__((aligned(16)));
@@ -86,8 +86,8 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     *thread_out = thread;
     return RESULT_OK;
 }
-void hal_thread_delete(HAL_THREAD *thread) {
-    kfree(thread);
+void hal_thread_delete(HAL_THREAD *self) {
+    kfree(self);
 }
 
 void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);

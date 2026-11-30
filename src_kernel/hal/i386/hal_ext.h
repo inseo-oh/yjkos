@@ -3,10 +3,15 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+
+/**
+ * @file
+ * i386 HAL interfaces for processor state, interrupts, and memory management.
+ */
 #ifndef YJKERNEL_HAL_EXT_H__
 #define YJKERNEL_HAL_EXT_H__
 
-/* This file mostly uses #define(other than C types and functions) to share with assembly code. */
+/** @cond INTERNAL */
 
 #define HAL_I386_MMU_COMMON_FLAG_P (1U << 0)
 #define HAL_I386_MMU_COMMON_FLAG_RW (1U << 1)
@@ -56,6 +61,8 @@
 
 #define HAL_I386_EFLAGS_IF (1 << 9)
 
+/** @endcond */
+
 /*******************************************************************************
  * Below are only applicable to C
  ******************************************************************************/
@@ -65,76 +72,154 @@
 #include <stdint.h>
 
 /* hal_i386_gdt ***************************************************************/
+
+/** Initializes the global descriptor table and task-state segment. */
 void hal_i386_gdt_init(void);
+/** Loads the global descriptor table. */
 void hal_i386_gdt_load(void);
+
+/**
+ * Sets the kernel stack used when the processor enters from user mode.
+ * @param esp0_stack Base address of a 16-byte-aligned kernel stack.
+ */
 void hal_i386_gdt_set_esp0(uint8_t *esp0_stack);
+
+/** Reloads the code, data, and task-state segment selectors. */
 void hal_i386_reload_selectors(void);
 
+/** Kernel code segment selector. */
 extern const uint16_t hal_i386_gdt_kernel_cs;
+/** Kernel data segment selector. */
 extern const uint16_t hal_i386_gdt_kernel_ds;
+/** User code segment selector. */
 extern const uint16_t hal_i386_gdt_user_cs;
+/** User data segment selector. */
 extern const uint16_t hal_i386_gdt_user_ds;
 
 /* hal_i386_idt ***************************************************************/
+
+/** Size of the kernel stack used for privilege transitions, in bytes. */
 #define HAL_I386_ESP0_STACK_SIZE 4096
 
+/** Initializes the interrupt descriptor table. */
 void hal_i386_idt_init(void);
+/** Loads the interrupt descriptor table. */
 void hal_i386_idt_load(void);
 
 /* hal_i386_mmu ***************************************************************/
+
+/** Marks the kernel text pages as read-only. */
 void hal_i386_mmu_write_protect_kernel_text(void);
+/** Marks the sections designated read-only after early initialization as read-only. */
 void hal_i386_mmu_write_protect_after_early_init(void);
+/** Initializes the i386 memory-management unit. */
 void hal_i386_mmu_init(void);
 
 /* hal_i386_multiboot *********************************************************/
+
+/**
+ * Parses bootloader information and registers the available physical memory.
+ * @param mb_info_addr Physical address of the Multiboot information structure.
+ */
 void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr);
 
 /* hal_i386_pic ***************************************************************/
+
+/**
+ * Function called when a programmable interrupt controller IRQ occurs.
+ * @param irq_num IRQ line that triggered the handler.
+ */
 typedef void (*HAL_I386_IRQ_HANDLER)(int irq_num);
 
+/**
+ * Sends an end-of-interrupt signal for an IRQ.
+ * @param irq IRQ line that has been serviced.
+ */
 void hal_i386_pic_send_eoi(int irq);
+
+/**
+ * Checks whether an IRQ is masked.
+ * @param irq IRQ line to check, from 0 through 15.
+ * @return true if the IRQ is masked; otherwise, false.
+ */
 bool hal_i386_pic_is_irq_masked(int irq);
+
+/**
+ * Masks an IRQ so the PIC does not deliver it.
+ * @param irq IRQ line to mask, from 0 through 15.
+ */
 void hal_i386_pic_mask_irq(int irq);
+
+/**
+ * Unmasks an IRQ so the PIC can deliver it.
+ * @param irq IRQ line to unmask, from 0 through 15.
+ */
 void hal_i386_pic_unmask_irq(int irq);
+
+/** Initializes the master and slave programmable interrupt controllers. */
 void hal_i386_pic_init(void);
+
+/**
+ * Registers a handler for an IRQ.
+ * @param irq_num IRQ number, from 0 through 15.
+ * @param handler Function to call when the IRQ occurs.
+ * @return RESULT_OK on success; otherwise, an error code.
+ */
 RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER handler);
 
 /* hal_i386_pit ***************************************************************/
+
+/** Initializes the programmable interval timer. */
 void hal_i386_pit_init();
 
 /* hal_i386_trap **************************************************************/
-struct hal_trap_frame {
-    uint32_t gs;
-    uint32_t fs;
-    uint32_t es;
-    uint32_t ds;
-    uint32_t edi;
-    uint32_t esi;
-    uint32_t ebp;
-    /*
-     * This is only included as part of PUSHAD doing its thing.
-     * It does not actually represent the original ESP value before servicing the interrupt/exception.
-     */
-    uint32_t _esp_useless;
-    uint32_t ebx;
-    uint32_t edx;
-    uint32_t ecx;
-    uint32_t eax;
-    uint32_t err_code;
-    uint32_t eip;
-    uint32_t cs;
-    uint32_t eflags;
-    /* Only valid if CS != 0. Do NOT access when CS == 0 */
-    uint32_t esp_usermode;
-    uint32_t ss_usermode;
-} __attribute__((aligned(4)));
 
+/** @cond INTERNAL */
+/** Register state saved when a 32-bit x86 trap occurs. */
+struct hal_trap_frame {
+    uint32_t gs;  /**< GS register value. */
+    uint32_t fs;  /**< FS register value. */
+    uint32_t es;  /**< ES register value. */
+    uint32_t ds;  /**< DS register value. */
+    uint32_t edi; /**< EDI register value. */
+    uint32_t esi; /**< ESI register value. */
+    uint32_t ebp; /**< EBP register value. */
+    /** Saved stack slot; this is not the ESP value from before the trap. */
+    uint32_t _esp_useless;
+    uint32_t ebx;      /**< EBX register value. */
+    uint32_t edx;      /**< EDX register value. */
+    uint32_t ecx;      /**< ECX register value. */
+    uint32_t eax;      /**< EAX register value. */
+    uint32_t err_code; /**< Trap error code, when provided by the processor. */
+    uint32_t eip;      /**< Instruction pointer at the time of the trap. */
+    uint32_t cs;       /**< Code segment selector at the time of the trap. */
+    uint32_t eflags;   /**< Flags register value at the time of the trap. */
+
+    /* Valid only when the trap originated from user mode. */
+    uint32_t esp_usermode; /**< User-mode stack pointer, when saved. */
+    uint32_t ss_usermode;  /**< User-mode stack segment selector, when saved. */
+} __attribute__((aligned(4)));
+/** @endcond */
+
+/** Registers the i386 trap handlers. */
 void hal_i386_trap_init(void);
 
 /* Misc ************************************************************************/
+
+/** @return Current EFLAGS register value. */
 uint32_t hal_i386_get_eflags(void);
+
+/**
+ * Reads the timestamp counter.
+ * @param high_out Output parameter that receives the high 32 bits.
+ * @param low_out Output parameter that receives the low 32 bits.
+ */
 void hal_i386_rdtsc(uint32_t *high_out, uint32_t *low_out);
+
+/** @return Current CR0 register value. */
 uint32_t hal_i386_read_cr0(void);
+
+/** @return Current CR2 register value, which contains the faulting linear address after a page fault. */
 uint32_t hal_i386_read_cr2(void);
 
 #endif
