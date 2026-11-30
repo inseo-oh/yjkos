@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
 .section .text
 .code16
 .global _start

@@ -1,0 +1,16 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <stdint.h>
+#include <toolbox.h>
+
+#define STACK_CHECK_GUARD_MAGIC 0x7afebade
+
+uintptr_t __stack_chk_guard = STACK_CHECK_GUARD_MAGIC;
+
+void __stack_chk_fail(void) {
+    while (1) {
+    }
+}
