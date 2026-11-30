@@ -5,29 +5,51 @@ LOAD_ADDR = 0x10000;
 
 SECTIONS
 {
+    /* Real mode **************************************************************/
+
     /* boot0 loads boot1 at 0x1000:0 and enters at that offset. */
     . = 0;
 
     .text : AT(ADDR(.text) + LOAD_ADDR) ALIGN(4096) {
-        . = ALIGN(4096);
         KEEP(*(.text.entry))
-        *(.text)
-        *(.text.*)
+        *_rm.o(.text .text.*)
     }
     .data : AT(ADDR(.data) + LOAD_ADDR) ALIGN(4096) {
-        . = ALIGN(4096);
-        *(.data)
-        *(.data.*)
+        *_rm.o(.data .data.*)
     }
     .rodata : AT(ADDR(.rodata) + LOAD_ADDR) ALIGN(4096) {
-        . = ALIGN(4096);
-        *(.rodata)
-        *(.rodata.*)
+        *_rm.o(.rodata .rodata.*)
     }
+
+    /* Protected mode *********************************************************/
+
+    . = ALIGN(4096);
+    . += LOAD_ADDR;
+
+    .pm_text : AT(ADDR(.pm_text)) {
+        *(EXCLUDE_FILE (*_rm.o) .text .text.*)
+    }
+
+    .pm_data ALIGN(4096) : AT(ADDR(.pm_data)) {
+        *(EXCLUDE_FILE (*_rm.o) .data .data.*)
+    }
+
+    .pm_rodata ALIGN(4096) : AT(ADDR(.pm_rodata)) {
+        *(EXCLUDE_FILE (*_rm.o) .rodata .rodata.*)
+    }
+
+    .pm_bss ALIGN(4096) (NOLOAD) : AT(ADDR(.pm_bss)) {
+        *(EXCLUDE_FILE (*_rm.o) .bss .bss.* COMMON)
+    }
+
+    /* Real mode BSS **********************************************************/
+
+    . = ALIGN(4096);
+    . -= LOAD_ADDR;
+
     .bss : AT(ADDR(.bss) + LOAD_ADDR) ALIGN(4096) {
         . = ALIGN(4096);
-        *(.bss)
-        *(.bss.*)
+        *_rm.o(.bss .bss.* COMMON)
     }
     . = ALIGN(4096);
 }

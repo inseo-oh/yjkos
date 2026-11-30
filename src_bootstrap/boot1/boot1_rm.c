@@ -1,0 +1,207 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include "boot1_rm.h"
+#include "boot1.h"
+#include "boot1_serial.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct __attribute__((packed)) {
+    char oem_id[8];
+    uint16_t bytes_per_sector;
+    uint8_t sectors_per_cluster;
+    uint16_t reserved_sectors;
+    uint8_t num_of_fats;
+    uint16_t root_dir_entries;
+    uint16_t total_sectors;
+    uint8_t media_descriptor;
+    uint16_t sectors_per_fat;
+    uint16_t sectors_per_track;
+    uint16_t num_of_heads;
+    uint32_t hidden_sectors;
+    uint32_t large_sectors;
+} BPB;
+
+typedef struct __attribute__((packed)) {
+    char file_name[11];
+    uint8_t attributes;
+    uint8_t reserved0;
+    uint8_t creation_time_tenths;
+    uint16_t creation_time;
+    uint16_t creation_date;
+    uint16_t last_accessed_date;
+    uint16_t reserved1; /* NOTE: cluster_number_high on FAT32 */
+    uint16_t last_modified_time;
+    uint16_t last_modified_date;
+    uint16_t cluster_number; /* NOTE: cluster_number_low on FAT32 */
+    uint32_t size_in_bytes;
+} FAT_DIRENT;
+
+BPB boot_bpb;
+FAT_DIRENT boot_root_dir[16];
+uint8_t boot_fat[4608]; /* FIXME: This is hard-coded for 1.44MB floppy */
+
+static bool read_sector(uint8_t drive, uint32_t lba, void *buf) {
+    uint32_t spt = boot_bpb.sectors_per_track;
+    uint32_t heads = boot_bpb.num_of_heads;
+
+    /* Convert LBA to CHS */
+    uint32_t cylinder = lba / (spt * heads);
+    uint32_t head = (lba / spt) % heads;
+    uint32_t sector = (lba % spt) + 1;
+
+    /* Cyliner 10-bit + Sector 6-bit  */
+    uint16_t cx = ((cylinder & 0xff) << 8) | ((cylinder & 0x300) >> 2) | sector;
+
+    uint16_t dx = (head << 8) | drive;
+    uint16_t ax = 0x0201;
+    uint8_t failed;
+
+    __asm__ volatile(
+        "int $0x13\n"
+        "setc %0"
+        : "=qm"(failed), "+a"(ax), "+c"(cx), "+d"(dx)
+        : "b"((uint16_t)(uintptr_t)buf)
+        : "cc", "memory");
+
+    return !failed;
+}
+
+/* The same as kernel's pmemcpy_out, but written for segmentation instead of virtual addressing */
+static void pmemcpy_out(uint32_t dest, const void *src, uint16_t size) {
+    uint16_t dest_segment = dest >> 4;
+    uint16_t dest_offset = dest & 0xf;
+
+    __asm__ volatile(
+        "pushw %%es\n"
+        "movw %w3, %%es\n"
+        "cld\n"
+        "rep movsb\n"
+        "popw %%es"
+        : "+S"(src), "+D"(dest_offset), "+c"(size)
+        : "r"(dest_segment)
+        : "memory", "cc");
+}
+
+static bool bytes_equal(uint8_t const *left, uint8_t const *right, size_t size) {
+    size_t i;
+    for (i = 0; i < size; i++) {
+        if (left[i] != right[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static uint32_t detect_memory_size(uint32_t *size_kb) {
+    uint16_t ax = 0x8800;
+    uint8_t failed;
+
+    __asm__ volatile(
+        "int $0x15\n"
+        "setc %0"
+        : "=qm"(failed), "+a"(ax)
+        :
+        : "cc", "memory");
+
+    if (failed)
+        return false;
+
+    *size_kb = (uint32_t)ax * 1024;
+    return true;
+}
+
+#define SERIAL_BAUD_RATE 115200
+static SERIAL s_serial;
+
+static void print(char const *string) {
+    while (*string != '\0') {
+        serial_write_byte(&s_serial, *string);
+        string++;
+    }
+}
+
+#define KERNEL_FILE_NAME "YJKERNELSYS" /* YJKERNEL.SYS */
+void boot1_main(void) {
+    serial_init(&s_serial, SERIAL_BAUD_RATE);
+    print("\033[0m\033[?7h"); /* Reset attributes, and enable line-wrapping (Either QEMU or GRUB seems to disable this) */
+    print("YJK Operating System second-stage boot-loader\n");
+    print("Copyright (c) 2026, Oh Inseo\n");
+
+    /* Find kernel file *******************************************************/
+    print("Looking for file YJKERNEL.SYS on first sector of root directory");
+    FAT_DIRENT *kernel_file_ent = NULL;
+    for (int i = 0; i < 16; i++) {
+        serial_write_byte(&s_serial, '.');
+        if (bytes_equal((uint8_t const *)boot_root_dir[i].file_name, (uint8_t const *)KERNEL_FILE_NAME, sizeof(boot_root_dir[i].file_name))) {
+            kernel_file_ent = &boot_root_dir[i];
+            break;
+        }
+    }
+    if (kernel_file_ent == NULL) {
+        print("FAIL");
+        while (1) {
+        }
+    }
+    print("OK\n");
+
+    /* On FAT12, root directory is placed right after the FAT */
+    uint32_t root_dir_lba = (boot_bpb.num_of_fats * boot_bpb.sectors_per_fat) + boot_bpb.reserved_sectors;
+    uint32_t root_dir_sectors = (boot_bpb.root_dir_entries * 32 + boot_bpb.bytes_per_sector - 1) / boot_bpb.bytes_per_sector;
+    uint32_t data_lba = root_dir_lba + root_dir_sectors;
+    uint32_t cluster = kernel_file_ent->cluster_number;
+    uint32_t dest = 0x20000;
+
+    print("Reading kernel");
+    while (1) {
+        static uint8_t s_sector_buf[512];
+        uint32_t cluster_lba = data_lba + (cluster - 2) * boot_bpb.sectors_per_cluster;
+
+        /* Read from disk */
+        /* TODO: Use actual drive number, not 0(floppy drive) */
+        if (!read_sector(0, cluster_lba, s_sector_buf)) {
+            print("FAILED READ\n");
+            while (1) {
+            }
+        }
+        pmemcpy_out(dest, s_sector_buf, 512);
+        dest += 512;
+        serial_write_byte(&s_serial, '.');
+
+        /* Calculate next cluster **********************************************/
+        uint32_t fat_offset = cluster + (cluster / 2);
+        uint16_t entry = (uint16_t)boot_fat[fat_offset] | ((uint16_t)boot_fat[fat_offset + 1] << 8);
+
+        if (cluster & 0x1) {
+            entry >>= 4;
+        } else {
+            entry &= 0xfff;
+        }
+        if (0xff8 <= entry) {
+            break;
+        }
+        cluster = entry;
+    }
+    print("OK\n");
+
+    /* Detect memory size *****************************************************/
+    uint32_t mem_size;
+    if (!detect_memory_size(&mem_size)) {
+        print("Could not detect extended memory size\n");
+        mem_size = 0;
+    }
+
+    /* Prepare 32-bit transition **********************************************/
+    gdt_init();
+    gdt_load();
+
+    /* Jump to 32-bit code ****************************************************/
+    print("Enter 32-bit mode\n");
+    enter_pm(kernel_file_ent->size_in_bytes, mem_size);
+    while (1) {
+    }
+}

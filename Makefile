@@ -23,10 +23,11 @@ iso: prepare kernel
 	$(info [Target ISO]     $(ISO_NAME))
 	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
-floppy:
+floppy: all
 	make -C src_bootstrap ARCH=$(ARCH)
 	mformat -C -i $(OUTDIR)/YJKOS_$(ARCH).img -f 1440 -B $(OUTDIR)/boot0_$(ARCH).bin ::
 	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(OUTDIR)/boot1_$(ARCH).sys ::/BOOT1.SYS
+	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(BOOTROOT)/boot/yjkernel ::/YJKERNEL.SYS
 
 clean:
 	@$(MAKE) -C src_kernel ARCH=$(ARCH) clean

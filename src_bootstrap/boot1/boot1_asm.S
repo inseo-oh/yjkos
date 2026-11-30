@@ -3,35 +3,21 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-.section .text.entry
-.code16gcc
-.global _start
+.section .text
+.code32
+.global boot1_pm_entry
 
-_start:
-    cli
-    cld
-
-    /* Copy BPB ***************************************************************/
-    xorw %ax, %ax
-    movw %ax, %ds
-
-    movw $0x1000, %ax
-    movw %ax, %es
-
-    movw $0x7c03, %si
-    movw $boot_bpb, %di
-    movw $33, %cx
-    rep movsb
-
-    /* Setup segments *********************************************************/
-    movw $0x1000, %ax
+boot1_pm_entry:
+    movw $0x10, %ax
     movw %ax, %ds
     movw %ax, %es
+    movw %ax, %fs
+    movw %ax, %gs
     movw %ax, %ss
-    movl $0xfffc, %esp
+    movl $0x1fffc, %esp
 
-    sti
-    call boot1_main
-
-10:
-    jmp 10b
+    subl $8, %esp
+    pushl %ecx          /* memory size */
+    pushl %ebx          /* program_len */
+    pushl $0x20000      /* program */
+    call boot1_pm_main

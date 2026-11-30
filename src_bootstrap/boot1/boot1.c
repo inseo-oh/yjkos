@@ -4,6 +4,9 @@
  * See LICENSE for details.
  */
 #include "boot1.h"
+#include "boot1_serial.h"
+#include <elf.h>
+#include <elf/elf.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.h>
@@ -12,66 +15,34 @@
 
 static SERIAL s_serial;
 
-typedef struct __attribute__((packed)) {
-    char oem_id[8];
-    uint16_t bytes_per_sector;
-    uint8_t sectors_per_cluster;
-    uint16_t reserved_sectors;
-    uint8_t num_of_fats;
-    uint16_t root_dir_entries;
-    uint16_t total_sectors;
-    uint8_t media_descriptor;
-    uint16_t sectors_per_fat;
-    uint16_t sectors_per_track;
-    uint16_t num_of_heads;
-    uint32_t hidden_sectors;
-    uint32_t large_sectors;
-} BPB;
-BPB boot_bpb;
+typedef void(ENTRYPOINT)(void);
 
-void boot1_main(void) {
+void boot1_pm_main(void *program, size_t program_len, long memory_size) {
     serial_init(&s_serial, SERIAL_BAUD_RATE);
-    tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this) */
-    tb_printf("\033[0m");  /* Reset attributes */
+    tb_printf("Entered 32-bit mode. Extended memory size=%ld\n", memory_size);
 
-    tb_printf("YJK Operating System\n");
-    tb_printf("Copyright (c) 2026, Oh Inseo\n");
-    tb_printf("%d\n", boot_bpb.bytes_per_sector);
+    elf_t elf;
+    if (elf_newFile(program, program_len, &elf) < 0) {
+        tb_printf("Invalid ELF format\n");
+        while (1) {
+        }
+    }
+    void *entrypoint = (void *)elf_getEntryPoint(&elf);
+    elf_loadFile(&elf, PHYSICAL);
+    tb_printf("Load complete. entrypoint=%p\n", entrypoint);
+
+    __asm__ volatile(
+        "jmp *%2"
+        :
+        : "a"(memory_size), "b"(0U), "r"(entrypoint)
+        : "memory");
+
+    __builtin_unreachable();
+
     while (1) {
     }
 }
 
-/* for tb_printf */
-void _putchar(char character) {
-    serial_write_byte(&s_serial, character);
-}
-
-/* io *********************************************************************/
-
-void io_out8(PORT_ADDR port, uint8_t value) {
-    __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
-}
-void io_out16(PORT_ADDR port, uint16_t value) {
-    __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
-}
-void io_out32(PORT_ADDR port, uint32_t value) {
-    __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
-}
-uint8_t io_in8(PORT_ADDR port) {
-    uint8_t result = 0;
-    __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
-    return result;
-}
-uint16_t io_in16(PORT_ADDR port) {
-    uint16_t result = 0;
-    __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
-    return result;
-}
-uint32_t io_in32(PORT_ADDR port) {
-    uint32_t result = 0;
-    __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
-    return result;
-}
-void io_in16_rep(PORT_ADDR port, void *buf, size_t len) {
-    __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
+void _putchar(char chr) {
+    serial_write_byte(&s_serial, chr);
 }
