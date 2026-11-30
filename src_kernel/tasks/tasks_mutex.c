@@ -28,7 +28,7 @@ static inline void atomic_store_bool(volatile bool *ptr, bool value) {
 
 bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     enter_critical_section();
-    if (!atomic_exchange_bool(&self->locked, true)) {
+    if (atomic_exchange_bool(&self->locked, true)) {
         leave_critical_section();
         return false;
     }
