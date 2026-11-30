@@ -4,6 +4,8 @@
  * See LICENSE for details.
  */
 #include "hal_ext.h"
+#include "hal_sections.h"
+#include "kernel/mem.h"
 #include "multiboot.h"
 #include <kernel/hal.h>
 #include <kernel/kernel.h>
@@ -19,7 +21,7 @@ static HAL_SERIAL s_serial;
 
 /* Initialization *************************************************************/
 
-__attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic, PHYS_PTR mb_info_addr) {
+__attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, PHYS_PTR mb_info_addr) {
     hal_serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
     hal_i386_mmu_init();
@@ -36,10 +38,16 @@ __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic, PHYS_PTR mb_info
     hal_i386_reload_selectors();
     hal_i386_idt_load();
     hal_i386_trap_init();
-    if (mb_magic != MULTIBOOT_BOOTLOADER_MAGIC) {
-        tb_printf("Warning: Invalid Multiboot magic found. Ignoring Multiboot info.\n");
+    if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
+        tb_printf("Warning: Invalid Multiboot magic found. Assuming we are using custom bootloader.\n");
         tb_printf("> EXPECTED: %08X\n", MULTIBOOT_BOOTLOADER_MAGIC);
-        tb_printf("> GOT: %08lX\n", (unsigned long)mb_magic);
+        tb_printf("> GOT: %08lX\n", (unsigned long)mb_magic_or_mem_size);
+        uintptr_t high_mem_start = 0x100000;
+        uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
+        uintptr_t kernel_paddr_end = (uintptr_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END;
+        if (high_mem_end > kernel_paddr_end) {
+            pmm_register_mem((PHYS_PTR){kernel_paddr_end}, (high_mem_end - kernel_paddr_end) / hal_mmu_page_size);
+        }
     } else {
         hal_i386_multiboot_parse(mb_info_addr);
     }
