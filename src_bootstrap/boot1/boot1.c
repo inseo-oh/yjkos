@@ -27,16 +27,16 @@ typedef struct __attribute__((packed)) {
     uint32_t hidden_sectors;
     uint32_t large_sectors;
 } BPB;
-
 BPB boot_bpb;
 
 void boot1_main(void) {
     serial_init(&s_serial, SERIAL_BAUD_RATE);
-    tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEUM or GRUB seems to disable this) */
+    tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this) */
     tb_printf("\033[0m");  /* Reset attributes */
 
     tb_printf("YJK Operating System\n");
     tb_printf("Copyright (c) 2026, Oh Inseo\n");
+    tb_printf("%d\n", boot_bpb.bytes_per_sector);
     while (1) {
     }
 }
