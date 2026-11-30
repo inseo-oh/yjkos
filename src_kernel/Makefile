@@ -19,4 +19,4 @@ $(USERSPACE_INIT_OBJ): $(USERSPACE_INIT)
 	@mkdir -p $(OBJDIR)
 	@cd $(OUTDIR) && $(TOOLCHAIN_BINDIR)/i386-elf-objcopy \
 		-I binary -O elf32-i386 -B i386 \
-		yjkos.sys obj/yjkos_sys.o
+		yjkos.sys obj/$(TYPE)/yjkos_sys.o

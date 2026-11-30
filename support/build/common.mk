@@ -16,7 +16,7 @@ ASM_OBJ_NAMES  = $(patsubst %.S, %.o, $(ASM_SRCS))
 OBJ_NAMES      = $(C_OBJ_NAMES) $(ASM_OBJ_NAMES)
 
 TARGET_NOSTRIP = $(TARGET)-nostrip
-OBJDIR         = $(OUTDIR)/obj
+OBJDIR         = $(OUTDIR)/obj/$(TYPE)
 
 
 include $(PROJECTDIR)/support/build/config-$(ARCH).mk
