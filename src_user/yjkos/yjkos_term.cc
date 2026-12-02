@@ -194,7 +194,7 @@ void term_init(void) {
     }
     reset_text_buf();
     void *screen_memory;
-    RESULT res = u_vmm_map(&screen_memory, PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE | VMM_MAP_FLAG_CACHE_INHIBIT);
+    RESULT res = u_vmm_map(&screen_memory, PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
     tb_assert(res == RESULT_OK);
     s_screen_memory = static_cast<uint8_t *>(screen_memory);
     s_text_color = LIGHT_GRAY;

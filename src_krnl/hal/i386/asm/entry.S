@@ -80,7 +80,7 @@ hal_i386_kernelentry:
     mov $pagedir, %esi
     mov %esi, %cr3
     mov %cr0, %esi
-    or $0x80010000, %esi /* Enable CR0.PG and CR0.WP */
+    or $0x80000000, %esi /* Enable CR0.PG */
     mov %esi, %cr0
 
     /* Switch to new stack */

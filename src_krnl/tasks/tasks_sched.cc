@@ -42,6 +42,7 @@ static THREAD *s_running_thread;
 static THREAD **s_mutex_wait_threads; /* Non-owning reference */
 static long s_mutex_wait_threads_len;
 static PROCESS *s_kernel_process;
+static bool s_first_queue_logged;
 
 /* If insert_after is NULL, queue will be inserted at front. */
 static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
@@ -276,6 +277,10 @@ void sched_queue(THREAD *thread) {
     THREAD **new_threads = static_cast<THREAD **>(insert_into_arraylist(&thread, 0, queue->threads, &queue->threads_len));
     tb_assert(new_threads != NULL);
     queue->threads = new_threads;
+    if (!s_first_queue_logged) {
+        tb_printf("sched_queue: first thread inserted; restoring interrupts.\n");
+        s_first_queue_logged = true;
+    }
     leave_critical_section();
 }
 void sched_schedule(void) {

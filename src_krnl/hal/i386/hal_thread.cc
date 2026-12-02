@@ -16,6 +16,8 @@ struct hal_thread {
     bool restore_with_iret;
 };
 
+static bool s_first_context_switch_logged;
+
 /*
  * This stack layout is specifically designed to allow sharing most of code
  * between normal(RET) and usermode enter(IRET) variant.
@@ -101,6 +103,10 @@ void hal_thread_switch(HAL_THREAD *from, HAL_THREAD *to) {
     bool restore_with_iret = to->restore_with_iret;
     if (restore_with_iret) {
         to->restore_with_iret = false;
+    }
+    if (!s_first_context_switch_logged) {
+        tb_printf("HAL thread switch: entering first context.\n");
+        s_first_context_switch_logged = true;
     }
     hal_i386_context_switch(from_saved_esp, to_saved_esp, restore_with_iret);
 }

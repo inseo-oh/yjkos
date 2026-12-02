@@ -22,6 +22,8 @@
 #define PIT_IRQ 0
 #define FREQ_MILLIS 1
 
+static bool s_first_irq_logged;
+
 static uint16_t counter_value_from_hz(long hz) {
     return (PIT_FREQ / hz);
 }
@@ -40,6 +42,10 @@ static void short_internal_delay() {
 
 static void irq_handler(int irq_num) {
     (void)irq_num;
+    if (!s_first_irq_logged) {
+        tb_printf("PIT: first IRQ entered; scheduling.\n");
+        s_first_irq_logged = true;
+    }
     ticktime_increment();
     sched_schedule();
 }

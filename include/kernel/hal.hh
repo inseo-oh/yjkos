@@ -105,7 +105,6 @@ void *hal_kernel_space_base(void);
  *                The value is undefined if the operation fails.
  * @param virt_ptr Virtual address to translate.
  * @param flags Access flags to check, such as write or user access.
- *              The function does not check `VMM_MAP_FLAG_CACHE_INHIBIT`.
  * @return RESULT_OK on success; otherwise, an error code.
  */
 RESULT hal_mmu_emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags);
@@ -150,9 +149,8 @@ RESULT hal_mmu_unmap(void *virt_base, long page_count);
 /**
  * Maps a physical page at the address returned by hal_mmu_scratch_map_base().
  * @param phys_base Physical base address.
- * @param cache_inhibit Whether to disable caching for the mapped page.
  */
-void hal_mmu_scratch_map(PHYS_PTR phys_base, bool cache_inhibit);
+void hal_mmu_scratch_map(PHYS_PTR phys_base);
 
 /** Hardware-specific address space information. */
 typedef struct hal_addrspace HAL_ADDRSPACE;
@@ -302,12 +300,6 @@ void hal_sti(void);
 bool hal_is_irq_enabled(void);
 /** Halts execution until an interrupt occurs. */
 void hal_hlt(void);
-
-/**
- * Invalidates the TLB entry for the page containing `ptr`.
- * @param ptr Address within the page to invalidate.
- */
-void hal_invlpg(void *ptr);
 
 /** Invalidates entire TLB. */
 void hal_flush_tlb(void);

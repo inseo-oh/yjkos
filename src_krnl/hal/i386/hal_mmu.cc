@@ -88,14 +88,11 @@ static RESULT create_page_directory(int pde_index) {
         return result;
     }
     write_pde(pde_index, info.base.addr | HAL_I386_MMU_PDE_FLAG_P | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_US);
-    hal_invlpg((void *)pte_base(pde_index, 0));
     for (int i = 0; i < HAL_I386_MMU_ENTRY_COUNT; i++) {
         write_pte(pde_index, i, 0);
     }
     /* Flush TLB just to be safe */
-    for (int i = 0; i < HAL_I386_MMU_ENTRY_COUNT; i++) {
-        hal_invlpg(make_virtual_addr(pde_index, i, 0));
-    }
+    hal_flush_tlb();
     return RESULT_OK;
 }
 static void map_single_page(void *virt_ptr, PHYS_PTR phys_ptr, VMM_MAP_FLAGS flags) {
@@ -121,15 +118,12 @@ static void map_single_page(void *virt_ptr, PHYS_PTR phys_ptr, VMM_MAP_FLAGS fla
     if (flags & VMM_MAP_FLAG_WRITE) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_RW;
     }
-    if (flags & VMM_MAP_FLAG_CACHE_INHIBIT) {
-        pte_val |= HAL_I386_MMU_PTE_FLAG_PCD;
-    }
     if (flags & VMM_MAP_FLAG_USER) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_US;
     }
     write_pte(pde_index, pte_index, pte_val);
     if (should_flush) {
-        hal_invlpg(virt_ptr);
+        hal_flush_tlb();
     }
 }
 static RESULT check_presence(void *virt_ptr) {
@@ -164,15 +158,12 @@ static void remap_single_page(void *virt_ptr, VMM_MAP_FLAGS flags) {
     if (flags & VMM_MAP_FLAG_WRITE) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_RW;
     }
-    if (flags & VMM_MAP_FLAG_CACHE_INHIBIT) {
-        pte_val |= HAL_I386_MMU_PTE_FLAG_PCD;
-    }
     if (flags & VMM_MAP_FLAG_USER) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_US;
     }
     write_pte(pde_index, pte_index, pte_val);
     if (should_flush) {
-        hal_invlpg(virt_ptr);
+        hal_flush_tlb();
     }
 }
 RESULT hal_mmu_emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags) {
@@ -287,13 +278,13 @@ RESULT hal_mmu_unmap(void *virt_base, long page_count) {
         long pde_index = pde_index_of(virt_ptr);
         long pte_index = pte_index_of(virt_ptr);
         write_pte(pde_index, pte_index, 0);
-        hal_invlpg(virt_ptr);
     }
+    hal_flush_tlb();
     res = RESULT_OK;
 out:
     return res;
 }
-void hal_mmu_scratch_map(PHYS_PTR phys_base, bool cache_inhibit) {
+void hal_mmu_scratch_map(PHYS_PTR phys_base) {
     tb_assert(!hal_is_irq_enabled());
     assert_addr_valid(phys_base.addr, 1);
     tb_assert(tb_is_aligned(phys_base.addr, HAL_I386_MMU_PAGE_SIZE));
@@ -308,25 +299,10 @@ void hal_mmu_scratch_map(PHYS_PTR phys_base, bool cache_inhibit) {
     }
     /* Update the table *******************************************************/
     uint32_t pte_value = phys_base.addr | HAL_I386_MMU_PTE_FLAG_P | HAL_I386_MMU_PTE_FLAG_RW;
-    if (cache_inhibit) {
-        pte_value |= HAL_I386_MMU_PTE_FLAG_PCD;
-    }
     write_pte(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE, pte_value);
     if (should_flush) {
-        hal_invlpg(hal_mmu_scratch_map_base());
+        hal_flush_tlb();
     }
-}
-void hal_i386_mmu_write_protect_kernel_text(void) {
-    hal_mmu_remap(
-        HAL_I386__HAL_I386_KERNEL_TEXT_BEGIN,
-        ((uintptr_t)HAL_I386__HAL_I386_KERNEL_TEXT_END - (uintptr_t)HAL_I386__HAL_I386_KERNEL_TEXT_BEGIN) / HAL_I386_MMU_PAGE_SIZE,
-        VMM_MAP_FLAG_NONE);
-}
-void hal_i386_mmu_write_protect_after_early_init(void) {
-    hal_mmu_remap(
-        HAL_I386__KERNEL_RO_AFTER_EARLY_INIT_BEGIN,
-        ((uintptr_t)HAL_I386__KERNEL_RO_AFTER_EARLY_INIT_END - (uintptr_t)HAL_I386__KERNEL_RO_AFTER_EARLY_INIT_BEGIN) / HAL_I386_MMU_PAGE_SIZE,
-        VMM_MAP_FLAG_NONE);
 }
 
 extern int hal_i386_stack_bottom_trap;

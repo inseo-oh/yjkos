@@ -175,9 +175,8 @@ void handles_show(void);
 /** Permissions and caching options for a virtual memory mapping. */
 typedef enum {
     VMM_MAP_FLAG_NONE = 0,
-    VMM_MAP_FLAG_WRITE = 1 << 0,        /**< Allow writes to the mapped pages. */
-    VMM_MAP_FLAG_USER = 1 << 1,         /**< Allow access from user mode. */
-    VMM_MAP_FLAG_CACHE_INHIBIT = 1 << 2 /**< Disable caching for the mapped pages. */
+    VMM_MAP_FLAG_WRITE = 1 << 0, /**< Allow writes to the mapped pages. */
+    VMM_MAP_FLAG_USER = 1 << 1   /**< Allow access from user mode. */
 } VMM_MAP_FLAGS;
 
 static inline VMM_MAP_FLAGS operator|(VMM_MAP_FLAGS a, VMM_MAP_FLAGS b) {
@@ -203,75 +202,65 @@ void panic(char const *msg) __attribute__((noreturn));
  * @param dest Destination buffer in virtual memory.
  * @param src Source address in physical memory.
  * @param len Number of bytes to copy.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void pmemcpy_in(void *dest, PHYS_PTR src, long len, bool cache_inhibit);
+void pmemcpy_in(void *dest, PHYS_PTR src, long len);
 /**
  * Copies bytes from a virtual memory buffer to physical memory.
  * @param dest Destination address in physical memory.
  * @param src Source buffer in virtual memory.
  * @param len Number of bytes to copy.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void pmemcpy_out(PHYS_PTR dest, void const *src, long len, bool cache_inhibit);
+void pmemcpy_out(PHYS_PTR dest, void const *src, long len);
 /**
  * Fills a physical memory range with a byte value.
  * @param dest Start address of the physical memory range.
  * @param byte Byte value to write.
  * @param len Number of bytes to write.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void pmemset(PHYS_PTR dest, int byte, long len, bool cache_inhibit);
+void pmemset(PHYS_PTR dest, int byte, long len);
 /**
  * Reads an 8-bit value from physical memory.
  * @param at Physical address to read.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  * @return Value read from physical memory.
  */
-uint8_t ppeek8(PHYS_PTR at, bool cache_inhibit);
+uint8_t ppeek8(PHYS_PTR at);
 /**
  * Reads a 16-bit value from physical memory.
  * @param at Physical address to read.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  * @return Value read from physical memory.
  */
-uint16_t ppeek16(PHYS_PTR at, bool cache_inhibit);
+uint16_t ppeek16(PHYS_PTR at);
 /**
  * Reads a 32-bit value from physical memory.
  * @param at Physical address to read.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  * @return Value read from physical memory.
  */
-uint32_t ppeek32(PHYS_PTR at, bool cache_inhibit);
+uint32_t ppeek32(PHYS_PTR at);
 /**
  * Writes an 8-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void ppoke8(PHYS_PTR to, uint8_t val, bool cache_inhibit);
+void ppoke8(PHYS_PTR to, uint8_t val);
 /**
  * Writes a 16-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void ppoke16(PHYS_PTR to, uint16_t val, bool cache_inhibit);
+void ppoke16(PHYS_PTR to, uint16_t val);
 /**
  * Writes a 32-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void ppoke32(PHYS_PTR to, uint32_t val, bool cache_inhibit);
+void ppoke32(PHYS_PTR to, uint32_t val);
 /**
  * Copies bytes between physical memory ranges.
  * @param dest Destination address in physical memory.
  * @param src Source address in physical memory.
  * @param len Number of bytes to copy.
- * @param cache_inhibit Whether to disable caching while accessing physical memory.
  */
-void pmemcpy(PHYS_PTR dest, PHYS_PTR src, long len, bool cache_inhibit);
+void pmemcpy(PHYS_PTR dest, PHYS_PTR src, long len);
 #endif
 
 /* syscall ********************************************************************/

@@ -512,7 +512,7 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
             ptr,
             (was_write ? VMM_MAP_FLAG_WRITE : VMM_MAP_FLAG_NONE) | (was_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE)) == RESULT_OK) {
         // It's a valid access, but TLB was out of sync.
-        hal_invlpg(ptr);
+        hal_flush_tlb();
         return;
     }
     if (was_present) {
@@ -599,7 +599,6 @@ void vmm_show(void) {
             obj->size / 1024,
             (obj->size / hal_mmu_page_size));
         tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
-        tb_printf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
         tb_printf("    |\n");
     }
     tb_printf("\n");
@@ -623,9 +622,8 @@ void vmm_show(void) {
             uncommited_count,
             (uncommited_count * hal_mmu_page_size) / 1024);
         tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
-        tb_printf("%s", obj->flags & VMM_MAP_FLAG_CACHE_INHIBIT ? "I" : "-");
         tb_printf("    |\n");
     }
     tb_printf("\n");
-    tb_printf("FLAGS: W=Write, I=(cache)Inhibit\n");
+    tb_printf("FLAGS: W=Write\n");
 }

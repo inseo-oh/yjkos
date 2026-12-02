@@ -32,6 +32,7 @@ OBJS      = $(addprefix $(OBJDIR)/, $(OBJ_NAMES))
 DEPS      = $(patsubst %.o, %.d, $(OBJS))
 OBJDIRS   = $(sort $(dir $(OBJS)))
 
+CFLAGS += -DPRINTF_DISABLE_SUPPORT_FLOAT
 CFLAGS += -Wall -Wextra -Werror -pedantic
 CFLAGS += -I$(PROJECTDIR)/include
 CFLAGS += -I$(PROJECTDIR)/src_tbox/thirdparty/

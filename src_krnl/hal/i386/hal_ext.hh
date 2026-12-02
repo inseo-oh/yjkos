@@ -17,7 +17,6 @@
 #define HAL_I386_MMU_COMMON_FLAG_RW (1U << 1)
 #define HAL_I386_MMU_COMMON_FLAG_US (1U << 2)
 #define HAL_I386_MMU_COMMON_FLAG_PWT (1U << 3)
-#define HAL_I386_MMU_COMMON_FLAG_PCD (1U << 4)
 #define HAL_I386_MMU_COMMON_FLAG_A (1U << 5)
 #define HAL_I386_MMU_COMMON_FLAG_D (1U << 6)
 #define HAL_I386_MMU_COMMON_FLAG_G (1U << 8)
@@ -26,7 +25,6 @@
 #define HAL_I386_MMU_PDE_FLAG_RW HAL_I386_MMU_COMMON_FLAG_RW
 #define HAL_I386_MMU_PDE_FLAG_US HAL_I386_MMU_COMMON_FLAG_US
 #define HAL_I386_MMU_PDE_FLAG_PWT HAL_I386_MMU_COMMON_FLAG_PWT
-#define HAL_I386_MMU_PDE_FLAG_PCD HAL_I386_MMU_COMMON_FLAG_PCD
 #define HAL_I386_MMU_PDE_FLAG_A HAL_I386_MMU_COMMON_FLAG_A
 #define HAL_I386_MMU_PDE_FLAG_D HAL_I386_MMU_COMMON_FLAG_D
 #define HAL_I386_MMU_PDE_FLAG_PS (1 << 7)
@@ -36,7 +34,6 @@
 #define HAL_I386_MMU_PTE_FLAG_RW HAL_I386_MMU_COMMON_FLAG_RW
 #define HAL_I386_MMU_PTE_FLAG_US HAL_I386_MMU_COMMON_FLAG_US
 #define HAL_I386_MMU_PTE_FLAG_PWT HAL_I386_MMU_COMMON_FLAG_PWT
-#define HAL_I386_MMU_PTE_FLAG_PCD HAL_I386_MMU_COMMON_FLAG_PCD
 #define HAL_I386_MMU_PTE_FLAG_A HAL_I386_MMU_COMMON_FLAG_A
 #define HAL_I386_MMU_PTE_FLAG_D HAL_I386_MMU_COMMON_FLAG_D
 #define HAL_I386_MMU_PTE_FLAG_PAT (1 << 7)
@@ -108,10 +105,6 @@ void hal_i386_idt_load(void);
 
 /* hal_i386_mmu ***************************************************************/
 
-/** Marks the kernel text pages as read-only. */
-void hal_i386_mmu_write_protect_kernel_text(void);
-/** Marks the sections designated read-only after early initialization as read-only. */
-void hal_i386_mmu_write_protect_after_early_init(void);
 /** Initializes the i386 memory-management unit. */
 void hal_i386_mmu_init(void);
 
@@ -208,13 +201,6 @@ void hal_i386_trap_init(void);
 
 /** @return Current EFLAGS register value. */
 uint32_t hal_i386_get_eflags(void);
-
-/**
- * Reads the timestamp counter.
- * @param high_out Output parameter that receives the high 32 bits.
- * @param low_out Output parameter that receives the low 32 bits.
- */
-void hal_i386_rdtsc(uint32_t *high_out, uint32_t *low_out);
 
 /** @return Current CR0 register value. */
 uint32_t hal_i386_read_cr0(void);

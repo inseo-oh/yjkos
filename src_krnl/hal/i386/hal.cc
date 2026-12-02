@@ -53,35 +53,34 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
     hal_serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
     hal_i386_mmu_init();
-    hal_i386_mmu_write_protect_kernel_text();
-    if (!(hal_i386_read_cr0() & (1 << 16))) {
-        /* CR0.WP should've been enabled during early boot process, but if it isn't, the CPU probably doesn't support the feature. */
-        tb_printf("Warning: CR0.WP does not work. Kernel cannot be write-protected.\n");
-    }
     hal_i386_gdt_init();
     hal_i386_idt_init();
-    hal_i386_mmu_write_protect_after_early_init();
     /* TODO: Init traps */
     hal_i386_gdt_load();
     hal_i386_reload_selectors();
     hal_i386_idt_load();
     hal_i386_trap_init();
     if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
-        tb_printf("Warning: Invalid Multiboot magic found. Assuming we are using custom bootloader.\n");
-        tb_printf("> EXPECTED: %08X\n", MULTIBOOT_BOOTLOADER_MAGIC);
-        tb_printf("> GOT: %08lX\n", (unsigned long)mb_magic_or_mem_size);
+        tb_printf("Using custom bootloader. Extended memory size=%lu bytes.\n", (unsigned long)mb_magic_or_mem_size);
         uintptr_t high_mem_start = 0x100000;
         uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
         uintptr_t kernel_paddr_end = (uintptr_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END;
         if (high_mem_end > kernel_paddr_end) {
-            pmm_register_mem((PHYS_PTR){kernel_paddr_end}, (high_mem_end - kernel_paddr_end) / hal_mmu_page_size);
+            long page_count = (high_mem_end - kernel_paddr_end) / hal_mmu_page_size;
+            tb_printf("Registering physical memory: [%08lX, %08lX) (%ld pages)...\n",
+                      (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
+            RESULT res = pmm_register_mem((PHYS_PTR){kernel_paddr_end}, page_count);
+            tb_printf("Physical memory registration %s.\n", res == RESULT_OK ? "complete" : "failed");
         }
     } else {
         hal_i386_multiboot_parse(mb_info_addr);
     }
+    tb_printf("Initializing PIC...\n");
     hal_i386_pic_init();
+    tb_printf("Initializing PIT...\n");
     hal_i386_pit_init();
     hal_sti();
+    tb_printf("Entering kernel main...\n");
     kmain();
 }
 
@@ -187,15 +186,6 @@ uint32_t hal_i386_get_eflags(void) {
         "pushf\n"
         "pop %%eax" : "=a"(result));
     return result;
-}
-void hal_i386_rdtsc(uint32_t *high_out, uint32_t *low_out) {
-    uint32_t low, high;
-    __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
-    *low_out = low;
-    *high_out = high;
-}
-void hal_invlpg(void *ptr) {
-    __asm__ volatile("invlpg (%%eax)" : : "a"(ptr));
 }
 void hal_flush_tlb(void) {
     __asm__ volatile(

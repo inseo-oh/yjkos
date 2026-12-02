@@ -57,13 +57,17 @@ void *krealloc_array(void *ptr, long new_size, long new_elems) {
 RESULT kmalloc_expand_heap(void) {
     enter_critical_section();
     long tb_heap_size = pmm_get_total_mem_size(); /* TODO: Limit to certain size */
+    tb_printf("Expanding kernel heap by %ld bytes...\n", tb_heap_size);
     VMM_OBJECT *object;
     RESULT res = vmm_alloc(&object, vmm_kernel_addrspace(), tb_heap_size, VMM_MAP_FLAG_WRITE);
     if (res != RESULT_OK) {
+        tb_printf("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);
         leave_critical_section();
         return res;
     }
+    tb_printf("Kernel heap VMM reservation complete at %p. Initializing heap...\n", object->base);
     tb_heap_add_mem(&s_heap, object->base, tb_heap_size);
+    tb_printf("Kernel heap initialization complete.\n");
     leave_critical_section();
     return RESULT_OK;
 }

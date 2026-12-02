@@ -72,7 +72,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
     long res_entries_len = 0;
     for (int entry_idx = 0; mb_read_len < info->mmap_length; entry_idx++, next_mb_entry_addr += mb_entry_size, mb_read_len += mb_entry_size) {
         /* Read length first ***************************************************/
-        pmemcpy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size), false);
+        pmemcpy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
         mb_entry_size += sizeof(uint32_t);
         if (mb_entry_size < sizeof(multiboot_memory_map_t)) {
             tb_printf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
@@ -80,7 +80,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         }
         /* Then read full entry ***********************************************/
         multiboot_memory_map_t mb_entry;
-        pmemcpy_in(&mb_entry, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry), false);
+        pmemcpy_in(&mb_entry, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
 
         /* Skip zero-length entries *******************************************/
         if (mb_entry.len == 0) {
@@ -243,7 +243,7 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
 
 void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
-    pmemcpy_in(&info, mb_info_addr, sizeof(info), false);
+    pmemcpy_in(&info, mb_info_addr, sizeof(info));
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {
         MEM_REGION *mmap;
         long mmap_len;
