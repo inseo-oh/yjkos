@@ -5,14 +5,14 @@ CREATE_SUBDIRS         = NO
 
 INPUT                  = README.md \
                          include \
-                         src_kernel \
-                         src_toolbox \
-                         src_userspace/yjkos
+                         src_krnl \
+                         src_tbox \
+                         src_user/yjkos
 FILE_PATTERNS           = *.h *.md
 RECURSIVE              = YES
-EXCLUDE                = src_kernel/thirdparty \
-                         src_kernel/shell/kdoom/thirdparty \
-                         src_toolbox/thirdparty \
+EXCLUDE                = src_krnl/thirdparty \
+                         src_krnl/shell/kdoom/thirdparty \
+                         src_tbox/thirdparty \
                          include/kernel/version.h
 EXCLUDE_PATTERNS       = */thirdparty/*
 

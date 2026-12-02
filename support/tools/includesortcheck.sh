@@ -3,7 +3,7 @@
 # Note that some source files include files conditionally, so this may report files
 # even if it's already sorted correctly.
 
-FILES=$(find src_kernel -type f)
+FILES=$(find src_krnl -type f)
 
 for f in $FILES; do
     GREP1=$(grep "#include" $f)

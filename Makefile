@@ -2,7 +2,7 @@ ARCH            ?= i386
 OUTDIR           = out/$(ARCH)
 BOOTROOT         = $(OUTDIR)/bootroot
 ISO_NAME         = $(OUTDIR)/YJKOS_$(ARCH).iso
-TOOLCHAIN_BINDIR = toolchain/bin
+TOOLCHAIN_BINDIR = toolchan/bin
 
 all: floppy
 
@@ -13,10 +13,10 @@ prepare:
 	@./support/tools/genversionfile.sh > include/kernel/version.h
 
 user-yjkos:
-	@$(MAKE) -C src_userspace/yjkos ARCH=$(ARCH)
+	@$(MAKE) -C src_user/yjkos ARCH=$(ARCH)
 
 kernel: prepare user-yjkos
-	@$(MAKE) -C src_kernel ARCH=$(ARCH) KDOOM=$(KDOOM)
+	@$(MAKE) -C src_krnl ARCH=$(ARCH) KDOOM=$(KDOOM)
 	@$(TOOLCHAIN_BINDIR)/grub-file --is-x86-multiboot $(BOOTROOT)/boot/yjkernel
 
 iso: prepare kernel
@@ -24,13 +24,13 @@ iso: prepare kernel
 	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
 floppy: prepare kernel
-	make -C src_bootstrap ARCH=$(ARCH)
+	make -C src_boot ARCH=$(ARCH)
 	mformat -C -i $(OUTDIR)/YJKOS_$(ARCH).img -f 1440 -B $(OUTDIR)/boot0_$(ARCH).bin ::
 	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(OUTDIR)/boot1_$(ARCH).sys ::/BOOT1.SYS
 	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(BOOTROOT)/boot/yjkernel ::/YJKERNEL.SYS
 
 clean:
-	@$(MAKE) -C src_kernel ARCH=$(ARCH) clean
+	@$(MAKE) -C src_krnl ARCH=$(ARCH) clean
 	@rm -rf out
 
 run-cdrom: all

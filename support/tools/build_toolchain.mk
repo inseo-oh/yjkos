@@ -1,5 +1,5 @@
 SUPPORT_DIR := $(CURDIR)/support
-PREFIX      := $(CURDIR)/toolchain
+PREFIX      := $(CURDIR)/toolchan
 DOWNLOAD_DIR:= $(PREFIX)/downloads
 SRC_DIR     := $(PREFIX)/src
 BUILD_DIR   := $(PREFIX)/build-$(ARCH)

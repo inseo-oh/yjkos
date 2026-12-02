@@ -1,5 +1,5 @@
 PROJECTDIR       := ../../
-TOOLCHAIN_BINDIR ?= $(PROJECTDIR)/toolchain/bin
+TOOLCHAIN_BINDIR ?= $(PROJECTDIR)/toolchan/bin
 AS               := $(TOOLCHAIN_BINDIR)/i386-elf-as
 LD               := $(TOOLCHAIN_BINDIR)/i386-elf-ld
 OUTDIR            = $(PROJECTDIR)/out/$(ARCH)
