@@ -7,7 +7,6 @@ ARCH_CFLAGS     = -mgeneral-regs-only -mno-mmx -mno-sse -mno-sse2
 ARCH_CFLAGS    += -I$(PROJECT_DIR)/toolchan/$(ARCH)/include
 ARCH_CFLAGS    += -DYJKERNEL_ARCH_I386
 ARCH_CFLAGS    += -DYJKERNEL_ARCH_TRAP_COUNT=256
-
-ARCH_CFLAGS    += -m80387
+ARCH_CFLAGS    += -mno-80387
 
 ARCH_LDSCRIPT   = link.ld
