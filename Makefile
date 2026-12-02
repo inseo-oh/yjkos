@@ -4,10 +4,10 @@ BOOTROOT         = $(OUTDIR)/bootroot
 ISO_NAME         = $(OUTDIR)/YJKOS_$(ARCH).iso
 TOOLCHAIN_BINDIR = toolchain/bin
 
-all: iso
+all: floppy
 
 prepare:
-	@MAKEJOBS=$(MAKEJOBS) support/tools/buildtoolchain.sh $(ARCH)
+	@$(MAKE) -f support/tools/build_toolchain.mk ARCH=$(ARCH)
 	@mkdir -p $(BOOTROOT) $(BOOTROOT)/boot $(BOOTROOT)/boot/grub
 	@cp support/res/grub.cfg $(BOOTROOT)/boot/grub/
 	@./support/tools/genversionfile.sh > include/kernel/version.h
@@ -23,7 +23,7 @@ iso: prepare kernel
 	$(info [Target ISO]     $(ISO_NAME))
 	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
-floppy: all
+floppy: prepare kernel
 	make -C src_bootstrap ARCH=$(ARCH)
 	mformat -C -i $(OUTDIR)/YJKOS_$(ARCH).img -f 1440 -B $(OUTDIR)/boot0_$(ARCH).bin ::
 	mcopy -i $(OUTDIR)/YJKOS_$(ARCH).img $(OUTDIR)/boot1_$(ARCH).sys ::/BOOT1.SYS
@@ -33,10 +33,10 @@ clean:
 	@$(MAKE) -C src_kernel ARCH=$(ARCH) clean
 	@rm -rf out
 
-run: all
+run-cdrom: all
 	@support/tools/run.py
 
-run-floppy: floppy
+run: floppy
 	qemu-system-i386 \
 		-drive file=$(OUTDIR)/YJKOS_$(ARCH).img,format=raw,if=floppy \
 		-boot a \
@@ -45,4 +45,4 @@ run-floppy: floppy
 		-no-shutdown \
 		-nographic
 
-.PHONY: all clean kernel user-yjkos iso
+.PHONY: all clean kernel user-yjkos iso run-cdrom run
