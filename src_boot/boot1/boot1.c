@@ -17,9 +17,44 @@ static SERIAL s_serial;
 
 typedef void(ENTRYPOINT)(void);
 
+static void send_kbc_command(int cmd) {
+    while ((io_in8(0x64) & 0x2) != 0) {
+    }
+    io_out8(0x64, cmd);
+}
+static int kbc_recv_data(void) {
+    while ((io_in8(0x64) & 0x1) == 0) {
+    }
+    return io_in8(0x60);
+}
+static void kbc_send_data(int data) {
+    while ((io_in8(0x64) & 0x2) != 0) {
+    }
+    io_out8(0x60, data);
+}
+
 void boot1_pm_main(void *program, size_t program_len, long memory_size) {
     serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("Entered 32-bit mode. Extended memory size=%ld\n", memory_size);
+
+    tb_printf("Test and disable A20 gate...");
+    while (1) {
+        uint32_t volatile *odd_meg_addr = (uint32_t volatile *)0x107c00;
+        uint32_t volatile *even_meg_addr = (uint32_t volatile *)0x007c00;
+        *odd_meg_addr = (uint32_t)odd_meg_addr;
+        *even_meg_addr = (uint32_t)even_meg_addr;
+        if (*odd_meg_addr != *even_meg_addr) {
+            tb_printf("Disabled\n");
+            break;
+        }
+        /* We need to disable A20 gate ****************************************/
+        send_kbc_command(0xad); /* Disable keyboard interface */
+        send_kbc_command(0xd0); /* Read output port */
+        unsigned old = kbc_recv_data();
+        send_kbc_command(0xd1); /* Write output port */
+        kbc_send_data(old | 0x02);
+        send_kbc_command(0xae); /* Enable keyboard interface */
+    }
 
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
