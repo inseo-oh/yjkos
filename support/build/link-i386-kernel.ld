@@ -30,13 +30,17 @@ SECTIONS
         . = ALIGN(4096);
         __HAL_I386_KERNEL_TEXT_END__ = .;
     }
-    .ctors : AT(ADDR(.ctors) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
-        __initarray_begin__ = .;
+    .ctors : AT(ADDR(.ctors) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4) {
+        __kernel_ctors_begin__ = .;
         KEEP(*(.ctors))
-        *(.ctors)
-        KEEP(*(.init_array*))
-        *(.init_array*)
-        __initarray_end__ = .;
+        KEEP(*(SORT(.ctors.*)))
+        __kernel_ctors_end__ = .;
+    }
+    .init_array : AT(ADDR(.init_array) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4) {
+        __kernel_init_array_begin__ = .;
+        KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+        KEEP(*(.init_array))
+        __kernel_init_array_end__ = .;
     }
     .data : AT(ADDR(.data) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
         . = ALIGN(4096);

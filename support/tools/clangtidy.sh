@@ -1,5 +1,5 @@
 #!/bin/sh
 
-C_FILES=$(find src_krnl -name '*.c')
-H_FILES=$(find src_krnl -name '*.h' ! -name 'PureDOOM.h')
-clang-tidy $C_FILES $H_FILES
+SOURCE_FILES=$(find src_krnl -type f \( -name '*.c' -o -name '*.cc' \) ! -path '*/thirdparty/*')
+H_FILES=$(find src_krnl -type f \( -name '*.hh' -o -name '*.h' \) ! -path '*/thirdparty/*' ! -name 'PureDOOM.h')
+clang-tidy $SOURCE_FILES $H_FILES

@@ -13,7 +13,7 @@
 #ifndef YJKERNEL_STRING_H__
 #define YJKERNEL_STRING_H__
 
-#include <toolbox.h>
+#include <toolbox.hh>
 
 /** Copies `n` bytes from `src` to `dest`. The memory ranges must not overlap. */
 #define memcpy tb_memcpy

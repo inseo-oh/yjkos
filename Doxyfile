@@ -8,12 +8,12 @@ INPUT                  = README.md \
                          src_krnl \
                          src_tbox \
                          src_user/yjkos
-FILE_PATTERNS           = *.h *.md
+FILE_PATTERNS           = *.hh *.h *.md
 RECURSIVE              = YES
 EXCLUDE                = src_krnl/thirdparty \
                          src_krnl/shell/kdoom/thirdparty \
                          src_tbox/thirdparty \
-                         include/kernel/version.h
+                         include/kernel/version.hh
 EXCLUDE_PATTERNS       = */thirdparty/*
 
 USE_MDFILE_AS_MAINPAGE = README.md

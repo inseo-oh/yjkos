@@ -1,4 +1,5 @@
 ARCH_CC         = i386-elf-gcc
+ARCH_CXX        = i386-elf-g++
 ARCH_STRIP      = i386-elf-strip
 ARCH_OBJCOPY    = i386-elf-objcopy
 

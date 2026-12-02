@@ -18,6 +18,13 @@ _start:
     movw $0x1000, %ax
     movw %ax, %es
 
+    /* Zero real-mode globals before copying boot data into them. */
+    movl $__boot1_rm_bss_begin__, %edi
+    movl $__boot1_rm_bss_end__, %ecx
+    subl %edi, %ecx
+    xorl %eax, %eax
+    rep stosb
+
     /* Copy BPB */
     movw $0x7c03, %si
     movw $boot_bpb, %di
@@ -46,6 +53,7 @@ _start:
     movl $0xfffc, %esp
 
     sti
+    call boot1_rm_run_constructors
     call boot1_main
 
 10:

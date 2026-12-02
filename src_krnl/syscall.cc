@@ -1,0 +1,103 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <kernel/hal.hh>
+#include <kernel/kernel.hh>
+#include <kernel/mem.hh>
+#include <kernel/tasks.hh>
+#include <stddef.h>
+#include <stdint.h>
+#include <toolbox.hh>
+
+static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
+    (void)trap_num;
+    SYSCALL_INPUT input;
+    VMM_ADDRSPACE *addrspace = vmm_current_user_addrspace();
+    hal_syscall_unpack_input(&input, frame);
+    switch (input.func) {
+
+    /***************************************************************************
+     * SYSCALL_WRITE_CHAR(chr)
+     **************************************************************************/
+    case SYSCALL_WRITE_CHAR:
+        tb_printf("%c", (char)input.args[0]);
+        break;
+
+    /***************************************************************************
+     * <RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT(phys_base, size, flags)
+     **************************************************************************/
+    case SYSCALL_VMM_ALLOC_OBJECT: {
+        PHYS_PTR phys_base = input.args[0];
+        uint32_t size = input.args[1];
+        uint32_t flags = input.args[2];
+        /* TODO: Validate arguments (especially size <= LONG_MAX) */
+        VMM_OBJECT *object = NULL;
+        RESULT res = vmm_alloc_object(&object, addrspace, phys_base, size, static_cast<VMM_MAP_FLAGS>(flags));
+        if (res != RESULT_OK) {
+            goto vm_alloc_out;
+        }
+    vm_alloc_out:
+        if (res == RESULT_OK) {
+            hal_syscall_prepare_return(frame, (uint32_t)object->base);
+            break;
+        }
+        if (object != NULL) {
+            vmm_free(object);
+        }
+        hal_syscall_prepare_return(frame, res);
+        break;
+    }
+
+    /***************************************************************************
+     * <RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT_AT(virt_base, phys_base, size, flags)
+     **************************************************************************/
+    case SYSCALL_VMM_ALLOC_OBJECT_AT: {
+        void *virt_base = (void *)input.args[0];
+        PHYS_PTR phys_base = input.args[1];
+        uint32_t size = input.args[2];
+        uint32_t flags = input.args[3];
+        /* TODO: Validate arguments (especially size <= LONG_MAX) */
+        VMM_OBJECT *object = NULL;
+        RESULT res = vmm_alloc_object_at(&object, addrspace, virt_base, phys_base, size, static_cast<VMM_MAP_FLAGS>(flags));
+        if (res != RESULT_OK) {
+            goto vm_alloc_at_out;
+        }
+    vm_alloc_at_out:
+        if (res == RESULT_OK) {
+            hal_syscall_prepare_return(frame, (uint32_t)object->base);
+            break;
+        }
+        if (object != NULL) {
+            vmm_free(object);
+        }
+        hal_syscall_prepare_return(frame, res);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_VMM_FREE(ptr)
+     **************************************************************************/
+    case SYSCALL_VMM_FREE: {
+        void *ptr = (void *)input.args[0];
+        VMM_OBJECT *found_object = NULL;
+        for (long i = 0; i < addrspace->allocated_objects_len; i++) {
+            VMM_OBJECT *object = &addrspace->allocated_objects[i];
+            if (object->base == ptr) {
+                found_object = object;
+                break;
+            }
+        }
+        if (found_object != NULL) {
+            vmm_free(found_object);
+        } else {
+            tb_printf("syscall: SYSCALL_VMM_FREE: %p does not match any VM object\n", ptr);
+        }
+    }
+    }
+}
+
+void syscall_init(void) {
+    traps_register_handler(hal_syscall_trap_number, trap_handler);
+}

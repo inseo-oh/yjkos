@@ -10,7 +10,7 @@ prepare:
 	@$(MAKE) -f support/tools/build_toolchain.mk ARCH=$(ARCH)
 	@mkdir -p $(BOOTROOT) $(BOOTROOT)/boot $(BOOTROOT)/boot/grub
 	@cp support/res/grub.cfg $(BOOTROOT)/boot/grub/
-	@./support/tools/genversionfile.sh > include/kernel/version.h
+	@./support/tools/genversionfile.sh > include/kernel/version.hh
 
 user-yjkos:
 	@$(MAKE) -C src_user/yjkos ARCH=$(ARCH)

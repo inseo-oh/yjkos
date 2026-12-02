@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#include <stdint.h>
+#include <toolbox.hh>
+
+#define STACK_CHECK_GUARD_MAGIC 0x7afebade
+
+uintptr_t __stack_chk_guard = STACK_CHECK_GUARD_MAGIC;
+
+extern "C" void __stack_chk_fail(void) {
+    tb_printf("stack smashing detected");
+    while (1) {
+    }
+}
