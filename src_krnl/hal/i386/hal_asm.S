@@ -83,8 +83,8 @@ hal_i386_context_switch:
 	*       | ESP + 4  | IRET_CS
 	*       | ESP + 0  | IRET_SS
 	*
-	*       But IRET needs to see in this order: EIP, CS, EFLAGS, ESP, SS
-	*       So we have to swap EIP and CS in stack.
+	*       But IRET needs to see in this order: EIP, CS, EFLAGS, ESP, SS.
+	*       Swap EIP with SS.
 	*/
 	mov     16(%esp), %ecx  /* ECX = <Saved EIP> */
 	mov     0(%esp), %edx   /* EDX = <IRET_SS> */
