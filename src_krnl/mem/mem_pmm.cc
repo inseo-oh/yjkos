@@ -5,6 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/lib/vector.hh>
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -90,11 +91,13 @@ static long bit_index_for_page_pool_block(long level, long block) {
     return start + block;
 }
 
-typedef struct {
+struct PAGE_POOL {
     TB_BITMAP bitmap;
     PHYS_PTR base;
     long page_count;
-} PAGE_POOL;
+
+    PAGE_POOL(TB_BITMAP bitmap, PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
+};
 
 static long to_nearest_block_size(long page_count) {
     /* Adjust page size to nearest 2^n */
@@ -223,8 +226,7 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
 
 /******************************************************************************/
 
-static PAGE_POOL *s_pools;
-static long s_pools_len;
+static krnl::VECTOR<PAGE_POOL> s_pools;
 
 RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
     enter_critical_section();
@@ -235,34 +237,28 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
     long remaining_page_count = page_count;
     while (remaining_page_count != 0) {
         TB_BITMAP bitmap;
+        RESULT res;
         long pool_size;
-        PAGE_POOL *new_pools;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
         long word_count = tb_bitmap_needed_word_count(page_pool_sizes.bit_count);
         uint32_t *bitmap_buf = static_cast<uint32_t *>(kcalloc(sizeof(*bitmap_buf), word_count));
         if (bitmap_buf == NULL) {
-            goto oom;
+            leave_critical_section();
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
-        new_pools = static_cast<PAGE_POOL *>(krealloc_array(s_pools, sizeof(*new_pools), s_pools_len + 1));
-        if (new_pools == NULL) {
-            goto oom;
-        }
-        s_pools = new_pools;
-        s_pools_len += 1;
         bitmap.words = bitmap_buf;
         bitmap.words_len = word_count;
         tb_bitmap_set_bit(&bitmap, 0);
-        s_pools[s_pools_len - 1].bitmap = bitmap;
-        s_pools[s_pools_len - 1].page_count = page_pool_sizes.page_count;
-        s_pools[s_pools_len - 1].base = curr_base;
+        PAGE_POOL pool(bitmap, curr_base, page_pool_sizes.page_count);
+        res = s_pools.push(&pool);
+        if (res != RESULT_OK) {
+            kfree(bitmap_buf);
+            leave_critical_section();
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
         pool_size = page_pool_sizes.page_count * hal_mmu_page_size;
         curr_base.addr = curr_base.addr + pool_size;
         remaining_page_count -= page_pool_sizes.page_count;
-        continue;
-    oom:
-        kfree(bitmap_buf);
-        leave_critical_section();
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     leave_critical_section();
     return RESULT_OK;
@@ -270,7 +266,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
 RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
-    for (long i = 0; i < s_pools_len; i++) {
+    for (long i = 0; i < s_pools.len(); i++) {
         if (pool_malloc(alloc_out, &s_pools[i], page_count) == RESULT_OK) {
             leave_critical_section();
             return RESULT_OK;
@@ -283,7 +279,7 @@ void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
     enter_critical_section();
     tb_assert(alloc->base.addr != 0);
     tb_assert(alloc->page_count != 0);
-    for (long i = 0; i < s_pools_len; i++) {
+    for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         PHYS_PTR pool_data_start = pool->base;
         PHYS_PTR pool_data_end = pool_data_start.addr + (hal_mmu_page_size * pool->page_count) - 1;
@@ -304,7 +300,7 @@ void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
 long pmm_get_total_mem_size(void) {
     enter_critical_section();
     long page_count = 0;
-    for (long i = 0; i < s_pools_len; i++) {
+    for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         page_count += pool->page_count;
     }
@@ -316,7 +312,7 @@ void pmm_show(void) {
     tb_printf("\n");
     tb_printf("| POOL       | BASE       | SIZE       | PAGES   |\n");
     tb_printf("+------------+------------+------------+---------+\n");
-    for (long i = 0; i < s_pools_len; i++) {
+    for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         uintptr_t base = pool->base.addr;
         tb_printf("| %#10lx | %#10lx | %7ldKiB | %7ld |\n", (long)(uintptr_t)pool, (long)base, (pool->page_count * hal_mmu_page_size) / 1024, pool->page_count);
