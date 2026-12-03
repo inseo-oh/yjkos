@@ -17,6 +17,7 @@ namespace detail {
 struct VECTOR {
     void *data;
     long len;
+    long capacity;
 
     VECTOR();
     VECTOR(void *data, long len);
@@ -73,8 +74,10 @@ struct VECTOR {
     void move_to(VECTOR<T> *another) {
         another->inner.data = this->inner.data;
         another->inner.len = this->inner.len;
+        another->inner.capacity = this->inner.capacity;
         this->inner.data = NULL;
         this->inner.len = 0;
+        this->inner.capacity = 0;
     }
 
     /**
@@ -131,6 +134,11 @@ struct VECTOR {
     /** Returns the number of items in the vector. */
     long len() const {
         return this->inner.len;
+    }
+
+    /** Returns the number of items that fit without reallocating. */
+    long capacity() const {
+        return this->inner.capacity;
     }
 
 private:

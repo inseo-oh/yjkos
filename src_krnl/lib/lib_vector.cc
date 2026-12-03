@@ -5,12 +5,13 @@
  */
 #include <kernel/kernel.hh>
 #include <kernel/lib/vector.hh>
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
 
-krnl::detail::VECTOR::VECTOR() : data(NULL), len(0) {}
-krnl::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len) {
+krnl::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}
+krnl::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len), capacity(len) {
 }
 krnl::detail::VECTOR::~VECTOR() {
     kfree(this->data);
@@ -19,9 +20,28 @@ krnl::detail::VECTOR::~VECTOR() {
 RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
     tb_assert(ptr != NULL);
     tb_assert(0 <= insert_index && insert_index <= this->len);
-    void *new_list = krealloc_array(this->data, item_size, this->len + 1);
-    if (new_list == NULL) {
+    tb_assert(0 < item_size);
+    if (this->len == LONG_MAX) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    long new_len = this->len + 1;
+    long new_capacity = this->capacity;
+    void *new_list = this->data;
+    if (new_len > this->capacity) {
+        if (new_capacity == 0) {
+            new_capacity = 1;
+        }
+        while (new_capacity < new_len) {
+            if (new_capacity > LONG_MAX / 2) {
+                new_capacity = new_len;
+                break;
+            }
+            new_capacity *= 2;
+        }
+        new_list = krealloc_array(this->data, item_size, new_capacity);
+        if (new_list == NULL) {
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
     }
     for (long i = this->len; insert_index < i; i--) {
         long src_pos = (i - 1) * item_size;
@@ -29,8 +49,9 @@ RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size
         tb_memcpy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
     }
     tb_memcpy(&((uint8_t *)new_list)[insert_index * item_size], ptr, item_size);
-    this->len++;
+    this->len = new_len;
     this->data = new_list;
+    this->capacity = new_capacity;
     return RESULT_OK;
 }
 
