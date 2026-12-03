@@ -8,17 +8,15 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 
-static RESULT parameter(COMPLETABLE_HEADER **param_out, char **args, long args_len, long arg_index) {
+static RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
     (void)args;
-    (void)args_len;
     (void)arg_index;
     *param_out = NULL;
     return RESULT_OK;
 }
 
-static void execute(char *args[], long args_len) {
+static void execute(ARG_LIST const &args) {
     (void)args;
-    (void)args_len;
     hal_reboot();
 }
 

@@ -90,6 +90,27 @@ typedef struct {
     long len;
 } TOKEN;
 
+ARG_LIST::ARG_LIST() {}
+ARG_LIST::~ARG_LIST() {
+    for (long i = 0; i < this->values.len(); i++) {
+        kfree(this->values[i]);
+    }
+}
+RESULT ARG_LIST::append_owned(char *value) {
+    tb_assert(value != NULL);
+    RESULT res = this->values.push(&value);
+    if (res != RESULT_OK) {
+        kfree(value);
+    }
+    return res;
+}
+char *ARG_LIST::operator[](long index) const {
+    return this->values[index];
+}
+long ARG_LIST::len() const {
+    return this->values.len();
+}
+
 static RESULT candidates_for_token(krnl::VECTOR<SUGGESTION> *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
     RESULT res;
 
@@ -235,8 +256,7 @@ out:
 static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     enter_critical_section();
     RESULT res;
-    char **args = NULL;
-    long args_len = 0;
+    ARG_LIST args;
     long param_idx = 0;
     COMMAND const *command = NULL;
     krnl::VECTOR<TOKEN> tokens;
@@ -270,14 +290,9 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     }
     /* Autocomplete command except the last component */
     param_idx = 0;
-    args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
-    if (args == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
-        goto out;
-    }
     while (param_idx + 1 < tokens.len() - 1) {
         COMPLETABLE_HEADER *param;
-        res = command->parameter(&param, args, args_len, param_idx);
+        res = command->parameter(&param, args, param_idx);
         if (res != RESULT_OK) {
             goto out;
         }
@@ -289,12 +304,15 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
         if (res != RESULT_OK) {
             goto out;
         }
-        args[args_len] = arg_sugg.value;
-        args_len++;
+        res = args.append_owned(arg_sugg.value);
+        arg_sugg.value = NULL;
+        if (res != RESULT_OK) {
+            goto out;
+        }
         param_idx++;
     }
     COMPLETABLE_HEADER *param;
-    res = command->parameter(&param, args, args_len, param_idx);
+    res = command->parameter(&param, args, param_idx);
     if (res != RESULT_OK) {
         goto out;
     }
@@ -306,10 +324,6 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     }
     sugg.move_to(sugg_out);
 out:
-    for (long i = 0; i < args_len; i++) {
-        kfree(args[i]);
-    }
-    kfree(args);
     leave_critical_section();
     return res;
 }
@@ -317,8 +331,7 @@ static RESULT try_autocomplete(char **str_out) {
     enter_critical_section();
     RESULT res;
     krnl::VECTOR<TOKEN> tokens;
-    char **args = NULL;
-    long args_len = 0;
+    ARG_LIST args;
     char *str = NULL;
     long param_idx = 0;
     COMMAND const *command = NULL;
@@ -343,17 +356,9 @@ static RESULT try_autocomplete(char **str_out) {
         tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
-    if (1 < tokens.len()) {
-        args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
-        if (args == NULL) {
-            res = RESULT_ERR_NOT_ENOUGH_MEMORY;
-            goto out;
-        }
-    }
     while (param_idx + 1 < tokens.len()) {
-        tb_assert(args != NULL);
         COMPLETABLE_HEADER *param;
-        res = command->parameter(&param, args, args_len, param_idx);
+        res = command->parameter(&param, args, param_idx);
         if (res != RESULT_OK) {
             goto out;
         }
@@ -365,8 +370,11 @@ static RESULT try_autocomplete(char **str_out) {
         if (res != RESULT_OK) {
             goto out;
         }
-        args[args_len] = arg_sugg.value;
-        args_len++;
+        res = args.append_owned(arg_sugg.value);
+        arg_sugg.value = NULL;
+        if (res != RESULT_OK) {
+            goto out;
+        }
         param_idx++;
     }
 
@@ -376,7 +384,7 @@ static RESULT try_autocomplete(char **str_out) {
         goto out;
     }
 
-    for (long i = 0; i < args_len; i++) {
+    for (long i = 0; i < args.len(); i++) {
         res = push_char(&str, ' ');
         if (res != RESULT_OK) {
             kfree(str);
@@ -390,10 +398,6 @@ static RESULT try_autocomplete(char **str_out) {
     }
     *str_out = str;
 out:
-    for (long i = 0; i < args_len; i++) {
-        kfree(args[i]);
-    }
-    kfree(args);
     leave_critical_section();
     return res;
 }
@@ -401,8 +405,7 @@ static RESULT execute(void) {
     enter_critical_section();
     RESULT res;
     krnl::VECTOR<TOKEN> tokens;
-    char **args = NULL;
-    long args_len = 0;
+    ARG_LIST args;
     long param_idx = 0;
     COMMAND const *command = NULL;
     res = command_tokens(&tokens);
@@ -426,32 +429,23 @@ static RESULT execute(void) {
         tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
-    if (1 < tokens.len()) {
-        args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
-        if (args == NULL) {
-            res = RESULT_ERR_NOT_ENOUGH_MEMORY;
-            goto out;
-        }
-    }
     while (param_idx + 1 < tokens.len()) {
-        tb_assert(args != NULL);
         TOKEN const *token = &tokens[param_idx + 1];
-        args[args_len] = static_cast<char *>(kmalloc(token->len + 1));
-        if (args[args_len] == NULL) {
+        char *arg = static_cast<char *>(kmalloc(token->len + 1));
+        if (arg == NULL) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
-        tb_memcpy(args[args_len], token->str, token->len);
-        args[args_len][token->len] = 0;
+        tb_memcpy(arg, token->str, token->len);
+        arg[token->len] = 0;
+        res = args.append_owned(arg);
+        if (res != RESULT_OK) {
+            goto out;
+        }
         param_idx++;
-        args_len++;
     }
-    command->execute(args, args_len);
+    command->execute(args);
 out:
-    for (long i = 0; i < args_len; i++) {
-        kfree(args[i]);
-    }
-    kfree(args);
     leave_critical_section();
     return res;
 }

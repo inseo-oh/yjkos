@@ -17,6 +17,32 @@ typedef struct {
     char const *help; /**< Description shown with the suggestion. The caller does not free this string. */
 } SUGGESTION;
 
+/** Owns the strings passed as arguments to a diagnostic command. */
+struct ARG_LIST {
+    krnl::VECTOR<char *> values;
+
+    ARG_LIST();
+    ~ARG_LIST();
+
+    /**
+     * Adds a string and takes ownership of it, even if appending fails.
+     * @param value Heap-allocated string to take ownership of.
+     * @return RESULT_OK on success; otherwise, an error code. On failure,
+     *         `value` is freed by this object.
+     */
+    RESULT append_owned(char *value);
+
+    /** Returns the argument at `index`. `index` must be in `[0, len())`. */
+    char *operator[](long index) const;
+
+    /** Returns the number of arguments. */
+    long len() const;
+
+private:
+    ARG_LIST(ARG_LIST const &);
+    ARG_LIST &operator=(ARG_LIST const &);
+};
+
 /**
  * Interface for values that provide context-sensitive completion suggestions.
  * Embed this structure as the first member of the completion context.
@@ -41,19 +67,17 @@ typedef struct {
      * Describes the argument at `arg_index` and provides its completion options.
      * @param param_out Output parameter that receives the completion interface, or NULL if no argument is expected.
      * @param args Arguments already entered, excluding the command name.
-     * @param args_len Number of entries in `args`.
      * @param arg_index Zero-based index of the argument to describe.
      * @return RESULT_OK on success; otherwise, an error code.
      *         When no argument is expected at `arg_index`, sets `*param_out` to NULL.
      */
-    RESULT (*parameter)(COMPLETABLE_HEADER **param_out, char **args, long args_len, long arg_index);
+    RESULT (*parameter)(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index);
 
     /**
      * Executes the command.
      * @param args Command arguments, excluding the command name.
-     * @param args_len Number of entries in `args`.
      */
-    void (*execute)(char *args[], long args_len);
+    void (*execute)(ARG_LIST const &args);
 } COMMAND;
 
 /** A keyword value available for command completion. */

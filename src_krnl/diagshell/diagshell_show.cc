@@ -21,9 +21,8 @@ static KEYWORD s_keywords[] = {
     {"traps", "Exception/Interrupt traps"},
 };
 
-static RESULT parameter(COMPLETABLE_HEADER **param_out, char **args, long args_len, long arg_index) {
+static RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
     (void)args;
-    (void)args_len;
     (void)arg_index;
     switch (arg_index) {
     case 0:
@@ -34,11 +33,10 @@ static RESULT parameter(COMPLETABLE_HEADER **param_out, char **args, long args_l
     return RESULT_OK;
 }
 
-static void execute(char *args[], long args_len) {
-    (void)args;
-    (void)args_len;
-    if (args_len < 1) {
+static void execute(ARG_LIST const &args) {
+    if (args.len() < 1) {
         tb_printf("Usage: show <type>\n");
+        return;
     }
     if (tb_strcmp(args[0], "pmemory") == 0) {
         pmm_show();
