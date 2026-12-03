@@ -122,7 +122,7 @@ void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr);
  * Function called when a programmable interrupt controller IRQ occurs.
  * @param irq_num IRQ line that triggered the handler.
  */
-typedef void (*HAL_I386_IRQ_HANDLER)(int irq_num);
+typedef void(HAL_I386_IRQ_HANDLER)(int irq_num);
 
 /**
  * Sends an end-of-interrupt signal for an IRQ.
@@ -158,7 +158,7 @@ void hal_i386_pic_init(void);
  * @param handler Function to call when the IRQ occurs.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER handler);
+RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
 
 /* hal_i386_pit ***************************************************************/
 

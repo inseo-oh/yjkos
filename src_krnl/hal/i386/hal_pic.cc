@@ -87,7 +87,7 @@ void hal_i386_pic_unmask_irq(int irq) {
 }
 
 typedef struct {
-    krnl::VECTOR<HAL_I386_IRQ_HANDLER> handlers;
+    krnl::VECTOR<HAL_I386_IRQ_HANDLER *> handlers;
 } IRQ_CONTEXT;
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
@@ -136,7 +136,7 @@ RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *hand
     enter_critical_section();
     tb_assert(irq_num < IRQS_TOTAL);
     IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
-    RESULT res = irq_ctx->handlers.push(handler);
+    RESULT res = irq_ctx->handlers.push(&handler);
     leave_critical_section();
     return res;
 }
