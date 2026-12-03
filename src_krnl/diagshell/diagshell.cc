@@ -8,6 +8,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
+#include <kernel/lib/vector.hh>
 #include <stddef.h>
 #include <toolbox.hh>
 
@@ -24,7 +25,7 @@ typedef struct {
     long keywords_len;
 } KEYWORD_PARAMETER;
 
-static void keyword_parameter_choices(SUGGESTION **sugg_out, long *sugg_len_out, void *self_) {
+static void keyword_parameter_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     KEYWORD_PARAMETER *self = static_cast<KEYWORD_PARAMETER *>(self_);
     SUGGESTION *sugg = static_cast<SUGGESTION *>(kcalloc(sizeof(*sugg), self->keywords_len));
     long sugg_len = self->keywords_len;
@@ -36,8 +37,8 @@ static void keyword_parameter_choices(SUGGESTION **sugg_out, long *sugg_len_out,
             sugg[i].help = self->keywords[i].help;
         }
     }
-    *sugg_out = sugg;
-    *sugg_len_out = sugg_len;
+    krnl::VECTOR<SUGGESTION> res(sugg, sugg_len);
+    res.move_to(sugg_out);
 }
 RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len) {
     KEYWORD_PARAMETER *param = static_cast<KEYWORD_PARAMETER *>(kmalloc(sizeof(*param)));
@@ -59,7 +60,7 @@ typedef struct {
     long commands_len;
 } COMMAND_NAME_COMPLETION;
 
-static void command_name_completion_choices(SUGGESTION **sugg_out, long *sugg_len_out, void *self_) {
+static void command_name_completion_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     COMMAND_NAME_COMPLETION *self = static_cast<COMMAND_NAME_COMPLETION *>(self_);
     SUGGESTION *sugg = static_cast<SUGGESTION *>(kcalloc(sizeof(*sugg), self->commands_len));
     long sugg_len = self->commands_len;
@@ -71,8 +72,8 @@ static void command_name_completion_choices(SUGGESTION **sugg_out, long *sugg_le
             sugg[i].help = self->commands[i]->help;
         }
     }
-    *sugg_out = sugg;
-    *sugg_len_out = sugg_len;
+    krnl::VECTOR<SUGGESTION> res(sugg, sugg_len);
+    res.move_to(sugg_out);
 }
 static COMMAND_NAME_COMPLETION command_name_completion__(COMMAND const **commands, long commands_len) {
     COMMAND_NAME_COMPLETION complt;
@@ -89,63 +90,45 @@ typedef struct {
     long len;
 } TOKEN;
 
-static RESULT candidates_for_token(SUGGESTION **sugg_out, long *sugg_len_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
-    SUGGESTION *sugg, *res_sugg;
-    long sugg_len, res_sugg_len;
+static RESULT candidates_for_token(krnl::VECTOR<SUGGESTION> *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
     RESULT res;
 
-    complt->choices(&sugg, &sugg_len, self_);
-    res_sugg = static_cast<SUGGESTION *>(kcalloc(sizeof(*res_sugg), sugg_len));
-    res_sugg_len = 0;
-    if (res_sugg == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
-        goto out;
-    }
-    for (long i = 0; i < sugg_len; i++) {
+    krnl::VECTOR<SUGGESTION> sugg;
+    complt->choices(&sugg, self_);
+    krnl::VECTOR<SUGGESTION> res_sugg;
+    for (long i = 0; i < sugg.len(); i++) {
         if (tb_strncmp(sugg[i].value, input->str, input->len) == 0) {
-            res_sugg[res_sugg_len] = sugg[i];
+            res = res_sugg.push(&sugg[i]);
+            if (res != RESULT_OK) {
+                goto out;
+            }
             sugg[i].value = NULL;
-            res_sugg_len++;
-        }
-    }
-    if (res_sugg_len != 0) {
-        res_sugg = static_cast<SUGGESTION *>(krealloc_array(res_sugg, sizeof(*res_sugg), res_sugg_len));
-        if (res_sugg == NULL) {
-            res = RESULT_ERR_NOT_ENOUGH_MEMORY;
-            goto out;
         }
     }
     res = RESULT_OK;
 out:
-    for (long i = 0; i < sugg_len; i++) {
-        kfree(sugg[i].value);
-    }
-    kfree(sugg);
-    *sugg_out = res_sugg;
-    *sugg_len_out = res_sugg_len;
+    res_sugg.move_to(sugg_out);
     return res;
 }
 static RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
-    SUGGESTION *sugg = NULL;
-    long sugg_len = 0;
-    RESULT res = candidates_for_token(&sugg, &sugg_len, input, complt, self_);
+    krnl::VECTOR<SUGGESTION> sugg;
+    RESULT res = candidates_for_token(&sugg, input, complt, self_);
     if (res != RESULT_OK) {
         goto out;
-    } else if (sugg_len == 0) {
+    } else if (sugg.len() == 0) {
         res = RESULT_ERR_DSH_INVALID_NAME_OR_ARGS;
         goto out;
-    } else if (sugg_len != 1) {
+    } else if (sugg.len() != 1) {
         res = RESULT_ERR_DSH_AMBIGUOUS_COMMAND;
         goto out;
     }
-    *sugg_out = *sugg;
-    sugg->value = NULL;
+    *sugg_out = sugg[0];
+    sugg[0].value = NULL;
     res = RESULT_OK;
 out:
-    for (long i = 0; i < sugg_len; i++) {
+    for (long i = 0; i < sugg.len(); i++) {
         kfree(sugg[i].value);
     }
-    kfree(sugg);
     return res;
 }
 
@@ -256,7 +239,7 @@ out:
     leave_critical_section();
     return res;
 }
-static RESULT candidates(SUGGESTION **sugg_out, long *sugg_len_out) {
+static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     enter_critical_section();
     RESULT res;
     TOKEN *tokens = NULL;
@@ -265,6 +248,7 @@ static RESULT candidates(SUGGESTION **sugg_out, long *sugg_len_out) {
     long args_len = 0;
     long param_idx = 0;
     COMMAND const *command = NULL;
+    krnl::VECTOR<SUGGESTION> sugg;
     res = command_tokens(&tokens, &tokens_len);
     if (res != RESULT_OK) {
         goto out;
@@ -272,11 +256,12 @@ static RESULT candidates(SUGGESTION **sugg_out, long *sugg_len_out) {
     if (tokens_len < 2) {
         /* Return command suggestions */
         COMMAND_NAME_COMPLETION complt = command_name_completion();
-        res = candidates_for_token(sugg_out, sugg_len_out, &tokens[0], &complt.completable_header, &complt);
+        res = candidates_for_token(sugg_out, &tokens[0], &complt.completable_header, &complt);
         goto out;
     }
     {
         SUGGESTION cmd_sugg;
+        cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
         if (res != RESULT_OK) {
@@ -322,15 +307,12 @@ static RESULT candidates(SUGGESTION **sugg_out, long *sugg_len_out) {
         goto out;
     }
     if (param != NULL) {
-        SUGGESTION *sugg;
-        long sugg_len;
-        res = candidates_for_token(&sugg, &sugg_len, &tokens[tokens_len - 1], param, param);
-        *sugg_out = sugg;
-        *sugg_len_out = sugg_len;
-    } else {
-        *sugg_out = NULL;
-        *sugg_len_out = 0;
+        res = candidates_for_token(&sugg, &tokens[tokens_len - 1], param, param);
+        if (res != RESULT_OK) {
+            goto out;
+        }
     }
+    sugg.move_to(sugg_out);
 out:
     for (long i = 0; i < args_len; i++) {
         kfree(args[i]);
@@ -356,6 +338,7 @@ static RESULT try_autocomplete(char **str_out) {
     }
     {
         SUGGESTION cmd_sugg;
+        cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
         if (res != RESULT_OK) {
@@ -440,6 +423,7 @@ static RESULT execute(void) {
     }
     {
         SUGGESTION cmd_sugg;
+        cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
         if (res != RESULT_OK) {
@@ -507,13 +491,12 @@ static RESULT prompt(void) {
             }
             return RESULT_OK;
         case '\t': {
-            SUGGESTION *sugg = NULL;
-            long sugg_len = 0;
-            res = candidates(&sugg, &sugg_len);
+            krnl::VECTOR<SUGGESTION> sugg;
+            res = candidates(&sugg);
             if (res != RESULT_OK) {
                 return res;
             }
-            if (sugg_len == 1) {
+            if (sugg.len() == 1) {
                 TOKEN *tokens = NULL;
                 long tokens_len;
                 res = command_tokens(&tokens, &tokens_len);
@@ -526,29 +509,28 @@ static RESULT prompt(void) {
                 char const *remaining = &sugg[0].value[last_comp_len];
                 push_command_buf_str(remaining);
                 tb_printf("%s", remaining);
-            } else if (0 < sugg_len) {
+            } else if (0 < sugg.len()) {
                 tb_printf("\n");
                 size_t max_len = 0;
-                for (long i = 0; i < sugg_len; i++) {
+                for (long i = 0; i < sugg.len(); i++) {
                     size_t l = tb_strlen(sugg[i].value);
                     if (max_len < l) {
                         max_len = l;
                     }
                 }
-                for (long i = 0; i < sugg_len; i++) {
+                for (long i = 0; i < sugg.len(); i++) {
                     tb_printf(" %-*s - %s\n", (int)max_len, sugg[i].value, sugg[i].help);
                 }
             }
             res = RESULT_OK;
         tab_compl_done:
-            for (long i = 0; i < sugg_len; i++) {
+            for (long i = 0; i < sugg.len(); i++) {
                 kfree(sugg[i].value);
             }
-            kfree(sugg);
             if (res != RESULT_OK) {
                 return res;
             }
-            if (sugg_len == 1) {
+            if (sugg.len() == 1) {
                 break;
             } else {
                 return RESULT_OK;

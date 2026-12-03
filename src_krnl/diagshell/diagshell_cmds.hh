@@ -9,6 +9,7 @@
 #define YJKERNEL_KERNEL_DIAGSHELL_CMDS_H__
 #include <kernel/diagshell.hh>
 #include <kernel/kernel.hh>
+#include <kernel/lib/vector.hh>
 
 /** A value and help text shown as a command-completion suggestion. */
 typedef struct {
@@ -24,12 +25,11 @@ typedef struct {
     /**
      * Returns suggestions for the current context.
      * @param sugg_out Output parameter that receives the suggestion array.
-     * @param sugg_len_out Output parameter that receives the number of suggestions.
      * @param self_ Context object associated with this completable value.
      *
      * @note The callback allocates the suggestion array and each `value` string. The caller frees them.
      */
-    void (*choices)(SUGGESTION **sugg_out, long *sugg_len_out, void *self_);
+    void (*choices)(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_);
 } COMPLETABLE_HEADER;
 
 /** Describes a diagnostic shell command and its arguments. */
