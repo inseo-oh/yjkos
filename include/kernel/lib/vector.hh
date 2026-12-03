@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+
+/** @file */
+#ifndef YJKERNEL_KERNEL_LIB_VECTOR_H__
+#define YJKERNEL_KERNEL_LIB_VECTOR_H__
+#include <kernel/kernel.hh>
+
+namespace krnl {
+
+namespace detail {
+
+struct VECTOR {
+    void *data;
+    long len;
+
+    VECTOR();
+    ~VECTOR();
+    RESULT insert(void *ptr, long insert_index, long item_size);
+    void remove_by_index(long index, long item_size);
+    void remove_by_item(void *ptr, long item_size);
+    RESULT push(void *ptr, long item_size);
+    void pop(long item_size);
+
+private:
+    VECTOR(VECTOR const &);
+    VECTOR &operator=(VECTOR const &);
+};
+
+} /* namespace detail */
+
+/**
+ * Dynamically sized array of `T` items allocated from the kernel heap.
+ *
+ * Items are copied, shifted, and relocated as raw bytes. Use only types whose
+ * values remain valid after bytewise copying and relocation, such as pointers
+ * and plain data structures. Constructors and destructors for individual
+ * items are not called, and resources referenced by an item are not owned by
+ * the vector. The vector itself cannot be copied.
+ *
+ * @tparam T Bytewise-copyable and bytewise-relocatable item type.
+ */
+template <typename T>
+struct VECTOR {
+    detail::VECTOR inner;
+
+    /**
+     * Inserts a copy of an item at the given index.
+     * @param ptr Item to copy into the vector.
+     * @param insert_idx Insertion index, from zero through `len()`.
+     * @return RESULT_OK on success; otherwise, an error code.
+     *
+     * @note `ptr` must not point to an item stored in this vector. Insertion
+     * may reallocate the backing storage or move existing items, invalidating
+     * such a pointer before it is copied.
+     */
+    RESULT insert(T *ptr, long insert_idx) {
+        return this->inner.insert(ptr, insert_idx, sizeof(T));
+    }
+
+    /** Removes the item at `index`. `index` must be in `[0, len())`. */
+    void remove_by_index(long index) {
+        return this->inner.remove_by_index(index, sizeof(T));
+    }
+
+    /**
+     * Removes the item pointed to by `ptr`.
+     * @note `ptr` must point to an item currently stored in this vector.
+     */
+    void remove_by_item(T *ptr) {
+        return this->inner.remove_by_item(ptr, sizeof(T));
+    }
+
+    /**
+     * Appends a copy of an item to the vector.
+     * @param ptr Item to copy. It must not point into this vector's storage.
+     * @return RESULT_OK on success; otherwise, an error code.
+     */
+    RESULT push(T *ptr) {
+        return this->inner.push(ptr, sizeof(T));
+    }
+
+    /** Removes the last item. The vector must not be empty. */
+    void pop() {
+        return this->inner.pop(sizeof(T));
+    }
+
+    /** Returns the item at `index`. `index` must be in `[0, len())`. */
+    T &operator[](long index) {
+        return ((T *)this->inner.data)[index];
+    }
+
+    /** Returns the item at `index`. `index` must be in `[0, len())`. */
+    T const &operator[](long index) const {
+        return ((T *)this->inner.data)[index];
+    }
+
+    /** Returns the number of items in the vector. */
+    long len() const {
+        return this->inner.len;
+    }
+};
+
+} /* namespace krnl */
+
+#endif
