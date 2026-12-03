@@ -63,13 +63,16 @@ typedef struct vmm_addrspace VMM_ADDRSPACE;
 static const PHYS_PTR VMM_OBJECT_NO_PHYS = PHYS_PTR(0xffffffff);
 
 /** Describes an allocated or mapped virtual memory region. */
-typedef struct {
+struct VMM_OBJECT {
     PHYS_PTR phys_base;       /**< Physical base address, or VMM_OBJECT_NO_PHYS if pages are allocated on demand. */
     VMM_ADDRSPACE *addrspace; /**< Non-owning reference to the address space. */
     void *base;               /**< Base virtual address of the region. */
     long size;                /**< Size of the region in bytes. */
     VMM_MAP_FLAGS flags;      /**< Permissions and caching options for the region. */
-} VMM_OBJECT;
+
+    VMM_OBJECT()
+        : phys_base(VMM_OBJECT_NO_PHYS), addrspace(NULL), base(NULL), size(0), flags(VMM_MAP_FLAG_NONE) {}
+};
 
 /**
  * Tracks pages in a virtual memory object that have not yet been mapped to physical memory.
@@ -90,6 +93,9 @@ struct vmm_addrspace {
     krnl::VECTOR<VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
     krnl::VECTOR<UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
     bool is_user;                                         /**< Whether this address space is for user mode. */
+
+    vmm_addrspace()
+        : hal_addrspace(NULL), avail_objects(), allocated_objects(), uncommitted_objects(), is_user(false) {}
 };
 
 #ifdef YJKERNEL_SOURCE

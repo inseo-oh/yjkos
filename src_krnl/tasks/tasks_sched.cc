@@ -8,6 +8,7 @@
 #include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
 #include <kernel/mem.hh>
+#include <kernel/new.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -24,12 +25,14 @@
  * priority queues are selected less than higher priority ones.
  */
 
-typedef struct {
+struct QUEUE {
     /* Lower value -> Higher priority (similar to UNIX niceness) */
     long priority;
     long opportunities;
     krnl::VECTOR<THREAD *> threads; /* Non-owning reference */
-} QUEUE;
+
+    QUEUE() : priority(0), opportunities(0), threads() {}
+};
 
 /******************************************************************************/
 
@@ -53,7 +56,7 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
         }
     }
     tb_assert(insert_after == NULL || insert_idx != -1);
-    QUEUE *queue = static_cast<QUEUE *>(kmalloc(sizeof(*queue)));
+    QUEUE *queue = new QUEUE();
     if (queue == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -72,7 +75,9 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
     res = RESULT_OK;
 out:
     if (res != RESULT_OK) {
-        kfree(queue);
+        if (queue != NULL) {
+            delete queue;
+        }
     } else {
         *queue_out = queue;
     }

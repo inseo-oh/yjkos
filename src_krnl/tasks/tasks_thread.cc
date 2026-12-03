@@ -6,6 +6,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
+#include <kernel/new.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -35,7 +36,7 @@ RESULT thread_create(THREAD **thread_out, PROCESS *process, long init_stack_size
     if (res != RESULT_OK) {
         goto out;
     }
-    thread = static_cast<THREAD *>(kmalloc(sizeof(*thread)));
+    thread = new THREAD;
     if (thread == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -49,7 +50,7 @@ out:
     if (res != RESULT_OK) {
         vmm_free(stack_object);
         hal_thread_delete(hal_thread);
-        kfree(thread);
+        delete thread;
         thread = NULL;
     } else {
         *thread_out = thread;
@@ -63,7 +64,7 @@ void thread_delete(THREAD *self) {
     enter_critical_section();
     vmm_free(self->stack_object);
     hal_thread_delete(self->hal_thread);
-    kfree(self);
+    delete self;
     leave_critical_section();
 }
 void thread_switch(THREAD *from, THREAD *to) {

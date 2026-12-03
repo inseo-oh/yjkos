@@ -9,6 +9,9 @@
 #define YJKERNEL_KERNEL_NEW_H__
 #include <stddef.h>
 
+void *operator new(size_t size) throw();
+void operator delete(void *ptr) throw();
+
 inline void *operator new(size_t, void *storage) throw() {
     return storage;
 }

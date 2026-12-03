@@ -6,6 +6,7 @@
 #include "hal_ext.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -52,7 +53,7 @@ static void exit_callback(void) {
 }
 
 RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
-    HAL_THREAD *thread = static_cast<HAL_THREAD *>(kmalloc(sizeof(*thread)));
+    HAL_THREAD *thread = new HAL_THREAD;
     if (thread == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
@@ -89,7 +90,7 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     return RESULT_OK;
 }
 void hal_thread_delete(HAL_THREAD *self) {
-    kfree(self);
+    delete self;
 }
 
 extern "C" void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);

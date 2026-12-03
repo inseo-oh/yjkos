@@ -6,6 +6,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
+#include <kernel/new.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -31,7 +32,7 @@ RESULT process_create(PROCESS **process_out, bool is_user) {
     } else {
         addrspace = vmm_kernel_addrspace();
     }
-    process = static_cast<PROCESS *>(kmalloc(sizeof(*process)));
+    process = new PROCESS;
     if (process == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -45,7 +46,7 @@ out:
         if (is_user) {
             vmm_delete_addrspace(addrspace);
         }
-        kfree(process);
+        delete process;
         process = NULL;
     } else {
         *process_out = process;
@@ -70,5 +71,5 @@ void process_unref(PROCESS *self) {
     if (self->addrspace != vmm_kernel_addrspace()) {
         vmm_delete_addrspace(self->addrspace);
     }
-    kfree(self);
+    delete self;
 }

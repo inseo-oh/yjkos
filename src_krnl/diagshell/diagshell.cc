@@ -9,6 +9,7 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
+#include <kernel/new.hh>
 #include <stddef.h>
 #include <toolbox.hh>
 
@@ -41,7 +42,7 @@ static void keyword_parameter_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *
     res.move_to(sugg_out);
 }
 RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len) {
-    KEYWORD_PARAMETER *param = static_cast<KEYWORD_PARAMETER *>(kmalloc(sizeof(*param)));
+    KEYWORD_PARAMETER *param = new KEYWORD_PARAMETER;
     if (param == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }

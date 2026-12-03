@@ -8,6 +8,7 @@
 #include "kernel/mem.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -326,7 +327,7 @@ RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long 
     tb_assert(tb_is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     RESULT res;
-    HAL_ADDRSPACE *self = static_cast<HAL_ADDRSPACE *>(kmalloc(sizeof(*self)));
+    HAL_ADDRSPACE *self = new HAL_ADDRSPACE;
     uint32_t *pde_list = static_cast<uint32_t *>(kcalloc(sizeof(*pde_list), HAL_I386_MMU_KERNEL_PDE_START));
     if (!self || !pde_list) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -344,7 +345,7 @@ RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long 
     goto out;
 fail:
     kfree(pde_list);
-    kfree(self);
+    delete self;
 out:
     return res;
 }
@@ -353,7 +354,7 @@ void hal_mmu_delete_addrspace(HAL_ADDRSPACE *self) {
         return;
     }
     kfree(self->pde_list);
-    kfree(self);
+    delete self;
 }
 void hal_mmu_snapshot_current_to_addrspace(HAL_ADDRSPACE *self) {
     for (int pde_off = 0; pde_off < self->pde_count; pde_off++) {

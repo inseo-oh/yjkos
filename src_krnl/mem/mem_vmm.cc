@@ -7,6 +7,7 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/mem.hh>
+#include <kernel/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -15,7 +16,7 @@ static bool is_vmm_no_phys(PHYS_PTR ptr) {
     return ptr.addr == VMM_OBJECT_NO_PHYS.addr;
 }
 static RESULT create_object(VMM_OBJECT **object_out, PHYS_PTR phys_base, VMM_ADDRSPACE *addrspace, void *start, long size, VMM_MAP_FLAGS flags) {
-    VMM_OBJECT *object = static_cast<VMM_OBJECT *>(kmalloc(sizeof(*object)));
+    VMM_OBJECT *object = new VMM_OBJECT;
     if (object == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
@@ -28,7 +29,7 @@ static RESULT create_object(VMM_OBJECT **object_out, PHYS_PTR phys_base, VMM_ADD
     return RESULT_OK;
 }
 static void delete_object(VMM_OBJECT *object) {
-    kfree(object);
+    delete object;
 }
 
 static RESULT shrink_at_object_start(VMM_OBJECT *object, long size) {
@@ -58,7 +59,7 @@ static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJ
     }
     TB_BITMAP bitmap = {bitmap_data, word_count};
     tb_bitmap_set_bits(&bitmap, 0, page_count);
-    UNCOMMITTED_OBJECT *uobject = static_cast<UNCOMMITTED_OBJECT *>(kmalloc(sizeof(*uobject)));
+    UNCOMMITTED_OBJECT *uobject = new UNCOMMITTED_OBJECT;
     if (uobject == NULL) {
         kfree(bitmap_data);
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -70,7 +71,7 @@ static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJ
 }
 static void delete_uncommited_object(UNCOMMITTED_OBJECT *object) {
     kfree(object->bitmap.words);
-    kfree(object);
+    delete object;
 }
 
 static bool is_page_uncommitted(UNCOMMITTED_OBJECT const *uobject, long page_index) {
@@ -101,7 +102,7 @@ RESULT vmm_create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size
     if (res != RESULT_OK) {
         goto out;
     }
-    addrspace = static_cast<VMM_ADDRSPACE *>(kmalloc(sizeof(*addrspace)));
+    addrspace = new VMM_ADDRSPACE();
     if (addrspace == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -122,7 +123,7 @@ out:
     if (res != RESULT_OK) {
         delete_object(object);
         hal_mmu_delete_addrspace(hal_addrspace);
-        kfree(addrspace);
+        delete addrspace;
     }
     return res;
 }
@@ -130,8 +131,9 @@ void vmm_delete_addrspace(VMM_ADDRSPACE *addrspace) {
     if (addrspace == NULL) {
         return;
     }
-    hal_mmu_delete_addrspace(addrspace->hal_addrspace);
-    kfree(addrspace);
+    HAL_ADDRSPACE *hal_addrspace = addrspace->hal_addrspace;
+    hal_mmu_delete_addrspace(hal_addrspace);
+    delete addrspace;
 }
 
 void vmm_snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace) {
@@ -142,7 +144,7 @@ void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace) {
     hal_flush_tlb();
 }
 static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
-    VMM_OBJECT *new_obj = static_cast<VMM_OBJECT *>(kmalloc(sizeof(*new_obj)));
+    VMM_OBJECT *new_obj = new VMM_OBJECT;
     tb_assert(new_obj != NULL); /* TODO: Handle errors */
     *new_obj = *object;
     *out = new_obj;
