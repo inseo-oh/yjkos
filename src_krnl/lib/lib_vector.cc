@@ -10,6 +10,8 @@
 #include <toolbox.hh>
 
 krnl::detail::VECTOR::VECTOR() : data(NULL), len(0) {}
+krnl::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len) {
+}
 krnl::detail::VECTOR::~VECTOR() {
     kfree(this->data);
 }

@@ -18,6 +18,7 @@ struct VECTOR {
     long len;
 
     VECTOR();
+    VECTOR(void *data, long len);
     ~VECTOR();
     RESULT insert(void *ptr, long insert_index, long item_size);
     void remove_by_index(long index, long item_size);
@@ -46,6 +47,9 @@ private:
 template <typename T>
 struct VECTOR {
     detail::VECTOR inner;
+
+    VECTOR() {}
+    VECTOR(T *data, long len) : inner(data, len) {}
 
     /**
      * Inserts a copy of an item at the given index.
