@@ -200,11 +200,10 @@ static void reset_command_buf(void) {
     s_command_buf = static_cast<char *>(kmalloc(1));
     tb_assert(s_command_buf != NULL);
 }
-static RESULT command_tokens(TOKEN **tokens_out, long *tokens_len_out) {
+static RESULT command_tokens(krnl::VECTOR<TOKEN> *tokens_out) {
     enter_critical_section();
     RESULT res;
-    TOKEN *res_tokens = NULL;
-    long res_tokens_len = 0;
+    krnl::VECTOR<TOKEN> res_tokens;
     char const *next = s_command_buf;
     while (next != NULL) {
         while (*next == ' ') {
@@ -218,42 +217,35 @@ static RESULT command_tokens(TOKEN **tokens_out, long *tokens_len_out) {
         } else {
             token_len = next_space - next;
         }
-        TOKEN *new_tokens = static_cast<TOKEN *>(krealloc_array(res_tokens, sizeof(*new_tokens), res_tokens_len + 1));
-        if (new_tokens == NULL) {
-            res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        TOKEN token;
+        token.str = token_str;
+        token.len = token_len;
+        res = res_tokens.push(&token);
+        if (res != RESULT_OK) {
             goto out;
         }
-        res_tokens = new_tokens;
-        res_tokens_len++;
-        res_tokens[res_tokens_len - 1].str = token_str;
-        res_tokens[res_tokens_len - 1].len = token_len;
         next = next_space;
     }
-    *tokens_out = res_tokens;
-    *tokens_len_out = res_tokens_len;
+    res_tokens.move_to(tokens_out);
     res = RESULT_OK;
 out:
-    if (res != RESULT_OK) {
-        kfree(res_tokens);
-    }
     leave_critical_section();
     return res;
 }
 static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     enter_critical_section();
     RESULT res;
-    TOKEN *tokens = NULL;
-    long tokens_len;
     char **args = NULL;
     long args_len = 0;
     long param_idx = 0;
     COMMAND const *command = NULL;
+    krnl::VECTOR<TOKEN> tokens;
     krnl::VECTOR<SUGGESTION> sugg;
-    res = command_tokens(&tokens, &tokens_len);
+    res = command_tokens(&tokens);
     if (res != RESULT_OK) {
         goto out;
     }
-    if (tokens_len < 2) {
+    if (tokens.len() < 2) {
         /* Return command suggestions */
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = candidates_for_token(sugg_out, &tokens[0], &complt.completable_header, &complt);
@@ -278,12 +270,12 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
     }
     /* Autocomplete command except the last component */
     param_idx = 0;
-    args = static_cast<char **>(kcalloc(sizeof(*args), tokens_len - 1));
+    args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
     if (args == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    while (param_idx + 1 < tokens_len - 1) {
+    while (param_idx + 1 < tokens.len() - 1) {
         COMPLETABLE_HEADER *param;
         res = command->parameter(&param, args, args_len, param_idx);
         if (res != RESULT_OK) {
@@ -307,7 +299,7 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
         goto out;
     }
     if (param != NULL) {
-        res = candidates_for_token(&sugg, &tokens[tokens_len - 1], param, param);
+        res = candidates_for_token(&sugg, &tokens[tokens.len() - 1], param, param);
         if (res != RESULT_OK) {
             goto out;
         }
@@ -318,21 +310,19 @@ out:
         kfree(args[i]);
     }
     kfree(args);
-    kfree(tokens);
     leave_critical_section();
     return res;
 }
 static RESULT try_autocomplete(char **str_out) {
     enter_critical_section();
     RESULT res;
-    TOKEN *tokens = NULL;
-    long tokens_len;
+    krnl::VECTOR<TOKEN> tokens;
     char **args = NULL;
     long args_len = 0;
     char *str = NULL;
     long param_idx = 0;
     COMMAND const *command = NULL;
-    res = command_tokens(&tokens, &tokens_len);
+    res = command_tokens(&tokens);
     if (res != RESULT_OK) {
         goto out;
     }
@@ -353,14 +343,14 @@ static RESULT try_autocomplete(char **str_out) {
         tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
-    if (1 < tokens_len) {
-        args = static_cast<char **>(kcalloc(sizeof(*args), tokens_len - 1));
+    if (1 < tokens.len()) {
+        args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
         if (args == NULL) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
     }
-    while (param_idx + 1 < tokens_len) {
+    while (param_idx + 1 < tokens.len()) {
         tb_assert(args != NULL);
         COMPLETABLE_HEADER *param;
         res = command->parameter(&param, args, args_len, param_idx);
@@ -404,20 +394,18 @@ out:
         kfree(args[i]);
     }
     kfree(args);
-    kfree(tokens);
     leave_critical_section();
     return res;
 }
 static RESULT execute(void) {
     enter_critical_section();
     RESULT res;
-    TOKEN *tokens = NULL;
-    long tokens_len;
+    krnl::VECTOR<TOKEN> tokens;
     char **args = NULL;
     long args_len = 0;
     long param_idx = 0;
     COMMAND const *command = NULL;
-    res = command_tokens(&tokens, &tokens_len);
+    res = command_tokens(&tokens);
     if (res != RESULT_OK) {
         goto out;
     }
@@ -438,14 +426,14 @@ static RESULT execute(void) {
         tb_assert(command != NULL);
         kfree(cmd_sugg.value);
     }
-    if (1 < tokens_len) {
-        args = static_cast<char **>(kcalloc(sizeof(*args), tokens_len - 1));
+    if (1 < tokens.len()) {
+        args = static_cast<char **>(kcalloc(sizeof(*args), tokens.len() - 1));
         if (args == NULL) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
     }
-    while (param_idx + 1 < tokens_len) {
+    while (param_idx + 1 < tokens.len()) {
         tb_assert(args != NULL);
         TOKEN const *token = &tokens[param_idx + 1];
         args[args_len] = static_cast<char *>(kmalloc(token->len + 1));
@@ -464,7 +452,6 @@ out:
         kfree(args[i]);
     }
     kfree(args);
-    kfree(tokens);
     leave_critical_section();
     return res;
 }
@@ -497,14 +484,13 @@ static RESULT prompt(void) {
                 return res;
             }
             if (sugg.len() == 1) {
-                TOKEN *tokens = NULL;
-                long tokens_len;
-                res = command_tokens(&tokens, &tokens_len);
+                krnl::VECTOR<TOKEN> tokens;
+                res = command_tokens(&tokens);
                 if (res != RESULT_OK) {
                     goto tab_compl_done;
                 }
                 /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
-                char const *last_comp = tokens[tokens_len - 1].str;
+                char const *last_comp = tokens[tokens.len() - 1].str;
                 size_t last_comp_len = tb_strlen(last_comp);
                 char const *remaining = &sugg[0].value[last_comp_len];
                 push_command_buf_str(remaining);
