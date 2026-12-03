@@ -6,6 +6,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
+#include <kernel/lib/vector.hh>
 #include <kernel/mem.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
@@ -27,20 +28,17 @@ typedef struct {
     /* Lower value -> Higher priority (similar to UNIX niceness) */
     long priority;
     long opportunities;
-    THREAD **threads; /* Non-owning reference */
-    long threads_len;
+    krnl::VECTOR<THREAD *> threads; /* Non-owning reference */
 } QUEUE;
 
 /******************************************************************************/
 
 #define KERNEL_PROCESS_PRIORITY 20
 
-static QUEUE **s_queues;
-static long s_queues_len;
+static krnl::VECTOR<QUEUE *> s_queues;
 static QUEUE *s_current_queue; /* Non-owning reference */
 static THREAD *s_running_thread;
-static THREAD **s_mutex_wait_threads; /* Non-owning reference */
-static long s_mutex_wait_threads_len;
+static krnl::VECTOR<THREAD *> s_mutex_wait_threads; /* Non-owning reference */
 static PROCESS *s_kernel_process;
 static bool s_first_queue_logged;
 
@@ -49,7 +47,7 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
     RESULT res;
     enter_critical_section();
     long insert_idx = -1;
-    for (long i = 0; i < s_queues_len; i++) {
+    for (long i = 0; i < s_queues.len(); i++) {
         if (s_queues[i] == insert_after) {
             insert_idx = i + 1;
         }
@@ -62,17 +60,15 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
     }
     queue->priority = priority;
 
-    QUEUE **new_queues;
     if (insert_after == NULL) {
-        new_queues = static_cast<QUEUE **>(insert_into_arraylist(&queue, 0, s_queues, &s_queues_len));
+        res = s_queues.insert(&queue, 0);
     } else {
-        new_queues = static_cast<QUEUE **>(insert_into_arraylist(&queue, insert_idx, s_queues, &s_queues_len));
+        res = s_queues.insert(&queue, insert_idx);
     }
-    if (new_queues == NULL) {
+    if (res != RESULT_OK) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    s_queues = new_queues;
     res = RESULT_OK;
 out:
     if (res != RESULT_OK) {
@@ -89,17 +85,17 @@ static RESULT get_queue(QUEUE **queue_out, long priority) {
     QUEUE *result_queue = NULL;
     bool should_insert_front = false;
     QUEUE *queue = NULL;
-    if (s_queues_len != 0) {
+    if (s_queues.len() != 0) {
         queue = s_queues[0];
         if (priority < queue->priority) {
             should_insert_front = true;
         }
     }
     if (!should_insert_front) {
-        for (long i = 0; i < s_queues_len; i++) {
+        for (long i = 0; i < s_queues.len(); i++) {
             QUEUE *queue = s_queues[i];
             QUEUE *next_queue = NULL;
-            if (i + 1 < s_queues_len) {
+            if (i + 1 < s_queues.len()) {
                 next_queue = s_queues[i + 1];
             }
             /* Found the queue */
@@ -136,8 +132,8 @@ static void reset_queues(void) {
      * the first time, or every queue ran out of opportunities.
      */
     enter_critical_section();
-    long opportunities = s_queues_len;
-    for (long i = 0; i < s_queues_len; i++) {
+    long opportunities = s_queues.len();
+    for (long i = 0; i < s_queues.len(); i++) {
         QUEUE *queue = s_queues[i];
         queue->opportunities = opportunities;
         opportunities--;
@@ -146,12 +142,12 @@ static void reset_queues(void) {
 }
 static long find_next_queue_index(long start_index) {
     enter_critical_section();
-    long count = s_queues_len;
+    long count = s_queues.len();
     long res_idx = -1;
     for (long i = 0; i < count; i++) {
         long index = (start_index + i) % count;
         QUEUE const *queue = s_queues[index];
-        if (queue->opportunities != 0 && 0 < queue->threads_len) {
+        if (queue->opportunities != 0 && 0 < queue->threads.len()) {
             res_idx = index;
             break;
         }
@@ -163,12 +159,12 @@ static long find_next_queue_index(long start_index) {
 static QUEUE *pick_next_queue(void) {
     enter_critical_section();
     long curr_queue_index = -1;
-    for (long i = 0; i < s_queues_len; i++) {
+    for (long i = 0; i < s_queues.len(); i++) {
         if (s_queues[i] == s_current_queue) {
             curr_queue_index = i;
         }
     }
-    long queues_len = s_queues_len;
+    long queues_len = s_queues.len();
     if (queues_len == 0) {
         leave_critical_section();
         return NULL;
@@ -195,11 +191,11 @@ static QUEUE *pick_next_queue(void) {
 static THREAD *pick_next_task_from_mutex_wait_list(void) {
     enter_critical_section();
     THREAD *result = NULL;
-    for (long i = 0; i < s_mutex_wait_threads_len; i++) {
+    for (long i = 0; i < s_mutex_wait_threads.len(); i++) {
         THREAD *thread = s_mutex_wait_threads[i];
         tb_assert(thread->waiting_mutex != NULL);
         if (__mutex_try_lock(thread->waiting_mutex, thread->waiting_mutex_requested_by)) {
-            remove_from_arraylist(&s_mutex_wait_threads[i], s_mutex_wait_threads, &s_mutex_wait_threads_len);
+            s_mutex_wait_threads.remove_by_item(&s_mutex_wait_threads[i]);
             result = thread;
             if (result->shutdown) {
                 mutex_unlock(thread->waiting_mutex);
@@ -223,8 +219,8 @@ static THREAD *pick_next_task(void) {
                 if (queue == NULL) {
                     break;
                 }
-                THREAD *thread = queue->threads[queue->threads_len - 1];
-                queue->threads_len--;
+                THREAD *thread = queue->threads[queue->threads.len() - 1];
+                queue->threads.pop();
                 if (thread == s_running_thread) {
                     continue;
                 }
@@ -258,9 +254,8 @@ void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source) {
     THREAD *old_thread = s_running_thread;
     tb_assert(next_thread != old_thread);
 
-    THREAD **new_mutex_wait_threads = static_cast<THREAD **>(insert_into_arraylist(&s_running_thread, 0, s_mutex_wait_threads, &s_mutex_wait_threads_len));
-    tb_assert(new_mutex_wait_threads != NULL);
-    s_mutex_wait_threads = new_mutex_wait_threads;
+    RESULT res = s_mutex_wait_threads.insert(&s_running_thread, 0);
+    tb_assert(res == RESULT_OK);
     s_running_thread = next_thread;
     thread_switch(old_thread, next_thread);
 
@@ -271,12 +266,11 @@ void sched_queue(THREAD *thread) {
     QUEUE *queue = NULL;
     RESULT res = get_queue(&queue, thread->process->priority);
     tb_assert(res == RESULT_OK);
-    for (long i = 0; i < queue->threads_len; i++) {
+    for (long i = 0; i < queue->threads.len(); i++) {
         tb_assert(queue->threads[i] != thread);
     }
-    THREAD **new_threads = static_cast<THREAD **>(insert_into_arraylist(&thread, 0, queue->threads, &queue->threads_len));
-    tb_assert(new_threads != NULL);
-    queue->threads = new_threads;
+    res = queue->threads.insert(&thread, 0);
+    tb_assert(res == RESULT_OK);
     if (!s_first_queue_logged) {
         tb_printf("sched_queue: first thread inserted; restoring interrupts.\n");
         s_first_queue_logged = true;
@@ -320,7 +314,7 @@ void sched_init_initial_process(void) {
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
-static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
+static void show_process(PROCESS *process, krnl::VECTOR<THREAD *> const &threads) {
     tb_printf(
         "|-+ Process %08lx [Addrspace %08lx, Priority %ld, RefCount %ld, Type %s]\n",
         (long)(uintptr_t)process,
@@ -329,7 +323,7 @@ static void show_process(PROCESS *process, THREAD **threads, long threads_len) {
         (long)(uintptr_t)process->ref_count,
         process->addrspace->is_user ? "USER" : "KERNEL");
     /* Show threads of this process */
-    for (long i = 0; i < threads_len; i++) {
+    for (long i = 0; i < threads.len(); i++) {
         THREAD *thread = threads[i];
         if (thread->process != process) {
             continue;
@@ -364,13 +358,13 @@ void sched_show(void) {
     enter_critical_section();
     tb_printf("# Scheduler information\n\n");
     tb_printf("1. Scheduler queues\n");
-    for (long i = 0; i < s_queues_len; i++) {
+    for (long i = 0; i < s_queues.len(); i++) {
         QUEUE *queue = s_queues[i];
         tb_printf(
             "+ Queue %08lx [Opportunities %ld, Priority %ld, %ld Thread(s)]\n",
-            (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads_len);
+            (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads.len());
         /* Show processes using list of threads */
-        for (long i = 0; i < queue->threads_len; i++) {
+        for (long i = 0; i < queue->threads.len(); i++) {
             PROCESS *process = queue->threads[i]->process;
             bool found_same = false;
             for (long j = 0; j < i; j++) {
@@ -382,20 +376,26 @@ void sched_show(void) {
             if (found_same) {
                 continue;
             }
-            show_process(process, queue->threads, queue->threads_len);
+            show_process(process, queue->threads);
         }
-        if (i + 1 < s_queues_len) {
+        if (i + 1 < s_queues.len()) {
             tb_printf("| |\n");
         }
     }
     tb_printf("\n");
     tb_printf("2. Running process\n");
-    show_process(s_running_thread->process, &s_running_thread, 1);
+
+    THREAD *running_thread = s_running_thread;
+    krnl::VECTOR<THREAD *> running_threads;
+    RESULT res = running_threads.push(&running_thread);
+    tb_assert(res == RESULT_OK);
+    show_process(running_thread->process, running_threads);
+
     tb_printf("\n");
     tb_printf("3. Processes containing mutex-wait threads\n");
-    for (long i = 0; i < s_mutex_wait_threads_len; i++) {
+    for (long i = 0; i < s_mutex_wait_threads.len(); i++) {
         PROCESS *process = s_mutex_wait_threads[i]->process;
-        show_process(process, s_mutex_wait_threads, s_mutex_wait_threads_len);
+        show_process(process, s_mutex_wait_threads);
     }
     tb_printf("\n");
     leave_critical_section();
