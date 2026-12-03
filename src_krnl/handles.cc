@@ -12,87 +12,125 @@
 
 typedef struct {
     HANDLE_TYPE type;
-    HANDLE handle;
     void *data;
+    uint32_t generation;
+    bool allocated : 1;
+    bool retired : 1;
 } HANDLE_SLOT;
+
+#define HANDLE_INDEX_BITS 16
+#define HANDLE_INDEX_MASK 0xffffu
+#define HANDLE_GENERATION_MAX 0x7fffu
+#define HANDLE_SLOT_LIMIT 0xffffL
 
 static const HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
 static krnl::VECTOR<HANDLE_SLOT> s_slots;
 
-static HANDLE_SLOT *get_empty_slot(void) {
-    enter_critical_section();
-    HANDLE_SLOT *res_slot;
-    HANDLE_SLOT *new_slot;
-    HANDLE_SLOT s;
-    RESULT res;
-    for (long i = 0; i < s_slots.len(); i++) {
-        if (s_slots[i].type == EMPTY_OBJECT_TYPE) {
-            res_slot = &s_slots[i];
-            goto out;
-        }
-    }
-    res = s_slots.push(&s);
-    if (res != RESULT_OK) {
-        /* TODO: Try to find other usable slots before returning NULL */
-        res_slot = NULL;
-        goto out;
-    }
-    new_slot = &s_slots[s_slots.len() - 1];
-    new_slot->type = EMPTY_OBJECT_TYPE;
-    res_slot = &s_slots[s_slots.len() - 1];
-out:
-    leave_critical_section();
-    return res_slot;
+static HANDLE make_handle(long slot_index, uint32_t generation) {
+    uint32_t encoded_index = static_cast<uint32_t>(slot_index) + 1;
+    uint32_t encoded_handle = (generation << HANDLE_INDEX_BITS) | encoded_index;
+    return static_cast<HANDLE>(encoded_handle);
 }
+
 static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
     enter_critical_section();
-    HANDLE_SLOT *res_slot = NULL;
-    for (long i = 0; i < s_slots.len(); i++) {
-        if (s_slots[i].handle == handle) {
-            res_slot = &s_slots[i];
-            break;
-        }
+    uint32_t encoded_handle = static_cast<uint32_t>(handle);
+    uint32_t encoded_index = encoded_handle & HANDLE_INDEX_MASK;
+    uint32_t generation = encoded_handle >> HANDLE_INDEX_BITS;
+    if (handle <= 0 || encoded_index == 0 || generation == 0) {
+        return NULL;
+    }
+    long slot_index = static_cast<long>(encoded_index - 1);
+    if (s_slots.len() <= slot_index) {
+        return NULL;
+    }
+    HANDLE_SLOT *slot = &s_slots[slot_index];
+    if (!slot->allocated || slot->generation != generation) {
+        return NULL;
     }
     leave_critical_section();
-    return res_slot;
+    return slot;
 }
 
 RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
-    HANDLE_SLOT *slot = get_empty_slot();
-    if (slot == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    tb_assert(handle_out != NULL);
+    enter_critical_section();
+
+    long slot_index = -1;
+    for (long i = 0; i < s_slots.len(); i++) {
+        if (!s_slots[i].allocated && !s_slots[i].retired) {
+            slot_index = i;
+            break;
+        }
     }
-    slot->handle = ((uint32_t)(uintptr_t)slot) & ~0xf0000000;
+
+    if (slot_index == -1) {
+        if (HANDLE_SLOT_LIMIT <= s_slots.len()) {
+            leave_critical_section();
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
+
+        HANDLE_SLOT new_slot;
+        tb_memset(&new_slot, 0, sizeof(new_slot));
+        new_slot.type = EMPTY_OBJECT_TYPE;
+        new_slot.generation = 1;
+        RESULT res = s_slots.push(&new_slot);
+        if (res != RESULT_OK) {
+            leave_critical_section();
+            return res;
+        }
+        slot_index = s_slots.len() - 1;
+    }
+
+    HANDLE_SLOT *slot = &s_slots[slot_index];
     slot->type = type;
     slot->data = data;
-    *handle_out = slot->handle;
+    slot->allocated = true;
+    *handle_out = make_handle(slot_index, slot->generation);
+    leave_critical_section();
     return RESULT_OK;
 }
 void handles_free(HANDLE handle) {
+    enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
+        leave_critical_section();
         tb_printf("There is no such HANDLE %0lx", (long)handle);
         return;
     }
+    slot->allocated = false;
     slot->type = EMPTY_OBJECT_TYPE;
     slot->data = NULL;
+    if (slot->generation == HANDLE_GENERATION_MAX) {
+        slot->retired = true;
+    } else {
+        slot->generation++;
+    }
+    leave_critical_section();
 }
 HANDLE_TYPE handles_type_of(HANDLE handle) {
+    enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
-    return slot->type;
+    HANDLE_TYPE type = slot == NULL ? NULL : slot->type;
+    leave_critical_section();
+    return type;
 }
 void *handles_get(HANDLE handle) {
+    enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
-    return slot->data;
+    void *data = slot == NULL ? NULL : slot->data;
+    leave_critical_section();
+    return data;
 }
 void handles_show(void) {
     enter_critical_section();
     tb_printf("# Handles information\n");
     for (long i = 0; i < s_slots.len(); i++) {
         HANDLE_SLOT const *slot = &s_slots[i];
+        HANDLE handle = slot->allocated ? make_handle(i, slot->generation) : 0;
         tb_printf(
             "[Slot %ld] Handle %08lx, Data %08lx, Type %s\n",
-            i, (long)slot->handle, (long)(uintptr_t)slot->data, slot->type);
+            i, (long)handle, (long)(uintptr_t)slot->data, slot->type);
     }
     leave_critical_section();
 }
