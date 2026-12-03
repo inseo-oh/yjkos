@@ -8,6 +8,7 @@
 #ifndef YJKERNEL_KERNEL_LIB_VECTOR_H__
 #define YJKERNEL_KERNEL_LIB_VECTOR_H__
 #include <kernel/kernel.hh>
+#include <stddef.h>
 
 namespace krnl {
 
@@ -50,6 +51,13 @@ struct VECTOR {
 
     VECTOR() {}
     VECTOR(T *data, long len) : inner(data, len) {}
+
+    void move_to(VECTOR<T> *another) {
+        another->inner.data = this->inner.data;
+        another->inner.len = this->inner.len;
+        this->inner.data = NULL;
+        this->inner.len = 0;
+    }
 
     /**
      * Inserts a copy of an item at the given index.
@@ -106,6 +114,10 @@ struct VECTOR {
     long len() const {
         return this->inner.len;
     }
+
+private:
+    VECTOR(VECTOR const &);
+    VECTOR &operator=(VECTOR const &);
 };
 
 } /* namespace krnl */
