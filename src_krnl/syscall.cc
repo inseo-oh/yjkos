@@ -82,7 +82,7 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     case SYSCALL_VMM_FREE: {
         void *ptr = (void *)input.args[0];
         VMM_OBJECT *found_object = NULL;
-        for (long i = 0; i < addrspace->allocated_objects_len; i++) {
+        for (long i = 0; i < addrspace->allocated_objects.len(); i++) {
             VMM_OBJECT *object = &addrspace->allocated_objects[i];
             if (object->base == ptr) {
                 found_object = object;

@@ -141,36 +141,16 @@ void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace) {
     hal_mmu_load_from_addrspace(addrspace->hal_addrspace);
     hal_flush_tlb();
 }
-
-static void remove_from_avail_objects(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
-    remove_from_arraylist(object, addrspace->avail_objects, &addrspace->avail_objects_len);
-}
-static VMM_OBJECT *insert_into_avail_objects(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object, long insert_idx) {
-    return static_cast<VMM_OBJECT *>(insert_into_arraylist(object, insert_idx, addrspace->avail_objects, &addrspace->avail_objects_len));
-}
-static void remove_from_allocated_objects(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
-    remove_from_arraylist(object, addrspace->allocated_objects, &addrspace->allocated_objects_len);
-}
-static VMM_OBJECT *insert_into_allocated_objects(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object, long insert_idx) {
-    return static_cast<VMM_OBJECT *>(insert_into_arraylist(object, insert_idx, addrspace->allocated_objects, &addrspace->allocated_objects_len));
-}
-static void remove_from_uncommitted_objects(VMM_ADDRSPACE *addrspace, UNCOMMITTED_OBJECT *object) {
-    remove_from_arraylist(object, addrspace->uncommitted_objects, &addrspace->uncommitted_objects_len);
-}
-static UNCOMMITTED_OBJECT *insert_into_uncommitted_objects(VMM_ADDRSPACE *addrspace, UNCOMMITTED_OBJECT *uobject, long insert_idx) {
-    return static_cast<UNCOMMITTED_OBJECT *>(insert_into_arraylist(uobject, insert_idx, addrspace->uncommitted_objects, &addrspace->uncommitted_objects_len));
-}
-
 static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     VMM_OBJECT *new_obj = static_cast<VMM_OBJECT *>(kmalloc(sizeof(*new_obj)));
     tb_assert(new_obj != NULL); /* TODO: Handle errors */
     *new_obj = *object;
     *out = new_obj;
-    remove_from_avail_objects(addrspace, object);
+    addrspace->avail_objects.remove_by_item(object);
 }
 static bool take_avail_object_with_min_size(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, long page_count) {
     tb_assert(0 < page_count);
-    for (long i = 0; i < addrspace->avail_objects_len; i++) {
+    for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
         long obj_page_count = tb_size_to_blocks(avail_obj->size, hal_mmu_page_size);
         if (page_count <= obj_page_count) {
@@ -181,7 +161,7 @@ static bool take_avail_object_with_min_size(VMM_OBJECT **out, VMM_ADDRSPACE *add
     return false;
 }
 static bool take_avail_object_including(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, uintptr_t start_addr, uintptr_t end_addr) {
-    for (long i = 0; i < addrspace->avail_objects_len; i++) {
+    for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
         uintptr_t obj_start_addr = (uintptr_t)avail_obj->base;
         uintptr_t obj_end_addr = (uintptr_t)avail_obj->base + avail_obj->size - 1;
@@ -200,26 +180,21 @@ static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     uintptr_t new_end = new_start + new_size - 1;
 
     /* Verify that it doesn't overlap with existing objects, and find sorted position to insert to. */
-    long insert_pos = addrspace->avail_objects_len;
-    for (long i = 0; i < addrspace->avail_objects_len; i++) {
+    long insert_pos = addrspace->avail_objects.len();
+    for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         VMM_OBJECT *old_object = &addrspace->avail_objects[i];
         uintptr_t old_start = (uintptr_t)old_object->base;
         uintptr_t old_end = old_start + old_object->size - 1;
         tb_assert(new_end < old_start || old_end < new_start);
-        if (insert_pos == addrspace->avail_objects_len && new_start < old_start) {
+        if (insert_pos == addrspace->avail_objects.len() && new_start < old_start) {
             insert_pos = i;
         }
     }
-    VMM_OBJECT *new_list = insert_into_avail_objects(addrspace, object, insert_pos);
-    if (new_list == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
-    }
-    addrspace->avail_objects = new_list;
-    return RESULT_OK;
+    return addrspace->avail_objects.insert(object, insert_pos);
 }
 static UNCOMMITTED_OBJECT *find_object_in_uncommitted(VMM_ADDRSPACE *addrspace, uintptr_t addr) {
     uintptr_t page_base = tb_align_down(addr, hal_mmu_page_size);
-    for (long i = 0; i < addrspace->uncommitted_objects_len; i++) {
+    for (long i = 0; i < addrspace->uncommitted_objects.len(); i++) {
         UNCOMMITTED_OBJECT *uobj = &addrspace->uncommitted_objects[i];
         uintptr_t uobj_start = (uintptr_t)uobj->object->base;
         uintptr_t uobj_end = uobj_start + uobj->object->size - 1;
@@ -298,8 +273,6 @@ RESULT vmm_alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_
     }
     VMM_OBJECT *new_object = NULL;
     UNCOMMITTED_OBJECT *uobject = NULL;
-    VMM_OBJECT *new_alloc_list = NULL;
-    UNCOMMITTED_OBJECT *new_uobj_list = NULL;
 
     res = create_object(&new_object, phys_base, addrspace, NULL, 0, flags);
     if (res != RESULT_OK) {
@@ -322,19 +295,14 @@ RESULT vmm_alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_
         // If we can(and resulting size is non-zero), add it back to list (otherwise we drop this object).
         add_avail_object(addrspace, old_object);
     }
-    new_uobj_list = insert_into_uncommitted_objects(addrspace, uobject, addrspace->uncommitted_objects_len);
-    if (new_uobj_list == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = addrspace->uncommitted_objects.push(uobject);
+    if (res != RESULT_OK) {
         goto out;
     }
-    addrspace->uncommitted_objects = new_uobj_list;
-    new_alloc_list = insert_into_allocated_objects(addrspace, new_object, addrspace->allocated_objects_len);
-    if (new_alloc_list == NULL) {
-        remove_from_uncommitted_objects(addrspace, &addrspace->uncommitted_objects[addrspace->uncommitted_objects_len - 1]);
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = addrspace->allocated_objects.push(new_object);
+    if (res != RESULT_OK) {
         goto out;
     }
-    addrspace->allocated_objects = new_alloc_list;
     res = RESULT_OK;
 out:
     if (res != RESULT_OK) {
@@ -359,8 +327,6 @@ RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, vo
     uintptr_t end_addr = (uintptr_t)virt_base + new_size - 1;
     VMM_OBJECT *new_object = NULL, *r_object = NULL;
     UNCOMMITTED_OBJECT *uobject = NULL;
-    UNCOMMITTED_OBJECT *new_uobj_list = NULL;
-    VMM_OBJECT *new_alloc_list = NULL;
     uintptr_t old_end = 0;
     uintptr_t old_start = 0;
 
@@ -401,19 +367,14 @@ RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, vo
         tb_assert(res == RESULT_OK);
         add_avail_object(addrspace, r_object);
     }
-    new_uobj_list = insert_into_uncommitted_objects(addrspace, uobject, addrspace->uncommitted_objects_len);
-    if (new_uobj_list == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = addrspace->uncommitted_objects.push(uobject);
+    if (res != RESULT_OK) {
         goto out;
     }
-    addrspace->uncommitted_objects = new_uobj_list;
-    new_alloc_list = insert_into_allocated_objects(addrspace, new_object, addrspace->allocated_objects_len);
-    if (new_alloc_list == NULL) {
-        remove_from_uncommitted_objects(addrspace, &addrspace->uncommitted_objects[addrspace->uncommitted_objects_len - 1]);
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = addrspace->allocated_objects.push(new_object);
+    if (res != RESULT_OK) {
         goto out;
     }
-    addrspace->allocated_objects = new_alloc_list;
     res = RESULT_OK;
 out:
     if (res != RESULT_OK) {
@@ -434,7 +395,7 @@ void vmm_free(VMM_OBJECT *object) {
     // Remove from uncommitted memory list =====================================
     UNCOMMITTED_OBJECT *uobject = find_object_in_uncommitted(object->addrspace, (uintptr_t)object->base);
     if (uobject != NULL) {
-        remove_from_uncommitted_objects(object->addrspace, uobject);
+        object->addrspace->uncommitted_objects.remove_by_item(uobject);
         delete_uncommited_object(uobject);
     }
     // Free committed physical pages and unmap it ==============================
@@ -453,7 +414,7 @@ void vmm_free(VMM_OBJECT *object) {
     }
     // Return object back to the tree
     add_avail_object(object->addrspace, object);
-    remove_from_allocated_objects(object->addrspace, object);
+    object->addrspace->allocated_objects.remove_by_item(object);
     delete_object(object);
     leave_critical_section();
 }
@@ -562,7 +523,7 @@ void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, 
     bool has_uncommitted = has_uncommitted_pages(uobject);
     if (!has_uncommitted) {
         VMM_ADDRSPACE *addrspace = uobject->object->addrspace;
-        remove_from_uncommitted_objects(addrspace, uobject);
+        addrspace->uncommitted_objects.remove_by_item(uobject);
     }
 }
 void vmm_show(void) {
@@ -572,7 +533,7 @@ void vmm_show(void) {
     tb_printf("1. Unallocated virtual memory regions\n");
     tb_printf("| OBJECT     | BASE       | SIZE       | PAGES   |\n");
     tb_printf("+------------+------------+------------+---------+\n");
-    for (long i = 0; i < kas->avail_objects_len; i++) {
+    for (long i = 0; i < kas->avail_objects.len(); i++) {
         VMM_OBJECT *obj = &kas->avail_objects[i];
         tb_printf(
             "| %#10lx | %#10lx | %7ldKiB | %7ld |\n",
@@ -585,7 +546,7 @@ void vmm_show(void) {
     tb_printf("2. Allocated virtual memory regions\n");
     tb_printf("| OBJECT     | PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | FLAGS |\n");
     tb_printf("+------------+------------+------------+------------+---------+-------+\n");
-    for (long i = 0; i < kas->allocated_objects_len; i++) {
+    for (long i = 0; i < kas->allocated_objects.len(); i++) {
         VMM_OBJECT *obj = &kas->allocated_objects[i];
         tb_printf("| %#10lx ", (long)obj);
         if (obj->phys_base.addr != VMM_OBJECT_NO_PHYS.addr) {
@@ -605,7 +566,7 @@ void vmm_show(void) {
     tb_printf("3. Uncommited virtual memory regions\n");
     tb_printf("| PHYS-BASE  | VIRT-BASE  | SIZE       | PAGES   | UNCOMMITED PAGES    | FLAGS |\n");
     tb_printf("+------------+------------+------------+---------+---------------------+-------+\n");
-    for (long i = 0; i < kas->uncommitted_objects_len; i++) {
+    for (long i = 0; i < kas->uncommitted_objects.len(); i++) {
         UNCOMMITTED_OBJECT *uobj = &kas->uncommitted_objects[i];
         VMM_OBJECT *obj = uobj->object;
         long uncommited_count = get_uncommited_count(uobj);

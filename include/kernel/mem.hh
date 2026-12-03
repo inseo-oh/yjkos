@@ -9,6 +9,7 @@
 #define YJKERNEL_KERNEL_MEM_H__
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/lib/vector.hh>
 #include <toolbox.hh>
 
 /* pmm ************************************************************************/
@@ -84,14 +85,11 @@ typedef struct {
  * The kernel uses one address space, and each user process has its own.
  */
 struct vmm_addrspace {
-    HAL_ADDRSPACE *hal_addrspace;            /**< Hardware-specific address space state. */
-    VMM_OBJECT *avail_objects;               /**< List of available virtual memory ranges. */
-    VMM_OBJECT *allocated_objects;           /**< List of allocated virtual memory objects. */
-    UNCOMMITTED_OBJECT *uncommitted_objects; /**< List of objects with uncommitted pages. */
-    long avail_objects_len;                  /**< Number of entries in `avail_objects`. */
-    long allocated_objects_len;              /**< Number of entries in `allocated_objects`. */
-    long uncommitted_objects_len;            /**< Number of entries in `uncommitted_objects`. */
-    bool is_user;                            /**< Whether this address space is for user mode. */
+    HAL_ADDRSPACE *hal_addrspace;                         /**< Hardware-specific address space state. */
+    krnl::VECTOR<VMM_OBJECT> avail_objects;               /**< List of available virtual memory ranges. */
+    krnl::VECTOR<VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
+    krnl::VECTOR<UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
+    bool is_user;                                         /**< Whether this address space is for user mode. */
 };
 
 #ifdef YJKERNEL_SOURCE
