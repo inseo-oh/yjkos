@@ -45,6 +45,8 @@ CFLAGS += -std=c11
 CFLAGS += $(ARCH_CFLAGS)
 CXXFLAGS := $(filter-out -std=c11,$(CFLAGS))
 CXXFLAGS += -std=c++98 -D__STDC_LIMIT_MACROS
+CXXFLAGS += -fno-exceptions -fno-rtti
+CXXFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
 
 LINK_EXTRAFLAGS  = -Wno-error=stringop-overflow
 LINK_EXTRAFLAGS += -nostdlib -T $(PROJECTDIR)/support/build/link-$(ARCH)-$(TYPE).ld -lgcc
