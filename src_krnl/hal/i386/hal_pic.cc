@@ -6,6 +6,7 @@
 #include "hal_ext.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/lib/vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -86,8 +87,7 @@ void hal_i386_pic_unmask_irq(int irq) {
 }
 
 typedef struct {
-    HAL_I386_IRQ_HANDLER *handlers;
-    long handlers_len;
+    krnl::VECTOR<HAL_I386_IRQ_HANDLER> handlers;
 } IRQ_CONTEXT;
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
@@ -101,10 +101,10 @@ static void irq_trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
         hal_i386_pic_send_eoi(irq_num);
     }
     IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
-    if (irq_ctx->handlers == NULL) {
+    if (irq_ctx->handlers.len() == 0) {
         tb_printf("no IRQ handler registered for IRQ %d\n", irq_num);
     } else {
-        for (long i = 0; i < irq_ctx->handlers_len; i++) {
+        for (long i = 0; i < irq_ctx->handlers.len(); i++) {
             irq_ctx->handlers[i](irq_num);
         }
     }
@@ -132,17 +132,11 @@ void hal_i386_pic_init(void) {
     set_irq_mask(~(1 << 2));
 }
 
-RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER handler) {
+RESULT hal_i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler) {
     enter_critical_section();
     tb_assert(irq_num < IRQS_TOTAL);
     IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
-    HAL_I386_IRQ_HANDLER *new_handlers = static_cast<HAL_I386_IRQ_HANDLER *>(krealloc_array(irq_ctx->handlers, sizeof(*new_handlers), irq_ctx->handlers_len + 1));
-    if (new_handlers == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
-    }
-    irq_ctx->handlers = new_handlers;
-    irq_ctx->handlers_len++;
-    irq_ctx->handlers[irq_ctx->handlers_len - 1] = handler;
+    RESULT res = irq_ctx->handlers.push(handler);
     leave_critical_section();
-    return RESULT_OK;
+    return res;
 }
