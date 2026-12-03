@@ -49,9 +49,27 @@ template <typename T>
 struct VECTOR {
     detail::VECTOR inner;
 
+    /** Creates an empty vector. */
     VECTOR() {}
+
+    /**
+     * Creates a vector by adopting an existing heap-allocated array.
+     * @param data Array to own, or NULL for an empty array.
+     * @param len Number of items stored in `data`.
+     *
+     * @note The vector takes ownership of `data` and releases it with
+     * `kfree`. The allocation must be compatible with the kernel allocator;
+     * if `data` is NULL, `len` must be zero.
+     */
     VECTOR(T *data, long len) : inner(data, len) {}
 
+    /**
+     * Transfers this vector's allocation and item count to another vector.
+     * @param another Destination vector, which must be a different, empty vector.
+     *
+     * @note After the transfer, this vector is empty and `another` owns the
+     * allocation. Any allocation previously owned by `another` would be lost.
+     */
     void move_to(VECTOR<T> *another) {
         another->inner.data = this->inner.data;
         another->inner.len = this->inner.len;
