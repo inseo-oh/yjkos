@@ -5,6 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <kernel/lib/vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -16,31 +17,29 @@ typedef struct {
 } HANDLE_SLOT;
 
 static const HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
-static HANDLE_SLOT *s_slots;
-static long s_slots_len;
+static krnl::VECTOR<HANDLE_SLOT> s_slots;
 
 static HANDLE_SLOT *get_empty_slot(void) {
     enter_critical_section();
     HANDLE_SLOT *res_slot;
-    HANDLE_SLOT *new_slots;
     HANDLE_SLOT *new_slot;
-    for (long i = 0; i < s_slots_len; i++) {
-        if (s_slots->type == EMPTY_OBJECT_TYPE) {
+    HANDLE_SLOT s;
+    RESULT res;
+    for (long i = 0; i < s_slots.len(); i++) {
+        if (s_slots[i].type == EMPTY_OBJECT_TYPE) {
             res_slot = &s_slots[i];
             goto out;
         }
     }
-    new_slots = static_cast<HANDLE_SLOT *>(krealloc_array(s_slots, sizeof(*new_slots), s_slots_len + 1));
-    if (new_slots == NULL) {
+    res = s_slots.push(&s);
+    if (res != RESULT_OK) {
         /* TODO: Try to find other usable slots before returning NULL */
         res_slot = NULL;
         goto out;
     }
-    s_slots = new_slots;
-    s_slots_len++;
-    new_slot = &s_slots[s_slots_len - 1];
+    new_slot = &s_slots[s_slots.len() - 1];
     new_slot->type = EMPTY_OBJECT_TYPE;
-    res_slot = &s_slots[s_slots_len - 1];
+    res_slot = &s_slots[s_slots.len() - 1];
 out:
     leave_critical_section();
     return res_slot;
@@ -48,7 +47,7 @@ out:
 static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *res_slot = NULL;
-    for (long i = 0; i < s_slots_len; i++) {
+    for (long i = 0; i < s_slots.len(); i++) {
         if (s_slots[i].handle == handle) {
             res_slot = &s_slots[i];
             break;
@@ -89,7 +88,7 @@ void *handles_get(HANDLE handle) {
 void handles_show(void) {
     enter_critical_section();
     tb_printf("# Handles information\n");
-    for (long i = 0; i < s_slots_len; i++) {
+    for (long i = 0; i < s_slots.len(); i++) {
         HANDLE_SLOT const *slot = &s_slots[i];
         tb_printf(
             "[Slot %ld] Handle %08lx, Data %08lx, Type %s\n",
