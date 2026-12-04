@@ -7,7 +7,7 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/mem.hh>
-#include <kernel/new.hh>
+#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>

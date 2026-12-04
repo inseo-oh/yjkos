@@ -6,7 +6,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
-#include <kernel/new.hh>
+#include <kernel/lib/new.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
 #include <stdint.h>

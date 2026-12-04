@@ -6,7 +6,7 @@
 #include "hal_ext.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/new.hh>
+#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>

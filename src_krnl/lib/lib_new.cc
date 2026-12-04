@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.hh>
-#include <kernel/new.hh>
+#include <kernel/lib/new.hh>
 #include <limits.h>
 #include <stddef.h>
 

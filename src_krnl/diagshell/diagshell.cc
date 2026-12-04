@@ -9,7 +9,7 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
-#include <kernel/new.hh>
+#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <toolbox.hh>
 
