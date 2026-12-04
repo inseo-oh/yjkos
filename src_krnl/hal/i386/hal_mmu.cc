@@ -319,17 +319,56 @@ void hal_i386_mmu_init(void) {
 
 /******************************************************************************/
 
+#define NEW_CR3_ADDRSPACE_SWITCHING_TEST
 typedef struct hal_addrspace {
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    ALLOCATED_PAGE_INFO pd_alloc;
+    bool is_user;
+#else
     uint32_t *pde_list;
     long pde_count;
+#endif
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    hal_addrspace() : pd_alloc(PHYS_PTR(0), 0), is_user(false) {
+    }
+#endif
 } HAL_ADDRSPACE;
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+static HAL_ADDRSPACE const *s_active_addrspace;
+#endif
 RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
     tb_assert(tb_is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     RESULT res;
     HAL_ADDRSPACE *self = new HAL_ADDRSPACE;
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
+    bool page_allocated = false;
+#endif
+    if (!self) {
+        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        goto fail;
+    }
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    res = pmm_malloc(&alloc_page_info, 1);
+    if (res != RESULT_OK) {
+        goto fail;
+    }
+    page_allocated = true;
+    uint32_t temp_pd[1024];
+    for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
+        temp_pd[pde_off] = is_user ? 0 : read_pde(pde_off);
+    }
+    for (int pde_off = HAL_I386_MMU_KERNEL_PDE_START; pde_off < HAL_I386_MMU_ENTRY_COUNT; pde_off++) {
+        temp_pd[pde_off] = read_pde(pde_off);
+    }
+    temp_pd[1023] = alloc_page_info.base.addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
+    pmemcpy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
+    self->pd_alloc = alloc_page_info;
+    self->is_user = is_user;
+#else
     uint32_t *pde_list = static_cast<uint32_t *>(kcalloc(sizeof(*pde_list), HAL_I386_MMU_KERNEL_PDE_START));
-    if (!self || !pde_list) {
+    if (!pde_list) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto fail;
     }
@@ -340,11 +379,19 @@ RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long 
             pde_list[pde_off] = read_pde(pde_off);
         }
     }
+#endif
+
     *addrspace_out = self;
     res = RESULT_OK;
     goto out;
 fail:
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    if (page_allocated) {
+        pmm_free(&alloc_page_info);
+    }
+#else
     kfree(pde_list);
+#endif
     delete self;
 out:
     return res;
@@ -353,16 +400,41 @@ void hal_mmu_delete_addrspace(HAL_ADDRSPACE *self) {
     if (self == NULL) {
         return;
     }
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    tb_assert(self != s_active_addrspace);
+    if (self->is_user) {
+        uint32_t pde_list[HAL_I386_MMU_KERNEL_PDE_START];
+        pmemcpy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
+        for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
+            uint32_t pde = pde_list[pde_off];
+            if (pde & HAL_I386_MMU_PDE_FLAG_P) {
+                ALLOCATED_PAGE_INFO page_table(PHYS_PTR(pde & ~0xfffu), 1);
+                pmm_free(&page_table);
+            }
+        }
+    }
+    pmm_free(&self->pd_alloc);
+#else
     kfree(self->pde_list);
+#endif
     delete self;
 }
 void hal_mmu_snapshot_current_to_addrspace(HAL_ADDRSPACE *self) {
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    (void)self;
+#else
     for (int pde_off = 0; pde_off < self->pde_count; pde_off++) {
         self->pde_list[pde_off] = read_pde(pde_off);
     }
+#endif
 }
 void hal_mmu_load_from_addrspace(HAL_ADDRSPACE const *self) {
+#ifdef NEW_CR3_ADDRSPACE_SWITCHING_TEST
+    hal_i386_load_cr3(self->pd_alloc.base.addr);
+    s_active_addrspace = self;
+#else
     for (int pde_off = 0; pde_off < self->pde_count; pde_off++) {
         write_pde(pde_off, self->pde_list[pde_off]);
     }
+#endif
 }

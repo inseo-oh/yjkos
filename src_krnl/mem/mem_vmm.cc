@@ -12,6 +12,9 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
+static VMM_ADDRSPACE *s_kernel_addrspace;
+static VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */
+
 static bool is_vmm_no_phys(PHYS_PTR ptr) {
     return ptr.addr == VMM_OBJECT_NO_PHYS.addr;
 }
@@ -140,8 +143,10 @@ void vmm_snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace) {
     hal_mmu_snapshot_current_to_addrspace(addrspace->hal_addrspace);
 }
 void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace) {
+    enter_critical_section();
     hal_mmu_load_from_addrspace(addrspace->hal_addrspace);
-    hal_flush_tlb();
+    s_current_user_addrspace = addrspace;
+    leave_critical_section();
 }
 static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     VMM_OBJECT *new_obj = new VMM_OBJECT;
@@ -209,9 +214,6 @@ static UNCOMMITTED_OBJECT *find_object_in_uncommitted(VMM_ADDRSPACE *addrspace, 
 
 /******************************************************************************/
 
-static VMM_ADDRSPACE *s_kernel_addrspace;
-static VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */
-
 VMM_ADDRSPACE *vmm_kernel_addrspace(void) {
     enter_critical_section();
     if (s_kernel_addrspace == NULL) {
@@ -233,7 +235,6 @@ void vmm_switch_to_user_addrspace(VMM_ADDRSPACE *addrspace) {
         hal_mmu_snapshot_current_to_addrspace(s_current_user_addrspace->hal_addrspace);
     }
     hal_mmu_load_from_addrspace(addrspace->hal_addrspace);
-    hal_flush_tlb();
     s_current_user_addrspace = addrspace;
     leave_critical_section();
 }
@@ -394,25 +395,40 @@ void vmm_free(VMM_OBJECT *object) {
         return;
     }
     enter_critical_section();
-    // Remove from uncommitted memory list =====================================
     UNCOMMITTED_OBJECT *uobject = find_object_in_uncommitted(object->addrspace, (uintptr_t)object->base);
-    if (uobject != NULL) {
-        object->addrspace->uncommitted_objects.remove_by_item(uobject);
-        delete_uncommited_object(uobject);
-    }
-    // Free committed physical pages and unmap it ==============================
-    void *ptr = object->base;
-    while ((uintptr_t)ptr <= (uintptr_t)object->base + object->size - 1) {
+
+    VMM_ADDRSPACE *old_addrspace = s_current_user_addrspace;
+    bool switched_addrspace = false;
+    long page_count = object->size / hal_mmu_page_size;
+    for (long page_index = 0; page_index < page_count; page_index++) {
+        if (uobject != NULL && is_page_uncommitted(uobject, page_index)) {
+            continue;
+        }
+        if (old_addrspace == NULL) {
+            old_addrspace = vmm_kernel_addrspace();
+        }
+        if (!switched_addrspace && object->addrspace != old_addrspace) {
+            vmm_switch_to_user_addrspace(object->addrspace);
+            switched_addrspace = true;
+        }
+
+        void *ptr = (void *)((uintptr_t)object->base + (page_index * hal_mmu_page_size));
         PHYS_PTR phys_ptr = 0;
         RESULT res = hal_mmu_virtual_to_physical(&phys_ptr, ptr);
+        tb_assert(res == RESULT_OK);
+        res = hal_mmu_unmap(ptr, 1);
         tb_assert(res == RESULT_OK);
         if (is_vmm_no_phys(object->phys_base)) {
             ALLOCATED_PAGE_INFO info(phys_ptr, 1);
             pmm_free(&info);
         }
-        res = hal_mmu_unmap(ptr, 1);
-        tb_assert(res == RESULT_OK);
-        ptr = (void *)((uintptr_t)ptr + hal_mmu_page_size);
+    }
+    if (uobject != NULL) {
+        object->addrspace->uncommitted_objects.remove_by_item(uobject);
+        delete_uncommited_object(uobject);
+    }
+    if (switched_addrspace) {
+        vmm_switch_to_user_addrspace(old_addrspace);
     }
     // Return object back to the tree
     add_avail_object(object->addrspace, object);
