@@ -198,9 +198,9 @@ uint32_t hal_i386_read_cr0(void) {
     return cr0;
 }
 uint32_t hal_i386_read_cr2(void) {
-    uint32_t cr0;
-    __asm__ volatile("mov %%cr2, %%eax" : "=a"(cr0));
-    return cr0;
+    uint32_t cr2;
+    __asm__ volatile("mov %%cr2, %%eax" : "=a"(cr2));
+    return cr2;
 }
 void hal_i386_load_cr3(uint32_t cr3) {
     __asm__ volatile("mov %%eax, %%cr3" ::"a"(cr3));
