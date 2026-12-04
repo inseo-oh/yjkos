@@ -112,3 +112,26 @@ void *u_vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base
     }
     return (void *)((uintptr_t)(*ptr_out) + offset);
 }
+
+/*******************************************************************************
+ * I/O ports
+ ******************************************************************************/
+
+void u_io_out8(uint16_t port, uint8_t value) {
+    syscall2(SYSCALL_IO_OUT8, port, value);
+}
+void u_io_out16(uint16_t port, uint16_t value) {
+    syscall2(SYSCALL_IO_OUT16, port, value);
+}
+void u_io_out32(uint16_t port, uint32_t value) {
+    syscall2(SYSCALL_IO_OUT32, port, value);
+}
+uint8_t u_io_in8(uint16_t port) {
+    return (uint8_t)syscall1(SYSCALL_IO_IN8, port);
+}
+uint16_t u_io_in16(uint16_t port) {
+    return (uint16_t)syscall1(SYSCALL_IO_IN16, port);
+}
+uint32_t u_io_in32(uint16_t port) {
+    return syscall1(SYSCALL_IO_IN32, port);
+}

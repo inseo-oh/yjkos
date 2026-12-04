@@ -94,6 +94,58 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
         } else {
             tb_printf("syscall: SYSCALL_VMM_FREE: %p does not match any VM object\n", ptr);
         }
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_OUT8(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_OUT8: {
+        hal_io_out8(input.args[0], input.args[1]);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_OUT16(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_OUT16: {
+        hal_io_out16(input.args[0], input.args[1]);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_OUT32(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_OUT32: {
+        hal_io_out32(input.args[0], input.args[1]);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_IN8(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_IN8: {
+        uint8_t res = hal_io_in8(input.args[0]);
+        hal_syscall_prepare_return(frame, res);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_IN16(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_IN16: {
+        uint16_t res = hal_io_in16(input.args[0]);
+        hal_syscall_prepare_return(frame, res);
+        break;
+    }
+
+    /***************************************************************************
+     * SYSCALL_IO_IN32(port, data)
+     **************************************************************************/
+    case SYSCALL_IO_IN32: {
+        uint32_t res = hal_io_in32(input.args[0]);
+        hal_syscall_prepare_return(frame, res);
+        break;
     }
     }
 }

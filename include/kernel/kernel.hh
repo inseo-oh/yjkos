@@ -276,6 +276,18 @@ void pmemcpy(PHYS_PTR dest, PHYS_PTR src, long len);
 #define SYSCALL_VMM_ALLOC_OBJECT_AT 0x02
 /** System call that frees a virtual memory object. */
 #define SYSCALL_VMM_FREE 0x03
+/** System call that writes 8-bit value to an I/O port */
+#define SYSCALL_IO_OUT8 0x04
+/** System call that writes 16-bit value to an I/O port */
+#define SYSCALL_IO_OUT16 0x05
+/** System call that writes 32-bit value to an I/O port */
+#define SYSCALL_IO_OUT32 0x06
+/** System call that reads 8-bit value from an I/O port */
+#define SYSCALL_IO_IN8 0x07
+/** System call that reads 16-bit value from an I/O port */
+#define SYSCALL_IO_IN16 0x08
+/** System call that reads 32-bit value from an I/O port */
+#define SYSCALL_IO_IN32 0x09
 
 /** Input values decoded from a system call trap frame. */
 typedef struct {
