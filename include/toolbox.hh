@@ -18,16 +18,23 @@
 extern "C" {
 #endif
 
+/** Restricts a pointer parameter to non-overlapping memory. */
 #define TB_RESTRICT __restrict__
+/** Returns the alignment requirement of `type`. */
 #define TB_ALIGNOF(type) __alignof__(type)
 
 #undef printf
 /** Prints formatted text. */
 #define tb_printf printf_
 
+/** Union type aligned to 16 bytes for maximally aligned heap storage. */
 union TB_MAX_ALIGN {
-    char dummy;
-} __attribute__((aligned(16)));
+    char dummy; /**< Storage used to give the union a size. */
+}
+#ifndef DOXYGEN
+__attribute__((aligned(16)))
+#endif
+;
 
 /* assert *********************************************************************/
 

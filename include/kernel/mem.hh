@@ -19,6 +19,11 @@ struct ALLOCATED_PAGE_INFO {
     PHYS_PTR base;   /**< Base physical address of the allocation. */
     long page_count; /**< Number of pages in the allocation. */
 
+    /**
+     * Describes a physical allocation.
+     * @param base Base physical address.
+     * @param page_count Number of allocated pages.
+     */
     ALLOCATED_PAGE_INFO(PHYS_PTR base, long page_count) : base(base), page_count(page_count) {}
 };
 

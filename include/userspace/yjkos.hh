@@ -118,17 +118,41 @@ void *u_vmm_map_unaligned(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP
  */
 void *u_vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
 
-/** Writes an 8-bit value to an I/O port. */
+/**
+ * Writes an 8-bit value to an I/O port.
+ * @param port Port number.
+ * @param value Value to write.
+ */
 void u_io_out8(uint16_t port, uint8_t value);
-/** Writes a 16-bit value to an I/O port. */
+/**
+ * Writes a 16-bit value to an I/O port.
+ * @param port Port number.
+ * @param value Value to write.
+ */
 void u_io_out16(uint16_t port, uint16_t value);
-/** Writes a 32-bit value to an I/O port. */
+/**
+ * Writes a 32-bit value to an I/O port.
+ * @param port Port number.
+ * @param value Value to write.
+ */
 void u_io_out32(uint16_t port, uint32_t value);
-/** Reads an 8-bit value from an I/O port. */
+/**
+ * Reads an 8-bit value from an I/O port.
+ * @param port Port number.
+ * @return Value read from the port.
+ */
 uint8_t u_io_in8(uint16_t port);
-/** Reads a 16-bit value from an I/O port. */
+/**
+ * Reads a 16-bit value from an I/O port.
+ * @param port Port number.
+ * @return Value read from the port.
+ */
 uint16_t u_io_in16(uint16_t port);
-/** Reads a 32-bit value from an I/O port. */
+/**
+ * Reads a 32-bit value from an I/O port.
+ * @param port Port number.
+ * @return Value read from the port.
+ */
 uint32_t u_io_in32(uint16_t port);
 
 /* term ***********************************************************************/

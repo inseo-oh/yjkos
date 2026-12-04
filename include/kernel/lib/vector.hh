@@ -12,6 +12,7 @@
 
 namespace krnl {
 
+/** @cond INTERNAL */
 namespace detail {
 
 struct VECTOR {
@@ -34,6 +35,7 @@ private:
 };
 
 } /* namespace detail */
+/** @endcond */
 
 /**
  * Dynamically sized array of `T` items allocated from the kernel heap.
@@ -48,7 +50,7 @@ private:
  */
 template <typename T>
 struct VECTOR {
-    detail::VECTOR inner;
+    detail::VECTOR inner; /**< Type-erased storage owned by this vector. */
 
     /** Creates an empty vector. */
     VECTOR() {}
@@ -94,13 +96,17 @@ struct VECTOR {
         return this->inner.insert(ptr, insert_idx, sizeof(T));
     }
 
-    /** Removes the item at `index`. `index` must be in `[0, len())`. */
+    /**
+     * Removes the item at `index`.
+     * @param index Item index in `[0, len())`.
+     */
     void remove_by_index(long index) {
         return this->inner.remove_by_index(index, sizeof(T));
     }
 
     /**
      * Removes the item pointed to by `ptr`.
+     * @param ptr Address of the item to remove.
      * @note `ptr` must point to an item currently stored in this vector.
      */
     void remove_by_item(T *ptr) {
@@ -121,22 +127,34 @@ struct VECTOR {
         return this->inner.pop(sizeof(T));
     }
 
-    /** Returns the item at `index`. `index` must be in `[0, len())`. */
+    /**
+     * Returns the item at `index`.
+     * @param index Item index in `[0, len())`.
+     * @return Mutable reference to the item.
+     */
     T &operator[](long index) {
         return ((T *)this->inner.data)[index];
     }
 
-    /** Returns the item at `index`. `index` must be in `[0, len())`. */
+    /**
+     * Returns the item at `index`.
+     * @param index Item index in `[0, len())`.
+     * @return Read-only reference to the item.
+     */
     T const &operator[](long index) const {
         return ((T *)this->inner.data)[index];
     }
 
-    /** Returns the number of items in the vector. */
+    /**
+     * @return Number of items in the vector.
+     */
     long len() const {
         return this->inner.len;
     }
 
-    /** Returns the number of items that fit without reallocating. */
+    /**
+     * @return Number of items that fit without reallocating.
+     */
     long capacity() const {
         return this->inner.capacity;
     }

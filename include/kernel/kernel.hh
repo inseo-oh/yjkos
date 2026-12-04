@@ -17,6 +17,10 @@
 struct PHYS_PTR {
     uintptr_t addr; /**< Physical address in bytes. */
 
+    /**
+     * Creates a physical address from its byte address.
+     * @param addr Physical address in bytes.
+     */
     PHYS_PTR(uintptr_t addr) : addr(addr) {}
 };
 
@@ -174,7 +178,7 @@ void handles_show(void);
 
 /** Permissions and caching options for a virtual memory mapping. */
 typedef enum {
-    VMM_MAP_FLAG_NONE = 0,
+    VMM_MAP_FLAG_NONE = 0,       /**< Use the default mapping permissions and caching behavior. */
     VMM_MAP_FLAG_WRITE = 1 << 0, /**< Allow writes to the mapped pages. */
     VMM_MAP_FLAG_USER = 1 << 1   /**< Allow access from user mode. */
 } VMM_MAP_FLAGS;

@@ -19,7 +19,7 @@ typedef struct {
 
 /** Owns the strings passed as arguments to a diagnostic command. */
 struct ARG_LIST {
-    krnl::VECTOR<char *> values;
+    krnl::VECTOR<char *> values; /**< Owned argument strings, in command-line order. */
 
     ARG_LIST();
     ~ARG_LIST();
@@ -32,10 +32,14 @@ struct ARG_LIST {
      */
     RESULT append_owned(char *value);
 
-    /** Returns the argument at `index`. `index` must be in `[0, len())`. */
+    /**
+     * Returns the argument at `index`.
+     * @param index Argument index in `[0, len())`.
+     * @return The argument string at that index.
+     */
     char *operator[](long index) const;
 
-    /** Returns the number of arguments. */
+    /** @return Number of arguments in the list. */
     long len() const;
 
 private:
@@ -71,7 +75,9 @@ typedef struct {
      * @return RESULT_OK on success; otherwise, an error code.
      *         When no argument is expected at `arg_index`, sets `*param_out` to NULL.
      */
+    // clang-format off
     RESULT (*parameter)(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index);
+    // clang-format on
 
     /**
      * Executes the command.
