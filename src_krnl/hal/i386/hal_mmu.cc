@@ -330,7 +330,7 @@ RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long 
     tb_assert(tb_is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     RESULT res;
-    HAL_ADDRSPACE *self = new HAL_ADDRSPACE;
+    HAL_ADDRSPACE *self = new (NOTHROW) HAL_ADDRSPACE;
     ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
     bool page_allocated = false;
     if (!self) {

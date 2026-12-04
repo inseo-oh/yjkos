@@ -56,7 +56,7 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
         }
     }
     tb_assert(insert_after == NULL || insert_idx != -1);
-    QUEUE *queue = new QUEUE();
+    QUEUE *queue = new (NOTHROW) QUEUE();
     if (queue == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;

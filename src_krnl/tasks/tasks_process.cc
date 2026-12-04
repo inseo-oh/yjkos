@@ -32,7 +32,7 @@ RESULT process_create(PROCESS **process_out, bool is_user) {
     } else {
         addrspace = vmm_kernel_addrspace();
     }
-    process = new PROCESS;
+    process = new (NOTHROW) PROCESS;
     if (process == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;

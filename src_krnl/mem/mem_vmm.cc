@@ -19,7 +19,7 @@ static bool is_vmm_no_phys(PHYS_PTR ptr) {
     return ptr.addr == VMM_OBJECT_NO_PHYS.addr;
 }
 static RESULT create_object(VMM_OBJECT **object_out, PHYS_PTR phys_base, VMM_ADDRSPACE *addrspace, void *start, long size, VMM_MAP_FLAGS flags) {
-    VMM_OBJECT *object = new VMM_OBJECT;
+    VMM_OBJECT *object = new (NOTHROW) VMM_OBJECT;
     if (object == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
@@ -62,7 +62,7 @@ static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJ
     }
     TB_BITMAP bitmap = {bitmap_data, word_count};
     tb_bitmap_set_bits(&bitmap, 0, page_count);
-    UNCOMMITTED_OBJECT *uobject = new UNCOMMITTED_OBJECT;
+    UNCOMMITTED_OBJECT *uobject = new (NOTHROW) UNCOMMITTED_OBJECT;
     if (uobject == NULL) {
         kfree(bitmap_data);
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -105,7 +105,7 @@ RESULT vmm_create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size
     if (res != RESULT_OK) {
         goto out;
     }
-    addrspace = new VMM_ADDRSPACE();
+    addrspace = new (NOTHROW) VMM_ADDRSPACE();
     if (addrspace == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -149,7 +149,7 @@ void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace) {
     leave_critical_section();
 }
 static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
-    VMM_OBJECT *new_obj = new VMM_OBJECT;
+    VMM_OBJECT *new_obj = new (NOTHROW) VMM_OBJECT;
     tb_assert(new_obj != NULL); /* TODO: Handle errors */
     *new_obj = *object;
     *out = new_obj;

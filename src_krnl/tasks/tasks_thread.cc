@@ -36,7 +36,7 @@ RESULT thread_create(THREAD **thread_out, PROCESS *process, long init_stack_size
     if (res != RESULT_OK) {
         goto out;
     }
-    thread = new THREAD;
+    thread = new (NOTHROW) THREAD;
     if (thread == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;

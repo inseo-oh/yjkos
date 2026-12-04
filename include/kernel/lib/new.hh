@@ -9,8 +9,12 @@
 #define YJKERNEL_KERNEL_NEW_H__
 #include <stddef.h>
 
-void *operator new(size_t size) throw();
+struct NOTHROW_T {};
+extern NOTHROW_T const NOTHROW;
+
+void *operator new(size_t size, NOTHROW_T const &) throw();
 void operator delete(void *ptr) throw();
+void operator delete(void *ptr, NOTHROW_T const &) throw();
 
 inline void *operator new(size_t, void *storage) throw() {
     return storage;

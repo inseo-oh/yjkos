@@ -53,7 +53,7 @@ static void exit_callback(void) {
 }
 
 RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
-    HAL_THREAD *thread = new HAL_THREAD;
+    HAL_THREAD *thread = new (NOTHROW) HAL_THREAD;
     if (thread == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }

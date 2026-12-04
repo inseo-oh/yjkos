@@ -42,7 +42,7 @@ static void keyword_parameter_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *
     res.move_to(sugg_out);
 }
 RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len) {
-    KEYWORD_PARAMETER *param = new KEYWORD_PARAMETER;
+    KEYWORD_PARAMETER *param = new (NOTHROW) KEYWORD_PARAMETER;
     if (param == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
