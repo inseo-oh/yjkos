@@ -208,5 +208,11 @@ uint32_t hal_i386_read_cr0(void);
 /** @return Current CR2 register value, which contains the faulting linear address after a page fault. */
 uint32_t hal_i386_read_cr2(void);
 
+/**
+ * Loads new value to CR3 register.
+ * @param cr3 New CR3 value.
+ */
+void hal_i386_load_cr3(uint32_t cr3);
+
 #endif
 #endif
