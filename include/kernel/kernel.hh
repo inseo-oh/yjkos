@@ -35,6 +35,7 @@ typedef enum {
     RESULT_ERR_NOT_ENOUGH_MEMORY = 0xc000005,  /**< Insufficient memory is available. */
     RESULT_ERR_INVALID_EXECUTABLE = 0xc000006, /**< The executable image is invalid. */
     RESULT_ERR_ILLEGAL_POINTER = 0xc000007,    /**< The pointer value is invalid. */
+    RESULT_EOF = 0xc0000008,                   /**< End of input or data was reached. */
 
     RESULT_ERR_DSH_INVALID_NAME_OR_ARGS = 0xcc00001, /**< The command name or its operands are not recognized. */
     RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002     /**< The command name or an operand is ambiguous. */
