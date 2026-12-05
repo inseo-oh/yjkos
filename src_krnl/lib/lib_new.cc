@@ -17,10 +17,25 @@ void *operator new(size_t size, NOTHROW_T const &) throw() {
     return kmalloc((long)size);
 }
 
+void *operator new[](size_t size, NOTHROW_T const &) throw() {
+    if (size > (size_t)LONG_MAX) {
+        return NULL;
+    }
+    return kmalloc((long)size);
+}
+
 void operator delete(void *ptr, NOTHROW_T const &) throw() {
     kfree(ptr);
 }
 
 void operator delete(void *ptr) throw() {
+    kfree(ptr);
+}
+
+void operator delete[](void *ptr, NOTHROW_T const &) throw() {
+    kfree(ptr);
+}
+
+void operator delete[](void *ptr) throw() {
     kfree(ptr);
 }
