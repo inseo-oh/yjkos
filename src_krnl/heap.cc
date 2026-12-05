@@ -10,7 +10,6 @@ static TB_HEAP s_heap;
 
 static uint8_t s_initial_heap[1024 * 1024 * 2];
 static bool s_initialized = false;
-NOTHROW_T const NOTHROW = NOTHROW_T();
 
 static void init(void) {
     enter_critical_section();

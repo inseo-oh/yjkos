@@ -8,7 +8,6 @@
 
 static TB_HEAP s_heap;
 static bool s_initialized = false;
-NOTHROW_T const NOTHROW = NOTHROW_T();
 
 static void init(void) {
     tb_assert(!s_initialized);
