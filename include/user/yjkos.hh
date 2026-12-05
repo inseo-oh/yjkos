@@ -18,6 +18,14 @@ uint64_t u_page_size(void);
 /* kapi ************************************************************************/
 
 /**
+ * Reads the system time since boot in milliseconds.
+ * The syscall currently returns only the low 32 bits of the kernel's 64-bit
+ * tick count, so the value wraps after 2^32 milliseconds.
+ * @return Milliseconds since boot, truncated to 32 bits.
+ */
+uint32_t u_ticktime_load(void);
+
+/**
  * Allocates a virtual memory object backed by physical memory.
  * Pages are mapped when first accessed.
  * @param ptr_out Output parameter that receives the object's base address.

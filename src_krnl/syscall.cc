@@ -147,6 +147,15 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
         hal_syscall_prepare_return(frame, res);
         break;
     }
+
+    /***************************************************************************
+     * SYSCALL_GET_TICKTIME()
+     **************************************************************************/
+    case SYSCALL_GET_TICKTIME: {
+        uint32_t res = ticktime_load(); /* TODO: Deal with 64-bit number */
+        hal_syscall_prepare_return(frame, res);
+        break;
+    }
     }
 }
 

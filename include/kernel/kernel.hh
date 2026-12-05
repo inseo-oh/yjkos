@@ -301,6 +301,8 @@ void pmemcpy(PHYS_PTR dest, PHYS_PTR src, long len);
 #define SYSCALL_IO_IN16 0x08
 /** System call that reads 32-bit value from an I/O port */
 #define SYSCALL_IO_IN32 0x09
+/** System call that reads the system time in milliseconds. */
+#define SYSCALL_GET_TICKTIME 0x10
 
 /** Input values decoded from a system call trap frame. */
 typedef struct {
