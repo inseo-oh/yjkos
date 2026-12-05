@@ -69,6 +69,8 @@ char const *kstrerror(RESULT result) {
         return "The executable image is invalid";
     case RESULT_ERR_ILLEGAL_POINTER:
         return "The pointer value is invalid";
+    case RESULT_EOF:
+        return "End of input or data was reached";
     case RESULT_ERR_DSH_INVALID_NAME_OR_ARGS:
         return "The command name or its operands are not recognized";
     case RESULT_ERR_DSH_AMBIGUOUS_COMMAND:
