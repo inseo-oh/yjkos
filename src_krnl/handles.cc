@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -24,7 +24,7 @@ typedef struct {
 #define HANDLE_SLOT_LIMIT 0xffffL
 
 static const HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
-static krnl::VECTOR<HANDLE_SLOT> s_slots;
+static tb::VECTOR<HANDLE_SLOT> s_slots;
 
 static HANDLE make_handle(long slot_index, uint32_t generation) {
     uint32_t encoded_index = static_cast<uint32_t>(slot_index) + 1;

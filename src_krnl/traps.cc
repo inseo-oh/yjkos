@@ -5,14 +5,14 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
 
 typedef struct {
-    krnl::VECTOR<TRAP_CALLBACK *> callbacks;
+    tb::VECTOR<TRAP_CALLBACK *> callbacks;
 } TRAP_ENTRY;
 
 static TRAP_ENTRY s_traps[YJKERNEL_ARCH_TRAP_COUNT];

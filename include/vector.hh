@@ -5,12 +5,12 @@
  */
 
 /** @file */
-#ifndef YJKERNEL_KERNEL_LIB_VECTOR_H__
-#define YJKERNEL_KERNEL_LIB_VECTOR_H__
+#ifndef VECTOR_H__
+#define VECTOR_H__
 #include <kernel/kernel.hh>
 #include <stddef.h>
 
-namespace krnl {
+namespace tb {
 
 /** @cond INTERNAL */
 namespace detail {
@@ -164,6 +164,6 @@ private:
     VECTOR &operator=(VECTOR const &);
 };
 
-} /* namespace krnl */
+} /* namespace tb */
 
 #endif

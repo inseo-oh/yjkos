@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -226,7 +226,7 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
 
 /******************************************************************************/
 
-static krnl::VECTOR<PAGE_POOL> s_pools;
+static tb::VECTOR<PAGE_POOL> s_pools;
 
 RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
     enter_critical_section();

@@ -5,7 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <kernel/mem.hh>
 #include <kernel/tasks.hh>
 #include <new.hh>
@@ -28,7 +28,7 @@ struct QUEUE {
     /* Lower value -> Higher priority (similar to UNIX niceness) */
     long priority;
     long opportunities;
-    krnl::VECTOR<THREAD *> threads; /* Non-owning reference */
+    tb::VECTOR<THREAD *> threads; /* Non-owning reference */
 
     QUEUE() : priority(0), opportunities(0), threads() {}
 };
@@ -37,10 +37,10 @@ struct QUEUE {
 
 #define KERNEL_PROCESS_PRIORITY 20
 
-static krnl::VECTOR<QUEUE *> s_queues;
+static tb::VECTOR<QUEUE *> s_queues;
 static QUEUE *s_current_queue; /* Non-owning reference */
 static THREAD *s_running_thread;
-static krnl::VECTOR<THREAD *> s_mutex_wait_threads; /* Non-owning reference */
+static tb::VECTOR<THREAD *> s_mutex_wait_threads; /* Non-owning reference */
 static PROCESS *s_kernel_process;
 static bool s_first_queue_logged;
 
@@ -318,7 +318,7 @@ void sched_init_initial_process(void) {
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
-static void show_process(PROCESS *process, krnl::VECTOR<THREAD *> const &threads) {
+static void show_process(PROCESS *process, tb::VECTOR<THREAD *> const &threads) {
     tb_printf(
         "|-+ Process %08lx [Addrspace %08lx, Priority %ld, RefCount %ld, Type %s]\n",
         (long)(uintptr_t)process,
@@ -390,7 +390,7 @@ void sched_show(void) {
     tb_printf("2. Running process\n");
 
     THREAD *running_thread = s_running_thread;
-    krnl::VECTOR<THREAD *> running_threads;
+    tb::VECTOR<THREAD *> running_threads;
     RESULT res = running_threads.push(&running_thread);
     tb_assert(res == RESULT_OK);
     show_process(running_thread->process, running_threads);

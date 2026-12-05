@@ -4,20 +4,20 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
 
-krnl::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}
-krnl::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len), capacity(len) {
+tb::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}
+tb::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len), capacity(len) {
 }
-krnl::detail::VECTOR::~VECTOR() {
+tb::detail::VECTOR::~VECTOR() {
     ::operator delete[](this->data);
 }
 
-RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
+RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
     tb_assert(ptr != NULL);
     tb_assert(0 <= insert_index && insert_index <= this->len);
     tb_assert(0 < item_size);
@@ -63,7 +63,7 @@ RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size
     return RESULT_OK;
 }
 
-void krnl::detail::VECTOR::remove_by_index(long index, long item_size) {
+void tb::detail::VECTOR::remove_by_index(long index, long item_size) {
     tb_assert(0 <= index && index < this->len);
     for (long i = index + 1; i < this->len; i++) {
         long src_pos = i * item_size;
@@ -72,7 +72,7 @@ void krnl::detail::VECTOR::remove_by_index(long index, long item_size) {
     }
     this->len--;
 }
-void krnl::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
+void tb::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
     tb_assert(0 < item_size);
     tb_assert(0 < this->len);
     tb_assert(this->data != NULL);
@@ -89,11 +89,11 @@ void krnl::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
 
     this->remove_by_index((long)item_idx, item_size);
 }
-RESULT krnl::detail::VECTOR::push(void *ptr, long item_size) {
+RESULT tb::detail::VECTOR::push(void *ptr, long item_size) {
     tb_assert(ptr != NULL);
     return this->insert(ptr, this->len, item_size);
 }
-void krnl::detail::VECTOR::pop(long item_size) {
+void tb::detail::VECTOR::pop(long item_size) {
     tb_assert(0 < this->len);
     return this->remove_by_index(this->len - 1, item_size);
 }

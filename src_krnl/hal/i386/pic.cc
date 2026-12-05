@@ -6,7 +6,7 @@
 #include "internal.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -87,7 +87,7 @@ void hal_i386_pic_unmask_irq(int irq) {
 }
 
 typedef struct {
-    krnl::VECTOR<HAL_I386_IRQ_HANDLER *> handlers;
+    tb::VECTOR<HAL_I386_IRQ_HANDLER *> handlers;
 } IRQ_CONTEXT;
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];

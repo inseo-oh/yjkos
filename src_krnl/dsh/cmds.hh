@@ -9,7 +9,7 @@
 #define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
 #include <kernel/diagsh.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/vector.hh>
+#include <vector.hh>
 
 /** A value and help text shown as a command-completion suggestion. */
 typedef struct {
@@ -19,7 +19,7 @@ typedef struct {
 
 /** Owns the strings passed as arguments to a diagnostic command. */
 struct ARG_LIST {
-    krnl::VECTOR<char *> values; /**< Owned argument strings, in command-line order. */
+    tb::VECTOR<char *> values; /**< Owned argument strings, in command-line order. */
 
     ARG_LIST();
     ~ARG_LIST();
@@ -59,7 +59,7 @@ typedef struct {
      *
      * @note The callback allocates the suggestion array and each `value` string. The caller frees them.
      */
-    void (*choices)(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_);
+    void (*choices)(tb::VECTOR<SUGGESTION> *sugg_out, void *self_);
 } COMPLETABLE_HEADER;
 
 /** Describes a diagnostic shell command and its arguments. */
