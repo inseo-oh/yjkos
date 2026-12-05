@@ -22,42 +22,21 @@ static void init(void) {
     s_initialized = true;
 }
 
-static void *do_alloc(size_t size) {
+extern "C" void *tb_malloc(size_t size) {
     if (size > (size_t)LONG_MAX) {
         return NULL;
     }
     if (!s_initialized) {
         init();
     }
+    if (size == 0) {
+        size = 1;
+    }
     return tb_heap_alloc(&s_heap, (long)size);
 }
 
-static void do_free(void *ptr) {
+extern "C" void tb_free(void *ptr) {
     if (ptr != NULL) {
         tb_heap_free(&s_heap, ptr);
     }
-}
-
-void *operator new(size_t size, NOTHROW_T const &) throw() {
-    return do_alloc(size);
-}
-
-void *operator new[](size_t size, NOTHROW_T const &) throw() {
-    return do_alloc(size);
-}
-
-void operator delete(void *ptr) throw() {
-    do_free(ptr);
-}
-
-void operator delete[](void *ptr) throw() {
-    do_free(ptr);
-}
-
-void operator delete(void *ptr, NOTHROW_T const &) throw() {
-    do_free(ptr);
-}
-
-void operator delete[](void *ptr, NOTHROW_T const &) throw() {
-    do_free(ptr);
 }

@@ -22,7 +22,7 @@ static void init(void) {
     leave_critical_section();
 }
 
-static void *heap_alloc(size_t size) {
+extern "C" void *tb_malloc(size_t size) {
     if (size > (size_t)LONG_MAX) {
         return NULL;
     }
@@ -38,7 +38,7 @@ static void *heap_alloc(size_t size) {
     return res;
 }
 
-static void heap_free(void *ptr) {
+extern "C" void tb_free(void *ptr) {
     if (ptr == NULL) {
         return;
     }
@@ -47,29 +47,6 @@ static void heap_free(void *ptr) {
     leave_critical_section();
 }
 
-void *operator new(size_t size, NOTHROW_T const &) throw() {
-    return heap_alloc(size);
-}
-
-void *operator new[](size_t size, NOTHROW_T const &) throw() {
-    return heap_alloc(size);
-}
-
-void operator delete(void *ptr) throw() {
-    heap_free(ptr);
-}
-
-void operator delete[](void *ptr) throw() {
-    heap_free(ptr);
-}
-
-void operator delete(void *ptr, NOTHROW_T const &) throw() {
-    heap_free(ptr);
-}
-
-void operator delete[](void *ptr, NOTHROW_T const &) throw() {
-    heap_free(ptr);
-}
 RESULT kernel_heap_expand(void) {
     enter_critical_section();
     long tb_heap_size = pmm_get_total_mem_size(); /* TODO: Limit to certain size */
