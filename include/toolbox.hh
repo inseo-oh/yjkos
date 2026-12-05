@@ -431,6 +431,13 @@ void tb_memcpy32(void *TB_RESTRICT s1, const void *TB_RESTRICT s2, size_t n);
  */
 int tb_memcmp(char const *s1, char const *s2, size_t n);
 
+/**
+ * Allocates and returns a copy of a null-terminated string.
+ * @param s String to copy. It must be null-terminated.
+ * @return Pointer to the copy, or NULL if allocation fails. Release it with `delete[]`.
+ */
+char *tb_strdup(char const *s);
+
 #ifdef __cplusplus
 }
 #endif

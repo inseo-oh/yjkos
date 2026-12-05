@@ -13,6 +13,10 @@ C_SRCS        += $(shell find $(PROJECTDIR)/src_tbox -name '*.c' | sed 's/^.\///
 C_OBJ_NAMES    = $(patsubst %.c, %.o, $(C_SRCS))
 CXX_SRCS      := $(shell find . -name '*.cc' | sed 's/^.\///')
 CXX_SRCS      += $(shell find $(PROJECTDIR)/src_tbox -name '*.cc' | sed 's/^.\///')
+# The bootloader does not provide heap allocation hooks.
+ifeq ($(TYPE),boot1)
+CXX_SRCS      := $(filter-out %/new.cc,$(CXX_SRCS))
+endif
 CXX_OBJ_NAMES  = $(patsubst %.cc, %.o, $(CXX_SRCS))
 ASM_SRCS      := $(shell find . -name '*.S' | sed 's/^.\///')
 ASM_OBJ_NAMES  = $(patsubst %.S, %.o, $(ASM_SRCS))

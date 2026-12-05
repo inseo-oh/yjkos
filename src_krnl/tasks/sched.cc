@@ -5,10 +5,10 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
 #include <kernel/mem.hh>
 #include <kernel/tasks.hh>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>

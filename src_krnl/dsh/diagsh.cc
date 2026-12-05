@@ -7,8 +7,8 @@
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
+#include <new.hh>
 #include <stddef.h>
 #include <toolbox.hh>
 
@@ -33,7 +33,7 @@ static void keyword_parameter_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *
         sugg_len = 0;
     } else {
         for (long i = 0; i < self->keywords_len; i++) {
-            sugg[i].value = kstrdup(self->keywords[i].name);
+            sugg[i].value = tb_strdup(self->keywords[i].name);
             sugg[i].help = self->keywords[i].help;
         }
     }
@@ -68,7 +68,7 @@ static void command_name_completion_choices(krnl::VECTOR<SUGGESTION> *sugg_out, 
         sugg_len = 0;
     } else {
         for (long i = 0; i < self->commands_len; i++) {
-            sugg[i].value = kstrdup(self->commands[i]->name);
+            sugg[i].value = tb_strdup(self->commands[i]->name);
             sugg[i].help = self->commands[i]->help;
         }
     }

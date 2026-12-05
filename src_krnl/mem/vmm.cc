@@ -5,8 +5,8 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib.hh>
 #include <kernel/mem.hh>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
