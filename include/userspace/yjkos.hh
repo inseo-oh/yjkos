@@ -169,48 +169,4 @@ void term_write(char const *str);
 /** Displays any buffered terminal output. */
 void term_flush(void);
 
-/* umalloc ********************************************************************/
-
-/**
- * Allocates a zero-initialized block of userspace memory.
- * @param size Number of bytes to allocate.
- * @return Pointer to the block, or NULL if `size` is zero or allocation fails.
- */
-void *umalloc(long size);
-
-/**
- * Frees a block allocated by umalloc or a related allocation function. A NULL pointer is ignored.
- * @param ptr Block to free.
- */
-void ufree(void *ptr);
-
-/**
- * Changes the size of a userspace allocation.
- * @param ptr Block to resize, or NULL to allocate a new block.
- * @param new_size New size in bytes.
- * @note On success, use the returned pointer to access the resized block.
- *       On failure, the original block remains allocated and unchanged.
- * @return Pointer to the resized block, or NULL if allocation fails.
- */
-void *urealloc(void *ptr, long new_size);
-
-/**
- * Allocates a zero-initialized array.
- * @param size Size of each element in bytes.
- * @param elements Number of elements to allocate.
- * @return Pointer to the array, or NULL if allocation fails or the size calculation overflows.
- */
-void *ucalloc(long size, long elements);
-
-/**
- * Changes the size of a userspace array allocation.
- * @param ptr Array to resize, or NULL to allocate a new array.
- * @param new_size Size of each element in bytes.
- * @param new_elems New number of elements.
- * @note On success, use the returned pointer to access the resized array.
- *       On failure, the original allocation remains unchanged.
- * @return Pointer to the resized array, or NULL if allocation fails or the size calculation overflows.
- */
-void *urealloc_array(void *ptr, long new_size, long new_elems);
-
 #endif

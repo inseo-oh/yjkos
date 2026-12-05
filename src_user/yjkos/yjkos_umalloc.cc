@@ -1,13 +1,16 @@
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <userspace/new.hh>
 #include <userspace/yjkos.hh>
 
 static TB_HEAP s_heap;
-
 static bool s_initialized = false;
+NOTHROW_T const NOTHROW = NOTHROW_T();
+
 static void init(void) {
     tb_assert(!s_initialized);
     s_heap.page_size = u_page_size();
@@ -20,32 +23,42 @@ static void init(void) {
     s_initialized = true;
 }
 
-void *umalloc(long size) {
+static void *do_alloc(size_t size) {
+    if (size > (size_t)LONG_MAX) {
+        return NULL;
+    }
     if (!s_initialized) {
         init();
     }
-    void *res = tb_heap_alloc(&s_heap, size);
-    return res;
+    return tb_heap_alloc(&s_heap, (long)size);
 }
-void ufree(void *ptr) {
-    tb_heap_free(&s_heap, ptr);
-}
-void *urealloc(void *ptr, long new_size) {
-    if (!s_initialized) {
-        init();
+
+static void do_free(void *ptr) {
+    if (ptr != NULL) {
+        tb_heap_free(&s_heap, ptr);
     }
-    void *res = tb_heap_realloc(&s_heap, ptr, new_size);
-    return res;
 }
-void *ucalloc(long size, long elements) {
-    if ((SIZE_MAX / size) < (size_t)elements) {
-        return NULL;
-    }
-    return umalloc(size * elements);
+
+void *operator new(size_t size, NOTHROW_T const &) throw() {
+    return do_alloc(size);
 }
-void *urealloc_array(void *ptr, long new_size, long new_elems) {
-    if ((SIZE_MAX / new_size) < (size_t)new_elems) {
-        return NULL;
-    }
-    return urealloc(ptr, new_size * new_elems);
+
+void *operator new[](size_t size, NOTHROW_T const &) throw() {
+    return do_alloc(size);
+}
+
+void operator delete(void *ptr) throw() {
+    do_free(ptr);
+}
+
+void operator delete[](void *ptr) throw() {
+    do_free(ptr);
+}
+
+void operator delete(void *ptr, NOTHROW_T const &) throw() {
+    do_free(ptr);
+}
+
+void operator delete[](void *ptr, NOTHROW_T const &) throw() {
+    do_free(ptr);
 }

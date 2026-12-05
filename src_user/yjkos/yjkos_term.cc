@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <userspace/new.hh>
 #include <userspace/yjkos.hh>
 
 #define SCREEN_WIDTH 80
@@ -16,10 +17,14 @@
 static RESULT push_char(char **str, char c) {
     char *old_str = *str;
     long old_strlen = tb_strlen(old_str);
-    char *new_str = static_cast<char *>(urealloc(old_str, old_strlen + 2));
+    char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
+    for (long i = 0; i <= old_strlen; i++) {
+        new_str[i] = old_str[i];
+    }
+    delete[] old_str;
     new_str[old_strlen] = c;
     new_str[old_strlen + 1] = 0;
     *str = new_str;
@@ -58,8 +63,8 @@ static RESULT push_text_buf_char(char c) {
     return res;
 }
 static void reset_text_buf(void) {
-    ufree(s_text_buf);
-    s_text_buf = static_cast<char *>(umalloc(1));
+    delete[] s_text_buf;
+    s_text_buf = new (NOTHROW) char[1];
     tb_assert(s_text_buf != NULL);
 }
 
