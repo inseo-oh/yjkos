@@ -39,7 +39,6 @@ CFLAGS += -I$(PROJECTDIR)/src_tbox/thirdparty/
 CFLAGS += -ffreestanding -fstack-protector-all
 CFLAGS += -Wno-error=unused-function -Wno-error=unused-const-variable -g 
 # CFLAGS += -fsanitize=undefined
-CFLAGS += -DYJKERNEL_SOURCE
 CFLAGS += -O3 -fno-omit-frame-pointer
 CFLAGS += -std=c11
 CFLAGS += $(ARCH_CFLAGS)
