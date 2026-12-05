@@ -15,7 +15,7 @@
 /**
  * Allocates and returns a copy of a null-terminated string.
  * @param s String to copy. It must be null-terminated.
- * @return Pointer to the copy, or NULL if allocation fails.
+ * @return Pointer to the copy, or NULL if allocation fails. Release it with `delete[]`.
  */
 char *kstrdup(char const *s);
 

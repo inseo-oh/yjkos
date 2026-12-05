@@ -19,7 +19,7 @@ void _putchar(char character) {
 
 void kmain(void) {
     tb_printf("This kernel image has been built at %s %s.\n", __DATE__, __TIME__);
-    RESULT res = kmalloc_expand_heap();
+    RESULT res = kernel_heap_expand();
     if (res != RESULT_OK) {
         tb_printf("Warning: Unable to expand heap: ERROR %08lx", (long)res);
     }

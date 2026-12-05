@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
-#include <userspace/new.hh>
 #include <userspace/yjkos.hh>
 
 static TB_HEAP s_heap;

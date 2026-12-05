@@ -14,7 +14,7 @@ krnl::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}
 krnl::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len), capacity(len) {
 }
 krnl::detail::VECTOR::~VECTOR() {
-    kfree(this->data);
+    ::operator delete[](this->data);
 }
 
 RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
@@ -38,10 +38,18 @@ RESULT krnl::detail::VECTOR::insert(void *ptr, long insert_index, long item_size
             }
             new_capacity *= 2;
         }
-        new_list = krealloc_array(this->data, item_size, new_capacity);
-        if (new_list == NULL) {
+        if (new_capacity > LONG_MAX / item_size) {
             return RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
+        uint8_t *new_data = new (NOTHROW) uint8_t[new_capacity * item_size];
+        if (new_data == NULL) {
+            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
+        if (this->data != NULL) {
+            tb_memcpy(new_data, this->data, this->len * item_size);
+            ::operator delete[](this->data);
+        }
+        new_list = new_data;
     }
     for (long i = this->len; insert_index < i; i--) {
         long src_pos = (i - 1) * item_size;

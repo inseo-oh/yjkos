@@ -8,7 +8,6 @@
 #include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
 #include <kernel/mem.hh>
-#include <kernel/lib/new.hh>
 #include <kernel/tasks.hh>
 #include <stddef.h>
 #include <stdint.h>

@@ -1,6 +1,7 @@
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -9,6 +10,8 @@ static TB_HEAP s_heap;
 
 static uint8_t s_initial_heap[1024 * 1024 * 2];
 static bool s_initialized = false;
+NOTHROW_T const NOTHROW = NOTHROW_T();
+
 static void init(void) {
     enter_critical_section();
     tb_assert(!s_initialized);
@@ -19,42 +22,55 @@ static void init(void) {
     leave_critical_section();
 }
 
-void *kmalloc(long size) {
+static void *heap_alloc(size_t size) {
+    if (size > (size_t)LONG_MAX) {
+        return NULL;
+    }
+    if (size == 0) {
+        size = 1;
+    }
     enter_critical_section();
     if (!s_initialized) {
         init();
     }
-    void *res = tb_heap_alloc(&s_heap, size);
+    void *res = tb_heap_alloc(&s_heap, (long)size);
     leave_critical_section();
     return res;
 }
-void kfree(void *ptr) {
+
+static void heap_free(void *ptr) {
+    if (ptr == NULL) {
+        return;
+    }
     enter_critical_section();
     tb_heap_free(&s_heap, ptr);
     leave_critical_section();
 }
-void *krealloc(void *ptr, long new_size) {
-    enter_critical_section();
-    if (!s_initialized) {
-        init();
-    }
-    void *res = tb_heap_realloc(&s_heap, ptr, new_size);
-    leave_critical_section();
-    return res;
+
+void *operator new(size_t size, NOTHROW_T const &) throw() {
+    return heap_alloc(size);
 }
-void *kcalloc(long size, long elements) {
-    if ((SIZE_MAX / size) < (size_t)elements) {
-        return NULL;
-    }
-    return kmalloc(size * elements);
+
+void *operator new[](size_t size, NOTHROW_T const &) throw() {
+    return heap_alloc(size);
 }
-void *krealloc_array(void *ptr, long new_size, long new_elems) {
-    if ((SIZE_MAX / new_size) < (size_t)new_elems) {
-        return NULL;
-    }
-    return krealloc(ptr, new_size * new_elems);
+
+void operator delete(void *ptr) throw() {
+    heap_free(ptr);
 }
-RESULT kmalloc_expand_heap(void) {
+
+void operator delete[](void *ptr) throw() {
+    heap_free(ptr);
+}
+
+void operator delete(void *ptr, NOTHROW_T const &) throw() {
+    heap_free(ptr);
+}
+
+void operator delete[](void *ptr, NOTHROW_T const &) throw() {
+    heap_free(ptr);
+}
+RESULT kernel_heap_expand(void) {
     enter_critical_section();
     long tb_heap_size = pmm_get_total_mem_size(); /* TODO: Limit to certain size */
     tb_printf("Expanding kernel heap by %ld bytes...\n", tb_heap_size);
@@ -71,8 +87,8 @@ RESULT kmalloc_expand_heap(void) {
     leave_critical_section();
     return RESULT_OK;
 }
-void kmalloc_show(void) {
-    tb_printf("# Kmalloc heap status\n");
+void kernel_heap_show(void) {
+    tb_printf("# Kernel heap status\n");
     tb_printf("\n");
     tb_printf("Page size       : %ld bytes\n", s_heap.page_size);
     tb_printf("Heap block size : %ld bytes\n", s_heap.block_size);

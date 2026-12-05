@@ -42,22 +42,22 @@ RESULT elfloader(void **entrypoint_out, void const *program, long program_len, V
     }
 
     /* Allocate maximum amount of memory we might need ************************/
-    ALLOC_RANGE *alloc_ranges = static_cast<ALLOC_RANGE *>(kcalloc(sizeof(*alloc_ranges), needed_range_len));
-    uintptr_t *memory_boundaries = static_cast<uintptr_t *>(kcalloc(sizeof(*memory_boundaries), needed_range_len * 2));
-    ALLOC_RANGE *merged_ranges = static_cast<ALLOC_RANGE *>(kcalloc(sizeof(*merged_ranges), needed_range_len));
-    VMM_OBJECT **objects = static_cast<VMM_OBJECT **>(kcalloc(sizeof(*objects), needed_range_len));
-    uint32_t *map_flags = static_cast<uint32_t *>(kcalloc(sizeof(*map_flags), needed_range_len));
+    ALLOC_RANGE *alloc_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
+    uintptr_t *memory_boundaries = new (NOTHROW) uintptr_t[needed_range_len * 2];
+    ALLOC_RANGE *merged_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
+    VMM_OBJECT **objects = new (NOTHROW) VMM_OBJECT *[needed_range_len];
+    uint32_t *map_flags = new (NOTHROW) uint32_t[needed_range_len];
 
     if (alloc_ranges == NULL ||
         memory_boundaries == NULL ||
         merged_ranges == NULL ||
         objects == NULL ||
         map_flags == NULL) {
-        kfree(alloc_ranges);
-        kfree(memory_boundaries);
-        kfree(merged_ranges);
-        kfree(objects);
-        kfree(map_flags);
+        delete[] alloc_ranges;
+        delete[] memory_boundaries;
+        delete[] merged_ranges;
+        delete[] objects;
+        delete[] map_flags;
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
 
@@ -179,11 +179,11 @@ RESULT elfloader(void **entrypoint_out, void const *program, long program_len, V
     }
 
     /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
-    kfree(alloc_ranges);
-    kfree(memory_boundaries);
-    kfree(merged_ranges);
-    kfree(objects);
-    kfree(map_flags);
+    delete[] alloc_ranges;
+    delete[] memory_boundaries;
+    delete[] merged_ranges;
+    delete[] objects;
+    delete[] map_flags;
 
     return RESULT_OK;
 }

@@ -9,7 +9,6 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/lib/vector.hh>
-#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <toolbox.hh>
 
@@ -28,7 +27,7 @@ typedef struct {
 
 static void keyword_parameter_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     KEYWORD_PARAMETER *self = static_cast<KEYWORD_PARAMETER *>(self_);
-    SUGGESTION *sugg = static_cast<SUGGESTION *>(kcalloc(sizeof(*sugg), self->keywords_len));
+    SUGGESTION *sugg = new (NOTHROW) SUGGESTION[self->keywords_len];
     long sugg_len = self->keywords_len;
     if (sugg == NULL) {
         sugg_len = 0;
@@ -63,7 +62,7 @@ typedef struct {
 
 static void command_name_completion_choices(krnl::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     COMMAND_NAME_COMPLETION *self = static_cast<COMMAND_NAME_COMPLETION *>(self_);
-    SUGGESTION *sugg = static_cast<SUGGESTION *>(kcalloc(sizeof(*sugg), self->commands_len));
+    SUGGESTION *sugg = new (NOTHROW) SUGGESTION[self->commands_len];
     long sugg_len = self->commands_len;
     if (sugg == NULL) {
         sugg_len = 0;
@@ -94,14 +93,14 @@ typedef struct {
 ARG_LIST::ARG_LIST() {}
 ARG_LIST::~ARG_LIST() {
     for (long i = 0; i < this->values.len(); i++) {
-        kfree(this->values[i]);
+        delete[] this->values[i];
     }
 }
 RESULT ARG_LIST::append_owned(char *value) {
     tb_assert(value != NULL);
     RESULT res = this->values.push(&value);
     if (res != RESULT_OK) {
-        kfree(value);
+        delete[] value;
     }
     return res;
 }
@@ -149,7 +148,7 @@ static RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const *inpu
     res = RESULT_OK;
 out:
     for (long i = 0; i < sugg.len(); i++) {
-        kfree(sugg[i].value);
+        delete[] sugg[i].value;
     }
     return res;
 }
@@ -161,9 +160,13 @@ static RESULT push_str(char **str, char const *s) {
         old_strlen = tb_strlen(old_str);
     }
     size_t push_strlen = tb_strlen(s);
-    char *new_str = static_cast<char *>(krealloc(old_str, old_strlen + push_strlen + 1));
+    char *new_str = new (NOTHROW) char[old_strlen + push_strlen + 1];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
+    if (old_str != NULL) {
+        tb_memcpy(new_str, old_str, old_strlen);
+        delete[] old_str;
     }
     tb_memcpy(&new_str[old_strlen], s, push_strlen);
     size_t new_len = old_strlen + push_strlen;
@@ -174,10 +177,14 @@ static RESULT push_str(char **str, char const *s) {
 static RESULT push_char(char **str, char c) {
     char *old_str = *str;
     size_t old_strlen = tb_strlen(old_str);
-    char *new_str = static_cast<char *>(krealloc(old_str, old_strlen + 2));
+    char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
+    for (size_t i = 0; i <= old_strlen; i++) {
+        new_str[i] = old_str[i];
+    }
+    delete[] old_str;
     new_str[old_strlen] = c;
     new_str[old_strlen + 1] = 0;
     *str = new_str;
@@ -218,8 +225,8 @@ static void pop_command_buf_char(void) {
     leave_critical_section();
 }
 static void reset_command_buf(void) {
-    kfree(s_command_buf);
-    s_command_buf = static_cast<char *>(kmalloc(1));
+    delete[] s_command_buf;
+    s_command_buf = new (NOTHROW) char[1];
     tb_assert(s_command_buf != NULL);
 }
 static RESULT command_tokens(krnl::VECTOR<TOKEN> *tokens_out) {
@@ -287,7 +294,7 @@ static RESULT candidates(krnl::VECTOR<SUGGESTION> *sugg_out) {
             }
         }
         tb_assert(command != NULL);
-        kfree(cmd_sugg.value);
+        delete[] cmd_sugg.value;
     }
     /* Autocomplete command except the last component */
     param_idx = 0;
@@ -355,7 +362,7 @@ static RESULT try_autocomplete(char **str_out) {
             }
         }
         tb_assert(command != NULL);
-        kfree(cmd_sugg.value);
+        delete[] cmd_sugg.value;
     }
     while (param_idx + 1 < tokens.len()) {
         COMPLETABLE_HEADER *param;
@@ -381,19 +388,19 @@ static RESULT try_autocomplete(char **str_out) {
 
     res = push_str(&str, command->name);
     if (res != RESULT_OK) {
-        kfree(str);
+        delete[] str;
         goto out;
     }
 
     for (long i = 0; i < args.len(); i++) {
         res = push_char(&str, ' ');
         if (res != RESULT_OK) {
-            kfree(str);
+            delete[] str;
             goto out;
         }
         res = push_str(&str, args[i]);
         if (res != RESULT_OK) {
-            kfree(str);
+            delete[] str;
             goto out;
         }
     }
@@ -428,11 +435,11 @@ static RESULT execute(void) {
             }
         }
         tb_assert(command != NULL);
-        kfree(cmd_sugg.value);
+        delete[] cmd_sugg.value;
     }
     while (param_idx + 1 < tokens.len()) {
         TOKEN const *token = &tokens[param_idx + 1];
-        char *arg = static_cast<char *>(kmalloc(token->len + 1));
+        char *arg = new (NOTHROW) char[token->len + 1];
         if (arg == NULL) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
@@ -465,7 +472,7 @@ static RESULT prompt(void) {
                     reset_command_buf();
                     return res;
                 }
-                kfree(s_command_buf);
+                delete[] s_command_buf;
                 s_command_buf = completed_str;
                 res = execute();
                 reset_command_buf();
@@ -506,7 +513,7 @@ static RESULT prompt(void) {
             res = RESULT_OK;
         tab_compl_done:
             for (long i = 0; i < sugg.len(); i++) {
-                kfree(sugg[i].value);
+                delete[] sugg[i].value;
             }
             if (res != RESULT_OK) {
                 return res;

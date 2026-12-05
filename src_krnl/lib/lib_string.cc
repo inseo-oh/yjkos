@@ -14,7 +14,7 @@ char *kstrdup(char const *s) {
     if (size == 0) {
         goto oom;
     }
-    mem = (char *)kmalloc(size);
+    mem = new (NOTHROW) char[size];
     if (mem == NULL) {
         goto oom;
     }

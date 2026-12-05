@@ -8,7 +8,6 @@
 #include "kernel/mem.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>

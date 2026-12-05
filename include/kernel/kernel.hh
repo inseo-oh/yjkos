@@ -9,6 +9,7 @@
 #define YJKERNEL_KERNEL_KERNEL_H__
 #include <printf-4.2.1/printf.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* Types **********************************************************************/
@@ -80,60 +81,68 @@ void hcf(void) __attribute__((noreturn));
 void kmain(void) __attribute__((noreturn));
 #endif
 
-/* kmalloc ********************************************************************/
+/* Kernel heap ****************************************************************/
 
 #ifdef YJKERNEL_SOURCE
+
+/** Tag passed to allocation expressions that return NULL on failure. */
+struct NOTHROW_T {};
+/** Nothrow allocation tag. */
+extern NOTHROW_T const NOTHROW;
+
 /**
- * Allocates a block of kernel memory.
+ * Allocates memory without throwing.
  * @param size Number of bytes to allocate.
- * @return Pointer to the allocated block, or NULL if allocation fails.
+ * @param tag Nothrow allocation tag.
+ * @return Pointer to the allocation, or NULL on failure.
  */
-void *kmalloc(long size);
+void *operator new(size_t size, NOTHROW_T const &tag) throw();
+/**
+ * Allocates an array without throwing.
+ * @param size Number of bytes to allocate.
+ * @param tag Nothrow allocation tag.
+ * @return Pointer to the allocation, or NULL on failure.
+ */
+void *operator new[](size_t size, NOTHROW_T const &tag) throw();
+/** Frees memory allocated by the nothrow allocation function. @param ptr Allocation to free. */
+void operator delete(void *ptr) throw();
+/** Frees memory allocated by the nothrow array allocation function. @param ptr Allocation to free. */
+void operator delete[](void *ptr) throw();
+/**
+ * Frees memory when a nothrow-allocated object's constructor fails.
+ * @param ptr Allocation to free.
+ * @param tag Nothrow allocation tag.
+ */
+void operator delete(void *ptr, NOTHROW_T const &tag) throw();
+/**
+ * Frees memory when a nothrow-allocated array's constructor fails.
+ * @param ptr Allocation to free.
+ * @param tag Nothrow allocation tag.
+ */
+void operator delete[](void *ptr, NOTHROW_T const &tag) throw();
 
 /**
- * Frees a block of kernel memory.
- * @param ptr Pointer to the block to free.
+ * Returns caller-provided storage unchanged.
+ * @param size Requested size, ignored by placement allocation.
+ * @param storage Caller-owned storage to return.
+ * @return `storage` unchanged.
  */
-void kfree(void *ptr);
+inline void *operator new(size_t size, void *storage) throw() {
+    (void)size;
+    return storage;
+}
 
-/**
- * Changes the size of an allocated block of kernel memory.
- * @note If the operation fails, the original block remains allocated and unchanged.
- *       If it succeeds, use the returned pointer to access the resized block.
- * @param ptr Pointer to the block to resize, or NULL to allocate a new block.
- * @param new_size New size of the block in bytes.
- * @return Pointer to the resized block, or NULL if the operation fails.
- */
-void *krealloc(void *ptr, long new_size);
-
-/**
- * Allocates memory for an array.
- * @note The allocated memory is not initialized to zero.
- * @param size Size of each element in bytes.
- * @param elements Number of elements to allocate.
- * @return Pointer to the allocated memory, or NULL if allocation fails.
- */
-void *kcalloc(long size, long elements);
-
-/**
- * Changes the size of an allocated array.
- * @note If the operation fails, the original block remains allocated and unchanged.
- *       If it succeeds, use the returned pointer to access the resized array.
- * @param ptr Pointer to the array to resize, or NULL to allocate a new array.
- * @param new_size Size of each element in bytes.
- * @param new_elems New number of elements.
- * @return Pointer to the resized array, or NULL if the operation fails.
- */
-void *krealloc_array(void *ptr, long new_size, long new_elems);
+/** Matching placement deallocation; does not release caller-owned storage. */
+inline void operator delete(void *, void *) throw() {}
 
 /**
  * Expands the kernel heap using additional physical memory.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT kmalloc_expand_heap(void);
+RESULT kernel_heap_expand(void);
 
 /** Displays kernel heap information. */
-void kmalloc_show(void);
+void kernel_heap_show(void);
 #endif
 
 /* handle ********************************************************************/

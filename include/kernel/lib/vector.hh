@@ -61,7 +61,7 @@ struct VECTOR {
      * @param len Number of items stored in `data`.
      *
      * @note The vector takes ownership of `data` and releases it with
-     * `kfree`. The allocation must be compatible with the kernel allocator;
+     * `delete[]`. The allocation must be compatible with the kernel allocator;
      * if `data` is NULL, `len` must be zero.
      */
     VECTOR(T *data, long len) : inner(data, len) {}

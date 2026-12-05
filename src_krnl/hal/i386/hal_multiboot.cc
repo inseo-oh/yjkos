@@ -37,6 +37,7 @@ struct MEM_REGION {
     long len;      /* in bytes */
     uint32_t type; /* See MULTIBOOT_MEMORY_~ values */
 
+    MEM_REGION() : base(PHYS_PTR(0)), len(0), type(0) {}
     MEM_REGION(PHYS_PTR base, long len, uint32_t type) : base(base), len(len), type(type) {}
 };
 
@@ -94,12 +95,16 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         }
 
         /* Create MMAP_ENTRY value ********************************************/
-        MEM_REGION *new_entries = static_cast<MEM_REGION *>(krealloc_array(res_entries, sizeof(*new_entries), res_entries_len + 1));
+        MEM_REGION *new_entries = new (NOTHROW) MEM_REGION[res_entries_len + 1];
         if (new_entries == NULL) {
             /* Not enough memory */
             tb_printf("Memory Map entry %d Warning: Not enough memory to load more", entry_idx);
             break;
         }
+        for (long i = 0; i < res_entries_len; i++) {
+            new_entries[i] = res_entries[i];
+        }
+        delete[] res_entries;
         res_entries = new_entries;
         res_entries_len += 1;
         res_entries[res_entries_len - 1] = entry;
@@ -166,7 +171,12 @@ static void exclude_regions(MEM_REGION **entries_out, long *entries_len_out, MEM
      * that list becomes input when processing next exclusion entry.
      * So the maximum size for resulting list would be 2^<regions_to_exclude_len>.
      */
-    MEM_REGION *res_regions = static_cast<MEM_REGION *>(kcalloc(sizeof(*res_regions), 1 << regions_to_exclude_len));
+    MEM_REGION *res_regions = new (NOTHROW) MEM_REGION[1 << regions_to_exclude_len];
+    if (res_regions == NULL) {
+        *entries_out = NULL;
+        *entries_len_out = 0;
+        return;
+    }
     size_t res_regions_len = 1;
     res_regions[0] = *in;
     for (long i = 0; i < regions_to_exclude_len; i++) {
@@ -233,7 +243,7 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
         for (long j = 0; j < excluded_entries_len; j++) {
             register_region(&entries[i]);
         }
-        kfree(excluded_entries);
+        delete[] excluded_entries;
     }
 }
 
@@ -250,7 +260,7 @@ void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr) {
         load_mmap(&mmap, &mmap_len, &info);
         print_mmap(mmap, mmap_len);
         process_mmap(mmap, mmap_len);
-        kfree(mmap);
+        delete[] mmap;
     } else {
         tb_printf("Warning: No Memory Map from bootloader. No memory will be registered.\n");
     }

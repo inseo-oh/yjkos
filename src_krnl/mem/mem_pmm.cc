@@ -241,7 +241,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
         long pool_size;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
         long word_count = tb_bitmap_needed_word_count(page_pool_sizes.bit_count);
-        uint32_t *bitmap_buf = static_cast<uint32_t *>(kcalloc(sizeof(*bitmap_buf), word_count));
+        uint32_t *bitmap_buf = new (NOTHROW) uint32_t[word_count];
         if (bitmap_buf == NULL) {
             leave_critical_section();
             return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -252,7 +252,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
         PAGE_POOL pool(bitmap, curr_base, page_pool_sizes.page_count);
         res = s_pools.push(&pool);
         if (res != RESULT_OK) {
-            kfree(bitmap_buf);
+            delete[] bitmap_buf;
             leave_critical_section();
             return RESULT_ERR_NOT_ENOUGH_MEMORY;
         }

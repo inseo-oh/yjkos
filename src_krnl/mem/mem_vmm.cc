@@ -7,7 +7,6 @@
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>
 #include <kernel/mem.hh>
-#include <kernel/lib/new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -56,7 +55,7 @@ static RESULT set_object_end(VMM_OBJECT *object, void *ptr) {
 
 static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJECT *object, long page_count) {
     long word_count = tb_bitmap_needed_word_count(page_count);
-    TB_BITMAP_WORD *bitmap_data = static_cast<TB_BITMAP_WORD *>(kcalloc(sizeof(*bitmap_data), word_count));
+    TB_BITMAP_WORD *bitmap_data = new (NOTHROW) TB_BITMAP_WORD[word_count];
     if (bitmap_data == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
@@ -64,7 +63,7 @@ static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJ
     tb_bitmap_set_bits(&bitmap, 0, page_count);
     UNCOMMITTED_OBJECT *uobject = new (NOTHROW) UNCOMMITTED_OBJECT;
     if (uobject == NULL) {
-        kfree(bitmap_data);
+        delete[] bitmap_data;
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     uobject->object = object;
@@ -73,7 +72,7 @@ static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJ
     return RESULT_OK;
 }
 static void delete_uncommited_object(UNCOMMITTED_OBJECT *object) {
-    kfree(object->bitmap.words);
+    delete[] object->bitmap.words;
     delete object;
 }
 
