@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "asm/interrupt_entry.hh"
-#include "hal_ext.hh"
+#include "asm/intr_ent.hh"
+#include "internal.hh"
 #include <stdint.h>
 #include <toolbox.hh>
 

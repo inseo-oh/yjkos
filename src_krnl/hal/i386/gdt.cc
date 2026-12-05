@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "hal_ext.hh"
+#include "internal.hh"
 #include <kernel/kernel.hh>
 #include <toolbox.hh>
 #include <stddef.h>

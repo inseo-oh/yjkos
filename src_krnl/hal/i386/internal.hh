@@ -8,8 +8,8 @@
  * @file
  * i386 HAL interfaces for processor state, interrupts, and memory management.
  */
-#ifndef YJKERNEL_HAL_EXT_H__
-#define YJKERNEL_HAL_EXT_H__
+#ifndef YJKERNEL_HAL_INTERNAL_HH__
+#define YJKERNEL_HAL_INTERNAL_HH__
 
 /** @cond INTERNAL */
 

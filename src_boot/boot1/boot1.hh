@@ -12,7 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/** Protected-mode entry point called by boot1_asm.S. */
+/** Protected-mode entry point called by pm_entry.S. */
 extern "C" void boot1_pm_main(void *program, size_t program_len, long memory_size);
 
 typedef uint16_t PORT_ADDR;

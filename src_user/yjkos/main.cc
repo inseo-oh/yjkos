@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include <toolbox.hh>
-#include <userspace/yjkos.hh>
+#include <user/yjkos.hh>
 
 extern "C" void _start(void) {
     term_init();

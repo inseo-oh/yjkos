@@ -7,7 +7,7 @@
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <userspace/yjkos.hh>
+#include <user/yjkos.hh>
 
 #define SYSCALL_TRAP_NUMBER 0xa1
 

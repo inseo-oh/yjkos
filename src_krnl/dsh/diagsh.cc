@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "diagshell_cmds.hh"
-#include <kernel/diagshell.hh>
+#include "cmds.hh"
+#include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <kernel/lib.hh>

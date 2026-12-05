@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
-#include <userspace/yjkos.hh>
+#include <user/yjkos.hh>
 
 static TB_HEAP s_heap;
 static bool s_initialized = false;

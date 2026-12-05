@@ -5,8 +5,8 @@
  */
 
 /** @file */
-#ifndef YJKERNEL_KERNEL_DIAGSHELL_H__
-#define YJKERNEL_KERNEL_DIAGSHELL_H__
+#ifndef YJKERNEL_KERNEL_DIAGSH_H__
+#define YJKERNEL_KERNEL_DIAGSH_H__
 
 /** Starts diagnostic shell */
 void diagshell(void) __attribute__((noreturn));

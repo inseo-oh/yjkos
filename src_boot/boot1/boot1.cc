@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include "boot1.hh"
-#include "boot1_serial.hh"
+#include "serial.hh"
 #include <elf.h>
 extern "C" {
 #include <elf/elf.h>

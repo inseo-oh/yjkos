@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "../hal_ext.hh"
-#include "../thirdparty/multiboot.h"
+#include "../internal.hh"
+#include <multiboot.h>
 
 #define MB_MAGIC      MULTIBOOT_HEADER_MAGIC
 #define MB_FLAGS      (MULTIBOOT_PAGE_ALIGN | MULTIBOOT_MEMORY_INFO)

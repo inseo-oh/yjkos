@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
-#include <userspace/yjkos.hh>
+#include <user/yjkos.hh>
 
 #define SCREEN_WIDTH 80
 #define SCREEN_HEIGHT 25

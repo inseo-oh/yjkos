@@ -5,9 +5,9 @@
  */
 
 /** @file */
-#ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_H__
-#define YJKERNEL_KERNEL_DIAGSHELL_CMDS_H__
-#include <kernel/diagshell.hh>
+#ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
+#define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
+#include <kernel/diagsh.hh>
 #include <kernel/kernel.hh>
 #include <kernel/lib/vector.hh>
 

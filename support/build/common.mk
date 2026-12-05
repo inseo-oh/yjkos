@@ -22,7 +22,7 @@ TARGET_NOSTRIP = $(TARGET)-nostrip
 OBJDIR         = $(OUTDIR)/obj/$(TYPE)
 
 
-include $(PROJECTDIR)/support/build/config-$(ARCH).mk
+include $(PROJECTDIR)/support/build/$(ARCH)cfg.mk
 CC            = $(TOOLCHAIN_BINDIR)/$(ARCH_CC)
 CXX           = $(TOOLCHAIN_BINDIR)/$(ARCH_CXX)
 STRIP         = $(TOOLCHAIN_BINDIR)/$(ARCH_STRIP)
@@ -48,7 +48,7 @@ CXXFLAGS += -fno-exceptions -fno-rtti
 CXXFLAGS += -fno-unwind-tables -fno-asynchronous-unwind-tables
 
 LINK_EXTRAFLAGS  = -Wno-error=stringop-overflow
-LINK_EXTRAFLAGS += -nostdlib -T $(PROJECTDIR)/support/build/link-$(ARCH)-$(TYPE).ld -lgcc
+LINK_EXTRAFLAGS += -nostdlib -T $(PROJECTDIR)/support/build/$(TYPE).ld -lgcc
 
 all: $(TARGET)
 

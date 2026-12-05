@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include "boot1_rm.hh"
-#include "boot1_serial.hh"
+#include "serial.hh"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "hal_ext.hh"
-#include "hal_sections.hh"
+#include "internal.hh"
+#include "sections.hh"
 #include <kernel/kernel.hh>
 #include <kernel/mem.hh>
 #include <multiboot.h>
