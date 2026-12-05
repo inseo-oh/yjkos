@@ -83,10 +83,10 @@ static uint16_t get_divisor(HAL_SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
 static void write_reg(HAL_SERIAL const *self, int reg_index, int value) {
-    hal_io_out8(self->base_addr + reg_index, value);
+    krnl::hal::io::out8(self->base_addr + reg_index, value);
 }
 static int read_reg(HAL_SERIAL const *self, int reg_index) {
-    return hal_io_in8(self->base_addr + reg_index);
+    return krnl::hal::io::in8(self->base_addr + reg_index);
 }
 static void set_dlab(HAL_SERIAL const *self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
@@ -134,7 +134,7 @@ static void wait_lsr_ready_to_recv(HAL_SERIAL const *self) {
     while (!is_ready_to_recv(self)) {
     }
 }
-RESULT hal_try_run_loopback_test(HAL_SERIAL const *self) {
+RESULT krnl::hal::serial::try_run_loopback_test(HAL_SERIAL const *self) {
     int old_mcr;
     long waited_counter;
     RESULT result;
@@ -174,10 +174,10 @@ out:
     return result;
 }
 
-void hal_serial_init(HAL_SERIAL *self, long baud_rate) {
+void krnl::hal::serial::init(HAL_SERIAL *self, long baud_rate) {
     long divisor;
 
-    tb_memset(self, 0, sizeof(*self));
+    tb::memory::set(self, 0, sizeof(*self));
     self->base_addr = 0x3f8;
     self->master_clock = 115200;
     divisor = get_divisor(self, baud_rate);
@@ -186,11 +186,11 @@ void hal_serial_init(HAL_SERIAL *self, long baud_rate) {
     write_dl(self, divisor);
     write_reg(self, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
 }
-void hal_serial_write_byte(HAL_SERIAL *self, int byte) {
+void krnl::hal::serial::write_byte(HAL_SERIAL *self, int byte) {
     wait_lsr_ready_to_send(self);
     write_data(self, byte);
 }
-int hal_serial_read_byte(HAL_SERIAL *self) {
+int krnl::hal::serial::read_byte(HAL_SERIAL *self) {
     wait_lsr_ready_to_recv(self);
     return read_data(self);
 }

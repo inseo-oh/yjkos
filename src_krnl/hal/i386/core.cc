@@ -29,7 +29,7 @@ extern KERNEL_CONSTRUCTOR __kernel_ctors_end__[];
 extern KERNEL_CONSTRUCTOR __kernel_init_array_begin__[];
 extern KERNEL_CONSTRUCTOR __kernel_init_array_end__[];
 
-void hal_i386_run_constructors(void) {
+static void run_constructors(void) {
     KERNEL_CONSTRUCTOR *ctor;
 
     ctor = __kernel_ctors_end__;
@@ -49,84 +49,84 @@ void hal_i386_run_constructors(void) {
 }
 
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, PHYS_PTR mb_info_addr) {
-    hal_i386_run_constructors();
-    hal_serial_init(&s_serial, SERIAL_BAUD_RATE);
+    run_constructors();
+    krnl::hal::serial::init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
-    hal_i386_mmu_init();
-    hal_i386_gdt_init();
-    hal_i386_idt_init();
+    krnl::hal::i386::mmu::init();
+    krnl::hal::i386::gdt::init();
+    krnl::hal::i386::idt::init();
     /* TODO: Init traps */
-    hal_i386_gdt_load();
-    hal_i386_reload_selectors();
-    hal_i386_idt_load();
-    hal_i386_trap_init();
+    krnl::hal::i386::gdt::load();
+    krnl::hal::i386::gdt::reload_selectors();
+    krnl::hal::i386::idt::load();
+    krnl::hal::i386::trap::init();
     if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
         tb_printf("Using custom bootloader. Extended memory size=%lu bytes.\n", (unsigned long)mb_magic_or_mem_size);
         uintptr_t high_mem_start = 0x100000;
         uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
         uintptr_t kernel_paddr_end = (uintptr_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END;
         if (high_mem_end > kernel_paddr_end) {
-            long page_count = (high_mem_end - kernel_paddr_end) / hal_mmu_page_size;
+            long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu::page_size;
             tb_printf("Registering physical memory: [%08lX, %08lX) (%ld pages)...\n",
                       (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
-            RESULT res = pmm_register_mem((PHYS_PTR){kernel_paddr_end}, page_count);
+            RESULT res = krnl::pmm::register_mem((PHYS_PTR){kernel_paddr_end}, page_count);
             tb_printf("Physical memory registration %s.\n", res == RESULT_OK ? "complete" : "failed");
         }
     } else {
-        hal_i386_multiboot_parse(mb_info_addr);
+        krnl::hal::i386::multiboot::parse(mb_info_addr);
     }
     tb_printf("Initializing PIC...\n");
-    hal_i386_pic_init();
+    krnl::hal::i386::pic::init();
     tb_printf("Initializing PIT...\n");
-    hal_i386_pit_init();
-    hal_sti();
+    krnl::hal::i386::pit::init();
+    krnl::hal::cpu::sti();
     tb_printf("Entering kernel main...\n");
     kmain();
 }
 
 /* hal_console ****************************************************************/
 
-void hal_console_write(int chr) {
-    hal_serial_write_byte(&s_serial, chr);
+void krnl::hal::console::write(int chr) {
+    krnl::hal::serial::write_byte(&s_serial, chr);
 }
-int hal_console_read(void) {
-    return hal_serial_read_byte(&s_serial);
+int krnl::hal::console::read(void) {
+    return krnl::hal::serial::read_byte(&s_serial);
 }
 
 /* hal_io *********************************************************************/
 
-void hal_io_out8(HAL_PORT_ADDR port, uint8_t value) {
+void krnl::hal::io::out8(HAL_PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
-void hal_io_out16(HAL_PORT_ADDR port, uint16_t value) {
+void krnl::hal::io::out16(HAL_PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
-void hal_io_out32(HAL_PORT_ADDR port, uint32_t value) {
+void krnl::hal::io::out32(HAL_PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
-uint8_t hal_io_in8(HAL_PORT_ADDR port) {
+uint8_t krnl::hal::io::in8(HAL_PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
 }
-uint16_t hal_io_in16(HAL_PORT_ADDR port) {
+uint16_t krnl::hal::io::in16(HAL_PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
 }
-uint32_t hal_io_in32(HAL_PORT_ADDR port) {
+uint32_t krnl::hal::io::in32(HAL_PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;
 }
-void hal_io_in16_rep(HAL_PORT_ADDR port, void *buf, size_t len) {
+void krnl::hal::io::in16_rep(HAL_PORT_ADDR port, void *buf, size_t len) {
     __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
 }
 
-/* hal_reboot *****************************************************************/
+/* krnl::hal::system::reboot *****************************************************************/
 
 /* https://wiki.osdev.org/Reboot */
-void hal_reboot(void) {
+void krnl::hal::system::reboot(void) {
     /* First we try 8042 KBC reset ********************************************/
 
     const HAL_PORT_ADDR KBC_DATA = 0x60;
@@ -136,72 +136,72 @@ void hal_reboot(void) {
     const unsigned KBC_INPUT_BUFFER_FULL = 1 << 1;
     const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
 
-    hal_cli();
+    krnl::hal::cpu::cli();
     while (1) {
-        if (hal_io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
-            hal_io_in8(KBC_DATA);
+        if (krnl::hal::io::in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+            krnl::hal::io::in8(KBC_DATA);
         }
-        if (!(hal_io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(krnl::hal::io::in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
             break;
         }
     }
-    hal_io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
+    krnl::hal::io::out8(KBC_CTRL, KBC_RESET_SYSTEM);
 
     /* Halt CPU if it didn't work *********************************************/
-    hcf();
+    krnl::system::halt_cpu();
 }
 
 /* hal_syscall ****************************************************************/
 
-uint32_t hal_syscall_trap_number = 0xa1;
+uint32_t krnl::hal::syscall::trap_number = 0xa1;
 
-void hal_syscall_unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame) {
+void krnl::hal::syscall::unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame) {
     input_out->func = frame->eax;
     input_out->args[0] = frame->ebx;
     input_out->args[1] = frame->ecx;
     input_out->args[2] = frame->edx;
     input_out->args[3] = frame->edi;
 }
-void hal_syscall_prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result) {
+void krnl::hal::syscall::prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;
 }
 
 /* Misc ***********************************************************************/
 
-void hal_cli(void) {
+void krnl::hal::cpu::cli(void) {
     __asm__ volatile("cli");
 }
-void hal_sti(void) {
+void krnl::hal::cpu::sti(void) {
     __asm__ volatile("sti");
 }
-bool hal_is_irq_enabled(void) {
-    return hal_i386_get_eflags() & HAL_I386_EFLAGS_IF;
+bool krnl::hal::cpu::is_irq_enabled(void) {
+    return krnl::hal::i386::cpu::get_eflags() & HAL_I386_EFLAGS_IF;
 }
-void hal_hlt(void) {
+void krnl::hal::cpu::hlt(void) {
     __asm__ volatile("hlt");
 }
-uint32_t hal_i386_get_eflags(void) {
+uint32_t krnl::hal::i386::cpu::get_eflags(void) {
     uint32_t result = 0;
     __asm__ volatile(
         "pushf\n"
         "pop %%eax" : "=a"(result));
     return result;
 }
-void hal_flush_tlb(void) {
+void krnl::hal::cpu::flush_tlb(void) {
     __asm__ volatile(
         "mov %cr3, %eax\n"
         "mov %eax, %cr3");
 }
-uint32_t hal_i386_read_cr0(void) {
+uint32_t krnl::hal::i386::cpu::read_cr0(void) {
     uint32_t cr0;
     __asm__ volatile("mov %%cr0, %%eax" : "=a"(cr0));
     return cr0;
 }
-uint32_t hal_i386_read_cr2(void) {
+uint32_t krnl::hal::i386::cpu::read_cr2(void) {
     uint32_t cr2;
     __asm__ volatile("mov %%cr2, %%eax" : "=a"(cr2));
     return cr2;
 }
-void hal_i386_load_cr3(uint32_t cr3) {
+void krnl::hal::i386::cpu::load_cr3(uint32_t cr3) {
     __asm__ volatile("mov %%eax, %%cr3" ::"a"(cr3));
 }

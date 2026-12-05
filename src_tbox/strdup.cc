@@ -8,9 +8,9 @@
 #include <toolbox.hh>
 
 /* https://pubs.opengroup.org/onlinepubs/9799919799/functions/strdup.html */
-char *tb_strdup(char const *s) {
+char *tb::string::strdup(char const *s) {
     char *mem;
-    size_t size = tb_strlen(s) + 1;
+    size_t size = tb::string::strlen(s) + 1;
     if (size == 0) {
         goto oom;
     }
@@ -18,7 +18,7 @@ char *tb_strdup(char const *s) {
     if (mem == NULL) {
         goto oom;
     }
-    tb_memcpy(mem, s, size - 1);
+    tb::memory::copy(mem, s, size - 1);
     mem[size - 1] = '\0';
     return mem;
 oom:

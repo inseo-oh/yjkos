@@ -27,9 +27,9 @@ typedef struct {
 
 static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
     GATE_DESCRIPTOR res;
-    tb_memset(&res, 0, sizeof(res));
+    tb::memory::set(&res, 0, sizeof(res));
     res.offset_b15_to_b0 = offset & 0xffff;
-    res.segment_selector = hal_i386_gdt_kernel_cs;
+    res.segment_selector = krnl::hal::i386::gdt::kernel_cs;
     res.flags = flags;
     res.offset_b31_to_b16 = (offset >> 16) & 0xffff;
     return res;
@@ -313,7 +313,7 @@ static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
         KERNEL_INT_HANDLER_COUNT = sizeof(KERNEL_INTERRUPT_HANDLERS) / sizeof(*KERNEL_INTERRUPT_HANDLERS),
         TOTAL_HANDLER_COUNT = sizeof(idt->gates) / sizeof(*idt->gates)
     };
-    tb_memset(idt, 0, sizeof(*idt));
+    tb::memory::set(idt, 0, sizeof(*idt));
     for (int i = 0; i < KERNEL_TRAP_COUNT; ++i) {
         idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
     }
@@ -342,9 +342,9 @@ static void lidt(INTERRUPT_DESCRIPTOR_TABLE *idt, uint16_t size) {
 
 static INTERRUPT_DESCRIPTOR_TABLE s_idt __attribute__((section(".data.ro_after_early_init")));
 
-void hal_i386_idt_init(void) {
+void krnl::hal::i386::idt::init(void) {
     init_idt(&s_idt);
 }
-void hal_i386_idt_load(void) {
+void krnl::hal::i386::idt::load(void) {
     lidt(&s_idt, sizeof(s_idt));
 }

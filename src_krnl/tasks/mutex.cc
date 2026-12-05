@@ -32,7 +32,7 @@ bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
         leave_critical_section();
         return false;
     }
-    tb_memcpy(&self->lock_source, &loc, sizeof(self->lock_source));
+    tb::memory::copy(&self->lock_source, &loc, sizeof(self->lock_source));
     leave_critical_section();
     return true;
 }
@@ -40,7 +40,7 @@ bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
 void __mutex_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     enter_critical_section();
     if (!__mutex_try_lock(self, loc)) {
-        sched_wait_mutex(self, &loc);
+        krnl::sched::wait_mutex(self, &loc);
         tb_assert(self->locked);
     }
     leave_critical_section();

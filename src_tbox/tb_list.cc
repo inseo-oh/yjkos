@@ -6,7 +6,7 @@
 #include <kernel/kernel.hh>
 #include <toolbox.hh>
 
-void tb_list_insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
+void tb::list::insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (self->front) {
         ((TB_LIST_NODE_HEADER *)self->front)->prev = node;
     }
@@ -17,7 +17,7 @@ void tb_list_insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
         self->back = node;
     }
 }
-void tb_list_insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
+void tb::list::insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (self->back) {
         ((TB_LIST_NODE_HEADER *)self->back)->next = node;
     }
@@ -28,7 +28,7 @@ void tb_list_insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
         self->front = node;
     }
 }
-void tb_list_insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NODE_HEADER *node) {
+void tb::list::insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NODE_HEADER *node) {
     tb_assert(after != node);
     node->prev = after;
     node->next = after->next;
@@ -40,7 +40,7 @@ void tb_list_insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NOD
         self->back = node;
     }
 }
-void tb_list_insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_NODE_HEADER *node) {
+void tb::list::insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_NODE_HEADER *node) {
     tb_assert(before != node);
     node->next = before;
     node->prev = before->prev;
@@ -52,7 +52,7 @@ void tb_list_insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_N
         self->front = node;
     }
 }
-void tb_list_remove(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
+void tb::list::remove(TB_LIST *self, TB_LIST_NODE_HEADER *node) {
     if (node->prev) {
         ((TB_LIST_NODE_HEADER *)node->prev)->next = node->next;
     }

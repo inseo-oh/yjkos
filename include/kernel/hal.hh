@@ -18,13 +18,17 @@
  * Writes a character to the console.
  * @param chr Character to write.
  */
-void hal_console_write(int chr);
+namespace krnl { namespace hal { namespace console {
+void write(int chr);
+}}}
 /**
  * Reads a character from the console.
  * @note This is a blocking call.
  * @return Character read from the console.
  */
-int hal_console_read(void);
+namespace krnl { namespace hal { namespace console {
+int read(void);
+}}}
 
 /* hal_io *********************************************************************/
 
@@ -36,42 +40,54 @@ typedef uint16_t HAL_PORT_ADDR;
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void hal_io_out8(HAL_PORT_ADDR port, uint8_t val);
+namespace krnl { namespace hal { namespace io {
+void out8(HAL_PORT_ADDR port, uint8_t val);
+}}}
 
 /**
  * Writes a 16-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void hal_io_out16(HAL_PORT_ADDR port, uint16_t val);
+namespace krnl { namespace hal { namespace io {
+void out16(HAL_PORT_ADDR port, uint16_t val);
+}}}
 
 /**
  * Writes a 32-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void hal_io_out32(HAL_PORT_ADDR port, uint32_t val);
+namespace krnl { namespace hal { namespace io {
+void out32(HAL_PORT_ADDR port, uint32_t val);
+}}}
 
 /**
  * Reads an 8-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint8_t hal_io_in8(HAL_PORT_ADDR port);
+namespace krnl { namespace hal { namespace io {
+uint8_t in8(HAL_PORT_ADDR port);
+}}}
 
 /**
  * Reads a 16-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint16_t hal_io_in16(HAL_PORT_ADDR port);
+namespace krnl { namespace hal { namespace io {
+uint16_t in16(HAL_PORT_ADDR port);
+}}}
 
 /**
  * Reads a 32-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint32_t hal_io_in32(HAL_PORT_ADDR port);
+namespace krnl { namespace hal { namespace io {
+uint32_t in32(HAL_PORT_ADDR port);
+}}}
 
 /**
  * Reads a sequence of 16-bit values from an I/O port.
@@ -79,24 +95,36 @@ uint32_t hal_io_in32(HAL_PORT_ADDR port);
  * @param buf Buffer to read values into. The buffer must hold `len` 16-bit values.
  * @param len Number of 16-bit values to read.
  */
-void hal_io_in16_rep(HAL_PORT_ADDR port, void *buf, size_t len);
+namespace krnl { namespace hal { namespace io {
+void in16_rep(HAL_PORT_ADDR port, void *buf, size_t len);
+}}}
 
 /* hal_mmu ********************************************************************/
 
 /** Page size used by the hardware. */
-extern long hal_mmu_page_size;
+namespace krnl { namespace hal { namespace mmu {
+extern long page_size;
+}}}
 
 /**
  * @return Fixed address reserved for scratch mappings. The page can be mapped
  *         without allocating additional memory.
  */
-void *hal_mmu_scratch_map_base(void);
+namespace krnl { namespace hal { namespace mmu {
+void *scratch_map_base(void);
+}}}
 /** @return Start address of the kernel virtual memory allocation range. */
-void *hal_mmu_kernel_vm_start(void);
+namespace krnl { namespace hal { namespace mmu {
+void *kernel_vm_start(void);
+}}}
 /** @return Exclusive end address of the kernel virtual memory allocation range. */
-void *hal_mmu_kernel_vm_end(void);
+namespace krnl { namespace hal { namespace mmu {
+void *kernel_vm_end(void);
+}}}
 /** @return Base address of the kernel virtual address space. */
-void *hal_kernel_space_base(void);
+namespace krnl { namespace hal { namespace mmu {
+void *kernel_space_base(void);
+}}}
 
 /**
  * Checks whether a virtual address can be translated with the requested access.
@@ -107,7 +135,9 @@ void *hal_kernel_space_base(void);
  * @param flags Access flags to check, such as write or user access.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags);
+namespace krnl { namespace hal { namespace mmu {
+RESULT emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags);
+}}}
 
 /**
  * Translates a virtual address to a physical address without checking access permissions.
@@ -116,7 +146,9 @@ RESULT hal_mmu_emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags);
  * @param virt_ptr Virtual address to translate.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_virtual_to_physical(PHYS_PTR *ptr_out, void *virt_ptr);
+namespace krnl { namespace hal { namespace mmu {
+RESULT virtual_to_physical(PHYS_PTR *ptr_out, void *virt_ptr);
+}}}
 
 /**
  * Maps physical pages to a virtual address range.
@@ -126,7 +158,9 @@ RESULT hal_mmu_virtual_to_physical(PHYS_PTR *ptr_out, void *virt_ptr);
  * @param flags Permission and option flags for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_map(void *virt_base, PHYS_PTR phys_base, long page_count, VMM_MAP_FLAGS flags);
+namespace krnl { namespace hal { namespace mmu {
+RESULT map(void *virt_base, PHYS_PTR phys_base, long page_count, VMM_MAP_FLAGS flags);
+}}}
 
 /**
  * Changes the permissions and options for a virtual address range.
@@ -135,7 +169,9 @@ RESULT hal_mmu_map(void *virt_base, PHYS_PTR phys_base, long page_count, VMM_MAP
  * @param flags New permission and option flags for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_remap(void *virt_base, long page_count, VMM_MAP_FLAGS flags);
+namespace krnl { namespace hal { namespace mmu {
+RESULT remap(void *virt_base, long page_count, VMM_MAP_FLAGS flags);
+}}}
 
 /**
  * Unmaps a virtual address range.
@@ -144,13 +180,17 @@ RESULT hal_mmu_remap(void *virt_base, long page_count, VMM_MAP_FLAGS flags);
  * @param page_count Number of pages to unmap, starting at `virt_base`.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_unmap(void *virt_base, long page_count);
+namespace krnl { namespace hal { namespace mmu {
+RESULT unmap(void *virt_base, long page_count);
+}}}
 
 /**
- * Maps a physical page at the address returned by hal_mmu_scratch_map_base().
+ * Maps a physical page at the address returned by krnl::hal::mmu::scratch_map_base().
  * @param phys_base Physical base address.
  */
-void hal_mmu_scratch_map(PHYS_PTR phys_base);
+namespace krnl { namespace hal { namespace mmu {
+void scratch_map(PHYS_PTR phys_base);
+}}}
 
 /** Hardware-specific address space information. */
 typedef struct hal_addrspace HAL_ADDRSPACE;
@@ -164,29 +204,39 @@ typedef struct hal_addrspace HAL_ADDRSPACE;
  * @param is_user Whether this address space describes user memory.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_mmu_create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
+namespace krnl { namespace hal { namespace mmu {
+RESULT create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
+}}}
 
 /**
  * Deletes a HAL_ADDRSPACE.
  * @param self Address space to delete.
  */
-void hal_mmu_delete_addrspace(HAL_ADDRSPACE *self);
+namespace krnl { namespace hal { namespace mmu {
+void delete_addrspace(HAL_ADDRSPACE *self);
+}}}
 
 /**
  * Copies the current user-mode MMU page tables to a HAL_ADDRSPACE.
  * @param self Address space that receives the current page tables.
  */
-void hal_mmu_snapshot_current_to_addrspace(HAL_ADDRSPACE *self);
+namespace krnl { namespace hal { namespace mmu {
+void snapshot_current_to_addrspace(HAL_ADDRSPACE *self);
+}}}
 /**
  * Replaces the current user-mode MMU page tables with the contents of a HAL_ADDRSPACE.
  * @param self Address space that contains the page tables to load.
  */
-void hal_mmu_load_from_addrspace(HAL_ADDRSPACE const *self);
+namespace krnl { namespace hal { namespace mmu {
+void load_from_addrspace(HAL_ADDRSPACE const *self);
+}}}
 
-/* hal_reboot *****************************************************************/
+/* krnl::hal::system::reboot *****************************************************************/
 
 /** Reboots the computer. */
-void hal_reboot(void);
+namespace krnl { namespace hal { namespace system {
+void reboot(void);
+}}}
 
 /* hal_serial *****************************************************************/
 
@@ -201,33 +251,46 @@ typedef struct {
  * @param self Serial port to test.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_try_run_loopback_test(HAL_SERIAL const *self);
+namespace krnl { namespace hal { namespace serial {
+RESULT try_run_loopback_test(HAL_SERIAL const *self);
+}}}
 
 /**
  * Initializes the serial port and configures it to use the specified baud rate.
  * @param self Serial port to initialize.
  * @param baud_rate Baud rate to use.
  */
-void hal_serial_init(HAL_SERIAL *self, long baud_rate);
+namespace krnl { namespace hal { namespace serial {
+void init(HAL_SERIAL *self, long baud_rate);
+}}}
 
 /**
  * Writes a byte to the serial port.
  * @param self Serial port to write to.
  * @param byte Byte to write.
  */
-void hal_serial_write_byte(HAL_SERIAL *self, int byte);
+namespace krnl { namespace hal { namespace serial {
+void write_byte(HAL_SERIAL *self, int byte);
+}}}
 
 /**
  * Reads a byte from the serial port.
  * @param self Serial port to read from.
  * @return Byte read from the serial port.
  */
-int hal_serial_read_byte(HAL_SERIAL *self);
+namespace krnl { namespace hal { namespace serial {
+int read_byte(HAL_SERIAL *self);
+}}}
 
 /* hal_trap *******************************************************************/
 
 /** Stack frame when a trap occurs on the hardware. */
 typedef struct hal_trap_frame HAL_TRAP_FRAME;
+
+/** Displays a trap frame for diagnostics. */
+namespace krnl { namespace hal { namespace trap {
+void dump_frame(HAL_TRAP_FRAME const *frame);
+}}}
 
 /* hal_stacktrace **************************************************************/
 
@@ -235,29 +298,39 @@ typedef struct hal_trap_frame HAL_TRAP_FRAME;
  * Displays a stack trace using the specified trap frame.
  * @param frame Trap frame to use when generating the stack trace.
  */
-void hal_stacktrace_for_trap_frame(HAL_TRAP_FRAME const *frame);
+namespace krnl { namespace hal { namespace stacktrace {
+void for_trap_frame(HAL_TRAP_FRAME const *frame);
+}}}
 
 /** Displays a stack trace using the current stack pointer. */
-void hal_stacktrace_for_current(void);
+namespace krnl { namespace hal { namespace stacktrace {
+void for_current(void);
+}}}
 
 /* hal_syscall ****************************************************************/
 
 /** Trap number used for system calls. */
-extern uint32_t hal_syscall_trap_number;
+namespace krnl { namespace hal { namespace syscall {
+extern uint32_t trap_number;
+}}}
 
 /**
  * Unpacks system call input from a HAL_TRAP_FRAME.
  * @param input_out Output structure that receives the unpacked system call input.
  * @param frame Trap frame to unpack.
  */
-void hal_syscall_unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame);
+namespace krnl { namespace hal { namespace syscall {
+void unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame);
+}}}
 
 /**
  * Prepares a system call return by writing the result to a HAL_TRAP_FRAME.
  * @param frame_out Trap frame to prepare.
  * @param result Result code to write.
  */
-void hal_syscall_prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result);
+namespace krnl { namespace hal { namespace syscall {
+void prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result);
+}}}
 
 /* hal_thread *****************************************************************/
 
@@ -275,44 +348,60 @@ typedef struct hal_thread HAL_THREAD;
  * @param is_user Whether the thread runs in user mode.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
+namespace krnl { namespace hal { namespace thread {
+RESULT create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
+}}}
 
 /**
  * Deletes a HAL_THREAD.
  * @param self Thread to delete.
  */
-void hal_thread_delete(HAL_THREAD *self);
+namespace krnl { namespace hal { namespace thread {
+void destroy(HAL_THREAD *self);
+}}}
 
 /**
  * Switches context from one HAL_THREAD to another.
  * @param from Thread to switch from.
  * @param to Thread to switch to.
  */
-void hal_thread_switch(HAL_THREAD *from, HAL_THREAD *to);
+namespace krnl { namespace hal { namespace thread {
+void switch_to(HAL_THREAD *from, HAL_THREAD *to);
+}}}
 
 /* Misc ***********************************************************************/
 
 /** Disables interrupts. */
-void hal_cli(void);
+namespace krnl { namespace hal { namespace cpu {
+void cli(void);
+}}}
 /** Enables interrupts. */
-void hal_sti(void);
+namespace krnl { namespace hal { namespace cpu {
+void sti(void);
+}}}
 /** @return Whether interrupts are enabled. */
-bool hal_is_irq_enabled(void);
+namespace krnl { namespace hal { namespace cpu {
+bool is_irq_enabled(void);
+}}}
 /** Halts execution until an interrupt occurs. */
-void hal_hlt(void);
+namespace krnl { namespace hal { namespace cpu {
+void hlt(void);
+}}}
 
 /** Invalidates entire TLB. */
-void hal_flush_tlb(void);
+namespace krnl { namespace hal { namespace cpu {
+void flush_tlb(void);
+}}}
 
 /** Enters critical section by disabling interrupts. Must be paired with leave_critical_section(). */
 #define enter_critical_section()                        \
-    bool crit_irq_saved_state__ = hal_is_irq_enabled(); \
-    hal_cli();
+    bool crit_irq_saved_state__ = krnl::hal::cpu::is_irq_enabled(); \
+    krnl::hal::cpu::cli();
 
 /** Leaves critical section by restoring interrupts to previous state. Must be paired with enter_critical_section(). */
 #define leave_critical_section()  \
     if (crit_irq_saved_state__) { \
-        hal_sti();                \
+        krnl::hal::cpu::sti();                \
     }
 
 #endif

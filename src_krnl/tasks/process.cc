@@ -12,15 +12,15 @@
 #include <toolbox.hh>
 
 #define user_mode_addr_start() ((void *)0x80000000)
-#define user_mode_addr_end() hal_kernel_space_base()
+#define user_mode_addr_end() krnl::hal::mmu::kernel_space_base()
 
-RESULT process_create(PROCESS **process_out, bool is_user) {
+RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
     RESULT res;
 
     VMM_ADDRSPACE *addrspace = NULL;
     PROCESS *process = NULL;
     if (is_user) {
-        res = vmm_create_addrspace(
+        res = krnl::vmm::create_addrspace(
             &addrspace,
             user_mode_addr_start(),
             (long)((uintptr_t)user_mode_addr_end() - (uintptr_t)user_mode_addr_start()),
@@ -29,7 +29,7 @@ RESULT process_create(PROCESS **process_out, bool is_user) {
             goto out;
         }
     } else {
-        addrspace = vmm_kernel_addrspace();
+        addrspace = krnl::vmm::kernel_addrspace();
     }
     process = new (NOTHROW) PROCESS;
     if (process == NULL) {
@@ -43,7 +43,7 @@ RESULT process_create(PROCESS **process_out, bool is_user) {
 out:
     if (res != RESULT_OK) {
         if (is_user) {
-            vmm_delete_addrspace(addrspace);
+            krnl::vmm::delete_addrspace(addrspace);
         }
         delete process;
         process = NULL;
@@ -52,14 +52,14 @@ out:
     }
     return res;
 }
-PROCESS *process_ref(PROCESS *self) {
+PROCESS *krnl::process::ref(PROCESS *self) {
     if (self == NULL) {
         return NULL;
     }
     self->ref_count++;
     return self;
 }
-void process_unref(PROCESS *self) {
+void krnl::process::unref(PROCESS *self) {
     if (self == NULL) {
         return;
     }
@@ -67,8 +67,8 @@ void process_unref(PROCESS *self) {
     if (0 < self->ref_count) {
         return;
     }
-    if (self->addrspace != vmm_kernel_addrspace()) {
-        vmm_delete_addrspace(self->addrspace);
+    if (self->addrspace != krnl::vmm::kernel_addrspace()) {
+        krnl::vmm::delete_addrspace(self->addrspace);
     }
     delete self;
 }

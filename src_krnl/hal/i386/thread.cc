@@ -51,7 +51,7 @@ static void exit_callback(void) {
         ;
 }
 
-RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
+RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
     HAL_THREAD *thread = new (NOTHROW) HAL_THREAD;
     if (thread == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -67,7 +67,7 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     tb_assert(0 <= init_stack_size);
     tb_assert(init_stack_size % sizeof(uint32_t) == 0);
 
-    uint32_t *stack_top = (uint32_t *)tb_align_down((size_t)init_stack_base + init_stack_size, 16);
+    uint32_t *stack_top = (uint32_t *)tb::util::align_down((size_t)init_stack_base + init_stack_size, 16);
     uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
     /* Make sure the initial context fits in the allocated stack. */
     tb_assert((size_t)init_stack_base <= (size_t)stack_bottom);
@@ -76,10 +76,10 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     stack_bottom[STACK_IDX_ESI] = 0;
     stack_bottom[STACK_IDX_EBX] = 0;
     stack_bottom[STACK_IDX_EBP] = 0;
-    stack_bottom[STACK_IDX_IRET_SS] = is_user ? hal_i386_gdt_user_ds : hal_i386_gdt_kernel_ds;
+    stack_bottom[STACK_IDX_IRET_SS] = is_user ? hal_i386_gdt_user_ds : krnl::hal::i386::gdt::kernel_ds;
     stack_bottom[STACK_IDX_IRET_ESP] = (uint32_t)stack_top;
     stack_bottom[STACK_IDX_EFLAGS] = HAL_I386_EFLAGS_IF;
-    stack_bottom[STACK_IDX_IRET_CS] = is_user ? hal_i386_gdt_user_cs : hal_i386_gdt_kernel_cs;
+    stack_bottom[STACK_IDX_IRET_CS] = is_user ? krnl::hal::i386::gdt::user_cs : krnl::hal::i386::gdt::kernel_cs;
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
     stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
@@ -88,16 +88,16 @@ RESULT hal_thread_create(HAL_THREAD **thread_out, uint32_t *init_stack_base, lon
     *thread_out = thread;
     return RESULT_OK;
 }
-void hal_thread_delete(HAL_THREAD *self) {
+void krnl::hal::thread::destroy(HAL_THREAD *self) {
     delete self;
 }
 
 extern "C" void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
-void hal_thread_switch(HAL_THREAD *from, HAL_THREAD *to) {
+void krnl::hal::thread::switch_to(HAL_THREAD *from, HAL_THREAD *to) {
     tb_assert(from);
     tb_assert(to);
-    hal_i386_gdt_set_esp0(to->esp0_stack);
+    krnl::hal::i386::gdt::set_esp0(to->esp0_stack);
     void **from_saved_esp = &from->saved_esp;
     void *to_saved_esp = to->saved_esp;
     bool restore_with_iret = to->restore_with_iret;

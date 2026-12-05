@@ -13,7 +13,9 @@
 #include <stdint.h>
 
 /** @return Userspace page size in bytes. */
-uint64_t u_page_size(void);
+namespace u { namespace system {
+uint64_t page_size(void);
+}}
 
 /* kapi ************************************************************************/
 
@@ -23,7 +25,9 @@ uint64_t u_page_size(void);
  * tick count, so the value wraps after 2^32 milliseconds.
  * @return Milliseconds since boot, truncated to 32 bits.
  */
-uint32_t u_ticktime_load(void);
+namespace u { namespace syscall {
+uint32_t ticktime_load(void);
+}}
 
 /**
  * Allocates a virtual memory object backed by physical memory.
@@ -36,7 +40,9 @@ uint32_t u_ticktime_load(void);
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_alloc_object(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_alloc_object(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Allocates a virtual memory object at a specified address, backed by physical memory.
@@ -50,13 +56,17 @@ RESULT u_vmm_alloc_object(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_alloc_object_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_alloc_object_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Frees the virtual memory object whose base address is `ptr`.
  * @param ptr Base address of the object to free.
  */
-void u_vmm_free(void *ptr);
+namespace u { namespace syscall {
+void vmm_free(void *ptr);
+}}
 
 /**
  * Allocates virtual memory at a specified address, with physical pages allocated on demand.
@@ -67,7 +77,9 @@ void u_vmm_free(void *ptr);
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_alloc_at(void **ptr_out, void *virt_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_alloc_at(void **ptr_out, void *virt_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Allocates virtual memory, with physical pages allocated on demand.
@@ -77,7 +89,9 @@ RESULT u_vmm_alloc_at(void **ptr_out, void *virt_base, long size, VMM_MAP_FLAGS 
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_alloc(void **ptr_out, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_alloc(void **ptr_out, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps physical memory into the current user address space.
@@ -89,7 +103,9 @@ RESULT u_vmm_alloc(void **ptr_out, long size, VMM_MAP_FLAGS flags);
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_map(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_map(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps physical memory at a specified address in the current user address space.
@@ -102,7 +118,9 @@ RESULT u_vmm_map(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS fl
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT u_vmm_map_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+RESULT vmm_map_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps a physical memory range that may start at an unaligned address.
@@ -113,7 +131,9 @@ RESULT u_vmm_map_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long si
  * @param flags Permissions and caching options for the mapping.
  * @return Pointer corresponding to `phys_base`, or NULL if the mapping fails.
  */
-void *u_vmm_map_unaligned(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+void *vmm_map_unaligned(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps an unaligned physical memory range at a specified virtual address.
@@ -125,57 +145,77 @@ void *u_vmm_map_unaligned(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP
  * @param flags Permissions and caching options for the mapping.
  * @return Pointer corresponding to `phys_base`, or NULL if the mapping fails.
  */
-void *u_vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace u { namespace syscall {
+void *vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Writes an 8-bit value to an I/O port.
  * @param port Port number.
  * @param value Value to write.
  */
-void u_io_out8(uint16_t port, uint8_t value);
+namespace u { namespace syscall {
+void io_out8(uint16_t port, uint8_t value);
+}}
 /**
  * Writes a 16-bit value to an I/O port.
  * @param port Port number.
  * @param value Value to write.
  */
-void u_io_out16(uint16_t port, uint16_t value);
+namespace u { namespace syscall {
+void io_out16(uint16_t port, uint16_t value);
+}}
 /**
  * Writes a 32-bit value to an I/O port.
  * @param port Port number.
  * @param value Value to write.
  */
-void u_io_out32(uint16_t port, uint32_t value);
+namespace u { namespace syscall {
+void io_out32(uint16_t port, uint32_t value);
+}}
 /**
  * Reads an 8-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint8_t u_io_in8(uint16_t port);
+namespace u { namespace syscall {
+uint8_t io_in8(uint16_t port);
+}}
 /**
  * Reads a 16-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint16_t u_io_in16(uint16_t port);
+namespace u { namespace syscall {
+uint16_t io_in16(uint16_t port);
+}}
 /**
  * Reads a 32-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint32_t u_io_in32(uint16_t port);
+namespace u { namespace syscall {
+uint32_t io_in32(uint16_t port);
+}}
 
 /* term ***********************************************************************/
 
 /** Initializes the userspace text terminal. Repeated calls have no effect. */
-void term_init(void);
+namespace u { namespace term {
+void init(void);
+}}
 
 /**
  * Writes a null-terminated string to the terminal.
  * @param str String to write.
  */
-void term_write(char const *str);
+namespace u { namespace term {
+void write(char const *str);
+}}
 
 /** Displays any buffered terminal output. */
-void term_flush(void);
+namespace u { namespace term {
+void flush(void);
+}}
 
 #endif

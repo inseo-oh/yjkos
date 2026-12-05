@@ -73,7 +73,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
     long res_entries_len = 0;
     for (int entry_idx = 0; mb_read_len < info->mmap_length; entry_idx++, next_mb_entry_addr += mb_entry_size, mb_read_len += mb_entry_size) {
         /* Read length first ***************************************************/
-        pmemcpy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
+        krnl::physmem::copy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
         mb_entry_size += sizeof(uint32_t);
         if (mb_entry_size < sizeof(multiboot_memory_map_t)) {
             tb_printf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
@@ -81,7 +81,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         }
         /* Then read full entry ***********************************************/
         multiboot_memory_map_t mb_entry;
-        pmemcpy_in(&mb_entry, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
+        krnl::physmem::copy_in(&mb_entry, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
 
         /* Skip zero-length entries *******************************************/
         if (mb_entry.len == 0) {
@@ -120,7 +120,7 @@ static void print_mmap(MEM_REGION const *entries, long entries_len) {
         MEM_REGION const *entry = &entries[i];
         long disp_len;
         char const *disp_len_unit;
-        tb_to_human_readable_len(&disp_len, &disp_len_unit, entry->len);
+        tb::human_size::to_readable_len(&disp_len, &disp_len_unit, entry->len);
         tb_printf("|     %08lx |   %08lx |  %4ld%s | %-16s |\n",
                   (unsigned long)entry->base.addr,
                   (unsigned long)entry->base.addr + entry->len - 1,
@@ -142,7 +142,7 @@ static void exclude_mem_region(MEM_REGION *before_out, MEM_REGION *after_out, ME
         before_out->base = in_start;
         before_out->len = in->len;
         before_out->type = in->type;
-        tb_memset(after_out, 0, sizeof(*after_out));
+        tb::memory::set(after_out, 0, sizeof(*after_out));
         return;
     }
     PHYS_PTR before_start = in_start;
@@ -204,7 +204,7 @@ static void exclude_regions(MEM_REGION **entries_out, long *entries_len_out, MEM
                 res_regions[j].len = r2.len;
             } else {
                 /* No region */
-                tb_memset(&res_regions[j], 0, sizeof(res_regions[j]));
+                tb::memory::set(&res_regions[j], 0, sizeof(res_regions[j]));
             }
         }
     }
@@ -222,7 +222,7 @@ static void register_region(MEM_REGION const *in) {
     if (page_count == 0) {
         return;
     }
-    RESULT res = pmm_register_mem(region.base, page_count);
+    RESULT res = krnl::pmm::register_mem(region.base, page_count);
     tb_assert(res == RESULT_OK);
 }
 static void process_mmap(MEM_REGION const *entries, long entries_len) {
@@ -251,9 +251,9 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
  * Parser entrypoint
  ******************************************************************************/
 
-void hal_i386_multiboot_parse(PHYS_PTR mb_info_addr) {
+void krnl::hal::i386::multiboot::parse(PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
-    pmemcpy_in(&info, mb_info_addr, sizeof(info));
+    krnl::physmem::copy_in(&info, mb_info_addr, sizeof(info));
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {
         MEM_REGION *mmap;
         long mmap_len;

@@ -73,18 +73,24 @@ typedef struct {
  * @param is_user Whether to create a user process. Kernel processes use the shared kernel address space.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT process_create(PROCESS **process_out, bool is_user);
+namespace krnl { namespace process {
+RESULT create(PROCESS **process_out, bool is_user);
+}}
 /**
  * Increments a process's reference count.
  * @param self Process to reference. A NULL pointer is ignored.
  * @return `self`, or NULL if `self` is NULL.
  */
-PROCESS *process_ref(PROCESS *self);
+namespace krnl { namespace process {
+PROCESS *ref(PROCESS *self);
+}}
 /**
  * Decrements a process's reference count and destroys it when the count reaches zero.
  * @param self Process to release. A NULL pointer is ignored.
  */
-void process_unref(PROCESS *self);
+namespace krnl { namespace process {
+void unref(PROCESS *self);
+}}
 
 /* thread *********************************************************************/
 
@@ -109,20 +115,26 @@ typedef struct {
  * @param init_data Value passed to `init_mainfunc` when the thread starts.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT thread_create(THREAD **thread_out, PROCESS *process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data);
+namespace krnl { namespace thread {
+RESULT create(THREAD **thread_out, PROCESS *process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data);
+}}
 
 /**
  * Deletes a thread and releases its stack and hardware-specific state. A NULL pointer is ignored.
  * @param self Thread to delete.
  */
-void thread_delete(THREAD *self);
+namespace krnl { namespace thread {
+void destroy(THREAD *self);
+}}
 
 /**
  * Switches execution from one thread to another.
  * @param from Thread to switch from.
  * @param to Thread to switch to.
  */
-void thread_switch(THREAD *from, THREAD *to);
+namespace krnl { namespace thread {
+void switch_to(THREAD *from, THREAD *to);
+}}
 
 /* sched **********************************************************************/
 /**
@@ -130,19 +142,29 @@ void thread_switch(THREAD *from, THREAD *to);
  * @param mutex Mutex the current thread is waiting to acquire.
  * @param lock_source Source location of the lock request.
  */
-void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source);
+namespace krnl { namespace sched {
+void wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source);
+}}
 
 /**
  * Adds a thread to the scheduler queue for its process priority.
  * @param thread Thread to queue.
  */
-void sched_queue(THREAD *thread);
+namespace krnl { namespace sched {
+void queue(THREAD *thread);
+}}
 
 /** Selects and switches to the next runnable thread, if one is available. */
-void sched_schedule(void);
+namespace krnl { namespace sched {
+void schedule(void);
+}}
 /** Initializes the scheduler's initial kernel process and running thread. */
-void sched_init_initial_process(void);
+namespace krnl { namespace sched {
+void init_initial_process(void);
+}}
 /** Displays scheduler queues, processes, and threads. */
-void sched_show(void);
+namespace krnl { namespace sched {
+void show(void);
+}}
 
 #endif

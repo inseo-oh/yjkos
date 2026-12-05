@@ -34,7 +34,9 @@ struct ALLOCATED_PAGE_INFO {
  * @param page_count Number of pages in the range. It must be greater than zero.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT pmm_register_mem(PHYS_PTR base, long page_count);
+namespace krnl { namespace pmm {
+RESULT register_mem(PHYS_PTR base, long page_count);
+}}
 
 /**
  * Allocates physical pages.
@@ -45,19 +47,27 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count);
  *
  * @note The allocator may return more pages than requested.
  */
-RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count);
+namespace krnl { namespace pmm {
+RESULT malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count);
+}}
 
 /**
  * Returns physical pages to the page allocator.
- * @param alloc Allocation returned by pmm_malloc.
+ * @param alloc Allocation returned by krnl::pmm::malloc.
  */
-void pmm_free(ALLOCATED_PAGE_INFO const *alloc);
+namespace krnl { namespace pmm {
+void free(ALLOCATED_PAGE_INFO const *alloc);
+}}
 
 /** @return Total size, in bytes, of physical memory registered with the allocator. */
-long pmm_get_total_mem_size(void);
+namespace krnl { namespace pmm {
+long get_total_mem_size(void);
+}}
 
 /** Displays physical memory pool information. */
-void pmm_show(void);
+namespace krnl { namespace pmm {
+void show(void);
+}}
 #endif
 
 /* vmm ************************************************************************/
@@ -113,43 +123,59 @@ struct vmm_addrspace {
  * @param is_user Whether the address space is for user mode.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user);
+namespace krnl { namespace vmm {
+RESULT create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user);
+}}
 
 /**
  * Deletes an address space and its hardware-specific state.
  * @param addrspace Address space to delete. A NULL pointer is ignored.
  */
 
-void vmm_delete_addrspace(VMM_ADDRSPACE *addrspace);
+namespace krnl { namespace vmm {
+void delete_addrspace(VMM_ADDRSPACE *addrspace);
+}}
 /**
  * Saves the current hardware page tables to an address space.
  * @param addrspace Address space that receives the current page tables.
  */
-void vmm_snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace);
+namespace krnl { namespace vmm {
+void snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace);
+}}
 
 /**
  * Loads an address space's hardware page tables and flushes the TLB.
  * @param addrspace Address space whose page tables to load.
  */
-void vmm_load_from_addrspace(VMM_ADDRSPACE *addrspace);
+namespace krnl { namespace vmm {
+void load_from_addrspace(VMM_ADDRSPACE *addrspace);
+}}
 
 /** Returns the kernel address space, creating it on first use. */
-VMM_ADDRSPACE *vmm_kernel_addrspace(void);
+namespace krnl { namespace vmm {
+VMM_ADDRSPACE *kernel_addrspace(void);
+}}
 /** @return Current user address space, or NULL if none is active. */
-VMM_ADDRSPACE *vmm_current_user_addrspace(void);
+namespace krnl { namespace vmm {
+VMM_ADDRSPACE *current_user_addrspace(void);
+}}
 
 /**
  * Switches to a user address space and saves the previously active user address space.
  * @param addrspace User address space to activate.
  */
-void vmm_switch_to_user_addrspace(VMM_ADDRSPACE *addrspace);
+namespace krnl { namespace vmm {
+void switch_to_user_addrspace(VMM_ADDRSPACE *addrspace);
+}}
 
 /**
  * Finds the address space associated with a virtual address.
  * @param ptr Virtual address to look up.
  * @return Address space associated with the address, or NULL if the address is not managed.
  */
-VMM_ADDRSPACE *vmm_addrspace_of(void *ptr);
+namespace krnl { namespace vmm {
+VMM_ADDRSPACE *addrspace_of(void *ptr);
+}}
 
 /**
  * Maps a physical memory range into the kernel address space.
@@ -159,7 +185,9 @@ VMM_ADDRSPACE *vmm_addrspace_of(void *ptr);
  *
  * @note This function asserts if the mapping fails.
  */
-void *vmm_ezmap(PHYS_PTR phys_base, long size);
+namespace krnl { namespace vmm {
+void *ezmap(PHYS_PTR phys_base, long size);
+}}
 
 /**
  * Allocates a virtual memory object, using the specified physical pages as backing memory.
@@ -174,7 +202,9 @@ void *vmm_ezmap(PHYS_PTR phys_base, long size);
  * @param flags Permissions and caching options for the object.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Allocates a virtual memory object at a specified virtual address, using the specified physical pages.
@@ -190,13 +220,17 @@ RESULT vmm_alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_
  * @param flags Permissions and caching options for the object.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Frees a virtual memory object and returns its virtual range to the address space.
  * @param object Object to free. A NULL pointer is ignored.
  */
-void vmm_free(VMM_OBJECT *object);
+namespace krnl { namespace vmm {
+void free(VMM_OBJECT *object);
+}}
 
 /**
  * Allocates virtual memory backed by physical pages allocated on demand.
@@ -209,7 +243,9 @@ void vmm_free(VMM_OBJECT *object);
  * @param flags Permissions and caching options for the object.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_alloc_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT alloc_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Allocates virtual memory backed by physical pages allocated on demand.
@@ -221,7 +257,9 @@ RESULT vmm_alloc_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *vir
  * @param flags Permissions and caching options for the object.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_alloc(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT alloc(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps physical memory into an address space. Pages are mapped on first access.
@@ -234,7 +272,9 @@ RESULT vmm_alloc(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, long size, V
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_map(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT map(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps physical memory at a specified virtual address. Pages are mapped on first access.
@@ -248,7 +288,9 @@ RESULT vmm_map(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_
  * @param flags Permissions and caching options for the mapping.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT vmm_map_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+RESULT map_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps a physical memory range that may start at an unaligned address.
@@ -260,7 +302,9 @@ RESULT vmm_map_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_
  * @param flags Permissions and caching options for the mapping.
  * @return Pointer corresponding to `phys_base`, or NULL if the mapping fails.
  */
-void *vmm_map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+void *map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Maps an unaligned physical memory range at a specified virtual address.
@@ -273,22 +317,28 @@ void *vmm_map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_
  * @param flags Permissions and caching options for the mapping.
  * @return Pointer corresponding to `phys_base`, or NULL if the mapping fails.
  */
-void *vmm_map_unaligned_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+namespace krnl { namespace vmm {
+void *map_unaligned_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags);
+}}
 
 /**
  * Handles a virtual memory page fault.
  * Valid faults on uncommitted pages are handled by mapping a physical page.
- * Invalid faults cause a system panic.
+ * Invalid faults cause a system krnl::system::panic.
  * @param ptr Faulting virtual address.
  * @param was_present Whether the fault was caused by a present-page protection violation.
  * @param was_write Whether the faulting access was a write.
  * @param was_user Whether the fault occurred in user mode.
  * @param frame Trap frame for the fault.
  */
-void vmm_page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame);
+namespace krnl { namespace vmm {
+void page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame);
+}}
 
 /** Displays virtual memory information. */
-void vmm_show(void);
+namespace krnl { namespace vmm {
+void show(void);
+}}
 
 #endif
 

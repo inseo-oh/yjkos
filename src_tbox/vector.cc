@@ -46,7 +46,7 @@ RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) 
             return RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         if (this->data != NULL) {
-            tb_memcpy(new_data, this->data, this->len * item_size);
+            tb::memory::copy(new_data, this->data, this->len * item_size);
             ::operator delete[](this->data);
         }
         new_list = new_data;
@@ -54,9 +54,9 @@ RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) 
     for (long i = this->len; insert_index < i; i--) {
         long src_pos = (i - 1) * item_size;
         long dest_pos = i * item_size;
-        tb_memcpy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
+        tb::memory::copy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
     }
-    tb_memcpy(&((uint8_t *)new_list)[insert_index * item_size], ptr, item_size);
+    tb::memory::copy(&((uint8_t *)new_list)[insert_index * item_size], ptr, item_size);
     this->len = new_len;
     this->data = new_list;
     this->capacity = new_capacity;
@@ -68,7 +68,7 @@ void tb::detail::VECTOR::remove_by_index(long index, long item_size) {
     for (long i = index + 1; i < this->len; i++) {
         long src_pos = i * item_size;
         long dest_pos = (i - 1) * item_size;
-        tb_memcpy(&((uint8_t *)this->data)[dest_pos], &((uint8_t const *)this->data)[src_pos], item_size);
+        tb::memory::copy(&((uint8_t *)this->data)[dest_pos], &((uint8_t const *)this->data)[src_pos], item_size);
     }
     this->len--;
 }

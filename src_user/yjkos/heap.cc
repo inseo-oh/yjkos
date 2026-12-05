@@ -11,17 +11,17 @@ static bool s_initialized = false;
 
 static void init(void) {
     tb_assert(!s_initialized);
-    s_heap.page_size = u_page_size();
+    s_heap.page_size = u::system::page_size();
     s_heap.block_size = 64;
     long tb_heap_size = 1024 * 1024 * 4; /* TODO: Get from kernel */
     void *alloc;
-    RESULT res = u_vmm_alloc(&alloc, tb_heap_size, VMM_MAP_FLAG_WRITE);
+    RESULT res = u::syscall::vmm_alloc(&alloc, tb_heap_size, VMM_MAP_FLAG_WRITE);
     tb_assert(res == RESULT_OK);
-    tb_heap_add_mem(&s_heap, alloc, tb_heap_size);
+    tb::heap::add_mem(&s_heap, alloc, tb_heap_size);
     s_initialized = true;
 }
 
-extern "C" void *tb_malloc(size_t size) {
+void *tb::heap::malloc(size_t size) {
     if (size > (size_t)LONG_MAX) {
         return NULL;
     }
@@ -31,11 +31,11 @@ extern "C" void *tb_malloc(size_t size) {
     if (size == 0) {
         size = 1;
     }
-    return tb_heap_alloc(&s_heap, (long)size);
+    return tb::heap::alloc(&s_heap, (long)size);
 }
 
-extern "C" void tb_free(void *ptr) {
+void tb::heap::free_alloc(void *ptr) {
     if (ptr != NULL) {
-        tb_heap_free(&s_heap, ptr);
+        tb::heap::free(&s_heap, ptr);
     }
 }

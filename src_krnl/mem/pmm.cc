@@ -130,7 +130,7 @@ static RESULT pool_prepare_malloc(
     while (1) {
         long bit_start, bit_end;
         bit_indices_range_for_level(&bit_start, &bit_end, found_level);
-        long found_at = tb_bitmap_find_set_bits(&self->bitmap, bit_start, 1);
+        long found_at = tb::bitmap::find_set_bits(&self->bitmap, bit_start, 1);
         if (found_at != BITMAP_NOT_FOUND && found_at <= bit_end) {
             /* Found block */
             found_block_index = found_at - bit_start;
@@ -162,19 +162,19 @@ static RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long 
     while (curr_level < wanted_level) {
         /* Mark current one as unavilable *************************************/
         long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
-        tb_bitmap_clear_bit(&self->bitmap, bit_index);
+        tb::bitmap::clear_bit(&self->bitmap, bit_index);
         /* Mark upper block's second block as available. **********************/
         /* (First block will be marked as unavailable next time, so don't touch that) */
         bit_index = bit_index_for_page_pool_block(curr_level + 1, (curr_block_index * 2) + 1);
-        tb_bitmap_set_bit(&self->bitmap, bit_index);
+        tb::bitmap::set_bit(&self->bitmap, bit_index);
         curr_level += 1;
         curr_block_index *= 2;
     }
     /* Mark resulting block as unavailable ************************************/
     long bit_index = bit_index_for_page_pool_block(wanted_level, curr_block_index);
-    tb_bitmap_clear_bit(&self->bitmap, bit_index);
+    tb::bitmap::clear_bit(&self->bitmap, bit_index);
 
-    alloc_out->base.addr = self->base.addr + (block_size * curr_block_index * hal_mmu_page_size);
+    alloc_out->base.addr = self->base.addr + (block_size * curr_block_index * krnl::hal::mmu::page_size);
     alloc_out->page_count = block_size;
     return RESULT_OK;
 }
@@ -182,8 +182,8 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
     tb_assert(info->page_count > 0);
     tb_assert(info->page_count <= self->page_count);
     long offset = info->base.addr - self->base.addr;
-    long pool_size = self->page_count * hal_mmu_page_size;
-    long alloc_size = info->page_count * hal_mmu_page_size;
+    long pool_size = self->page_count * krnl::hal::mmu::page_size;
+    long alloc_size = info->page_count * krnl::hal::mmu::page_size;
     tb_assert(offset <= pool_size);
     tb_assert(alloc_size <= pool_size - offset);
     long block_size = info->page_count;
@@ -198,27 +198,27 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
         index /= 2;
         /* Check if the block is already free in an ancestor */
         long parent_bit = bit_index_for_page_pool_block(level, index);
-        tb_assert(!tb_bitmap_is_bit_set(&self->bitmap, parent_bit));
+        tb_assert(!tb::bitmap::is_bit_set(&self->bitmap, parent_bit));
     }
     while (1) {
         /* Mark it as available ***********************************************/
         long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
-        tb_assert(!tb_bitmap_is_bit_set(&self->bitmap, bit_index));
+        tb_assert(!tb::bitmap::is_bit_set(&self->bitmap, bit_index));
 
-        tb_bitmap_set_bit(&self->bitmap, bit_index);
+        tb::bitmap::set_bit(&self->bitmap, bit_index);
         if (curr_level == 0) {
             /* No lower levels */
             break;
         }
         /* See if neighbor block is also available ****************************/
         long neighbor_bit_index = (curr_block_index % 2 == 0) ? (bit_index + 1) : (bit_index - 1);
-        if (!tb_bitmap_is_bit_set(&self->bitmap, neighbor_bit_index)) {
+        if (!tb::bitmap::is_bit_set(&self->bitmap, neighbor_bit_index)) {
             /* Neighbor is in use; No further action is needed. */
             break;
         }
         /* Combine with neighbor block, and move to lower level. **************/
-        tb_bitmap_clear_bit(&self->bitmap, bit_index);
-        tb_bitmap_clear_bit(&self->bitmap, neighbor_bit_index);
+        tb::bitmap::clear_bit(&self->bitmap, bit_index);
+        tb::bitmap::clear_bit(&self->bitmap, neighbor_bit_index);
         curr_level -= 1;
         curr_block_index /= 2;
     }
@@ -228,10 +228,10 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
 
 static tb::VECTOR<PAGE_POOL> s_pools;
 
-RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
+RESULT krnl::pmm::register_mem(PHYS_PTR base, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
-    tb_assert(base.addr % hal_mmu_page_size == 0);
+    tb_assert(base.addr % krnl::hal::mmu::page_size == 0);
 
     PHYS_PTR curr_base = base;
     long remaining_page_count = page_count;
@@ -240,7 +240,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
         RESULT res;
         long pool_size;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
-        long word_count = tb_bitmap_needed_word_count(page_pool_sizes.bit_count);
+        long word_count = tb::bitmap::needed_word_count(page_pool_sizes.bit_count);
         uint32_t *bitmap_buf = new (NOTHROW) uint32_t[word_count];
         if (bitmap_buf == NULL) {
             leave_critical_section();
@@ -248,7 +248,7 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
         }
         bitmap.words = bitmap_buf;
         bitmap.words_len = word_count;
-        tb_bitmap_set_bit(&bitmap, 0);
+        tb::bitmap::set_bit(&bitmap, 0);
         PAGE_POOL pool(bitmap, curr_base, page_pool_sizes.page_count);
         res = s_pools.push(&pool);
         if (res != RESULT_OK) {
@@ -256,14 +256,14 @@ RESULT pmm_register_mem(PHYS_PTR base, long page_count) {
             leave_critical_section();
             return RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
-        pool_size = page_pool_sizes.page_count * hal_mmu_page_size;
+        pool_size = page_pool_sizes.page_count * krnl::hal::mmu::page_size;
         curr_base.addr = curr_base.addr + pool_size;
         remaining_page_count -= page_pool_sizes.page_count;
     }
     leave_critical_section();
     return RESULT_OK;
 }
-RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
+RESULT krnl::pmm::malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
@@ -275,19 +275,19 @@ RESULT pmm_malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
     leave_critical_section();
     return RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
-void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
+void krnl::pmm::free(ALLOCATED_PAGE_INFO const *alloc) {
     enter_critical_section();
     tb_assert(alloc->base.addr != 0);
     tb_assert(alloc->page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         PHYS_PTR pool_data_start = pool->base;
-        PHYS_PTR pool_data_end = pool_data_start.addr + (hal_mmu_page_size * pool->page_count) - 1;
+        PHYS_PTR pool_data_end = pool_data_start.addr + (krnl::hal::mmu::page_size * pool->page_count) - 1;
         if ((alloc->base.addr < pool_data_start.addr) || (pool_data_end.addr < alloc->base.addr)) {
             continue;
         }
-        long pool_size = pool->page_count * hal_mmu_page_size;
-        long alloc_size = alloc->page_count * hal_mmu_page_size;
+        long pool_size = pool->page_count * krnl::hal::mmu::page_size;
+        long alloc_size = alloc->page_count * krnl::hal::mmu::page_size;
         long offset = alloc->base.addr - pool->base.addr;
         tb_assert(offset < pool_size);
         tb_assert(alloc_size <= pool_size - offset);
@@ -297,7 +297,7 @@ void pmm_free(ALLOCATED_PAGE_INFO const *alloc) {
     }
     tb_assert(!"allocation does not belong to any pool");
 }
-long pmm_get_total_mem_size(void) {
+long krnl::pmm::get_total_mem_size(void) {
     enter_critical_section();
     long page_count = 0;
     for (long i = 0; i < s_pools.len(); i++) {
@@ -305,9 +305,9 @@ long pmm_get_total_mem_size(void) {
         page_count += pool->page_count;
     }
     leave_critical_section();
-    return page_count * hal_mmu_page_size;
+    return page_count * krnl::hal::mmu::page_size;
 }
-void pmm_show(void) {
+void krnl::pmm::show(void) {
     tb_printf("# Physical memory information\n");
     tb_printf("\n");
     tb_printf("| POOL       | BASE       | SIZE       | PAGES   |\n");
@@ -315,9 +315,9 @@ void pmm_show(void) {
     for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         uintptr_t base = pool->base.addr;
-        tb_printf("| %#10lx | %#10lx | %7ldKiB | %7ld |\n", (long)(uintptr_t)pool, (long)base, (pool->page_count * hal_mmu_page_size) / 1024, pool->page_count);
+        tb_printf("| %#10lx | %#10lx | %7ldKiB | %7ld |\n", (long)(uintptr_t)pool, (long)base, (pool->page_count * krnl::hal::mmu::page_size) / 1024, pool->page_count);
     }
     tb_printf("\n");
-    tb_printf("Total memory is around %ldMiB\n", (long)pmm_get_total_mem_size() / (1024 * 1024));
+    tb_printf("Total memory is around %ldMiB\n", (long)krnl::pmm::get_total_mem_size() / (1024 * 1024));
     tb_printf("(Not including memory used for kernel image or computer itself)\n");
 }

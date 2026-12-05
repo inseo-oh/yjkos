@@ -238,18 +238,18 @@ static THREAD *pick_next_task(void) {
         if ((result == NULL) || (!result->shutdown)) {
             break;
         }
-        thread_delete(result);
+        krnl::thread::destroy(result);
         result = NULL;
     }
     leave_critical_section();
     return result;
 }
-void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source) {
+void krnl::sched::wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source) {
     enter_critical_section();
 
     tb_assert(mutex->locked);
     tb_assert(s_running_thread != NULL);
-    tb_memcpy(&s_running_thread->waiting_mutex_requested_by, lock_source, sizeof(*lock_source));
+    tb::memory::copy(&s_running_thread->waiting_mutex_requested_by, lock_source, sizeof(*lock_source));
     tb_assert(s_running_thread->waiting_mutex == NULL);
     s_running_thread->waiting_mutex = mutex;
 
@@ -261,11 +261,11 @@ void sched_wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source) {
     RESULT res = s_mutex_wait_threads.insert(&s_running_thread, 0);
     tb_assert(res == RESULT_OK);
     s_running_thread = next_thread;
-    thread_switch(old_thread, next_thread);
+    krnl::thread::switch_to(old_thread, next_thread);
 
     leave_critical_section();
 }
-void sched_queue(THREAD *thread) {
+void krnl::sched::queue(THREAD *thread) {
     enter_critical_section();
     QUEUE *queue = NULL;
     RESULT res = get_queue(&queue, thread->process->priority);
@@ -276,12 +276,12 @@ void sched_queue(THREAD *thread) {
     res = queue->threads.insert(&thread, 0);
     tb_assert(res == RESULT_OK);
     if (!s_first_queue_logged) {
-        tb_printf("sched_queue: first thread inserted; restoring interrupts.\n");
+        tb_printf("krnl::sched::queue: first thread inserted; restoring interrupts.\n");
         s_first_queue_logged = true;
     }
     leave_critical_section();
 }
-void sched_schedule(void) {
+void krnl::sched::schedule(void) {
     enter_critical_section();
     THREAD *next_thread = pick_next_task();
     THREAD *old_thread;
@@ -289,31 +289,31 @@ void sched_schedule(void) {
         goto out;
     }
     /*
-     * Note that it is safe to call sched_schedule() before calling
+     * Note that it is safe to call krnl::sched::schedule() before calling
      * sched_initbootthread(), as long as it's called before creating
      * any other threads.
      * If there are no other threads to switch, we will never reach here,
      * so it doesn't trip below assertion.
      */
     tb_assert(s_running_thread != NULL);
-    sched_queue(s_running_thread);
+    krnl::sched::queue(s_running_thread);
     old_thread = s_running_thread;
     tb_assert(old_thread != NULL);
     tb_assert(next_thread != old_thread);
     s_running_thread = next_thread;
-    thread_switch(old_thread, next_thread);
+    krnl::thread::switch_to(old_thread, next_thread);
 out:
     leave_critical_section();
 }
-void sched_init_initial_process(void) {
+void krnl::sched::init_initial_process(void) {
     tb_assert(s_running_thread == NULL);
     /*
      * Init values for thread is not used, as those are only used for fresh new
      * threads, and boot thread is what we are running now.
      */
-    RESULT res = process_create(&s_kernel_process, false);
+    RESULT res = krnl::process::create(&s_kernel_process, false);
     tb_assert(res == RESULT_OK);
-    res = thread_create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
+    res = krnl::thread::create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
     tb_assert(res == RESULT_OK);
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
@@ -358,7 +358,7 @@ static void show_process(PROCESS *process, tb::VECTOR<THREAD *> const &threads) 
         }
     }
 }
-void sched_show(void) {
+void krnl::sched::show(void) {
     enter_critical_section();
     tb_printf("# Scheduler information\n\n");
     tb_printf("1. Scheduler queues\n");

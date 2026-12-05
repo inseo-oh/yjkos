@@ -11,7 +11,7 @@
 uintptr_t __stack_chk_guard = STACK_CHECK_GUARD_MAGIC;
 
 extern "C" void __stack_chk_fail(void) {
-    panic("stack smashing detected");
+    krnl::system::panic("stack smashing detected");
     while (1)
         ;
 }

@@ -20,7 +20,7 @@ typedef struct {
     VMM_MAP_FLAGS flags;
 } ALLOC_RANGE;
 
-RESULT elfloader(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace) {
+RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace) {
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
         return RESULT_ERR_INVALID_EXECUTABLE;
@@ -75,8 +75,8 @@ RESULT elfloader(void **entrypoint_out, void const *program, long program_len, V
         tb_assert(p_filesz <= p_memsz);
         uintptr_t start_addr = p_vaddr;
         uintptr_t end_addr = p_vaddr + p_memsz;
-        uintptr_t start_page = start_addr / hal_mmu_page_size;
-        uintptr_t end_page = (end_addr / hal_mmu_page_size) + (end_addr % hal_mmu_page_size != 0);
+        uintptr_t start_page = start_addr / krnl::hal::mmu::page_size;
+        uintptr_t end_page = (end_addr / krnl::hal::mmu::page_size) + (end_addr % krnl::hal::mmu::page_size != 0);
         VMM_MAP_FLAGS flags = VMM_MAP_FLAG_NONE;
         if (p_flags & PF_W) {
             flags |= VMM_MAP_FLAG_WRITE;
@@ -147,9 +147,9 @@ RESULT elfloader(void **entrypoint_out, void const *program, long program_len, V
     /* Allocate VM objects *****************************************************/
     for (long i = 0; i < merged_ranges_len; i++) {
         ALLOC_RANGE const *entry = &merged_ranges[i];
-        uintptr_t address = entry->start_page * hal_mmu_page_size;
-        long alloc_size = (entry->end_page - entry->start_page) * hal_mmu_page_size;
-        RESULT res = vmm_alloc_at(
+        uintptr_t address = entry->start_page * krnl::hal::mmu::page_size;
+        long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu::page_size;
+        RESULT res = krnl::vmm::alloc_at(
             &objects[i],
             addrspace,
             (void *)address,
@@ -163,17 +163,17 @@ RESULT elfloader(void **entrypoint_out, void const *program, long program_len, V
     /* Now we finally load program ********************************************/
     {
         enter_critical_section();
-        VMM_ADDRSPACE *old_addrspace = vmm_current_user_addrspace();
-        vmm_switch_to_user_addrspace(addrspace);
+        VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
+        krnl::vmm::switch_to_user_addrspace(addrspace);
         elf_loadFile(&elf, VIRTUAL);
         /* Protect pages as needed */
         for (long i = 0; i < merged_ranges_len; i++) {
             VMM_OBJECT *object = objects[i];
             VMM_MAP_FLAGS flags = static_cast<VMM_MAP_FLAGS>(map_flags[i]);
-            hal_mmu_remap(object->base, object->size / hal_mmu_page_size, flags | (addrspace->is_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE));
+            krnl::hal::mmu::remap(object->base, object->size / krnl::hal::mmu::page_size, flags | (addrspace->is_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE));
         }
         if (old_addrspace != NULL) {
-            vmm_switch_to_user_addrspace(old_addrspace);
+            krnl::vmm::switch_to_user_addrspace(old_addrspace);
         }
         leave_critical_section();
     }

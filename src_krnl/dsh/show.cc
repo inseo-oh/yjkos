@@ -38,20 +38,20 @@ static void execute(ARG_LIST const &args) {
         tb_printf("Usage: show <type>\n");
         return;
     }
-    if (tb_strcmp(args[0], "pmemory") == 0) {
-        pmm_show();
-    } else if (tb_strcmp(args[0], "vmemory") == 0) {
-        vmm_show();
-    } else if (tb_strcmp(args[0], "heap") == 0) {
-        kernel_heap_show();
-    } else if (tb_strcmp(args[0], "scheduler") == 0) {
-        sched_show();
-    } else if (tb_strcmp(args[0], "traps") == 0) {
+    if (tb::string::strcmp(args[0], "pmemory") == 0) {
+        krnl::pmm::show();
+    } else if (tb::string::strcmp(args[0], "vmemory") == 0) {
+        krnl::vmm::show();
+    } else if (tb::string::strcmp(args[0], "heap") == 0) {
+        krnl::heap::show();
+    } else if (tb::string::strcmp(args[0], "scheduler") == 0) {
+        krnl::sched::show();
+    } else if (tb::string::strcmp(args[0], "traps") == 0) {
         traps_show();
-    } else if (tb_strcmp(args[0], "handles") == 0) {
-        handles_show();
-    } else if (tb_strcmp(args[0], "ticktime") == 0) {
-        long total_msecs = ticktime_load();
+    } else if (tb::string::strcmp(args[0], "handles") == 0) {
+        krnl::handles::show();
+    } else if (tb::string::strcmp(args[0], "ticktime") == 0) {
+        long total_msecs = krnl::time::load();
 
         long total_secs = total_msecs / 1000;
         int msecs = total_msecs % 1000;
@@ -67,7 +67,7 @@ static void execute(ARG_LIST const &args) {
 
         tb_printf(
             "%08lx %ld days %02d:%02d:%02d %dms\n",
-            (long)ticktime_load(), total_days, hours, mins, secs, msecs);
+            (long)krnl::time::load(), total_days, hours, mins, secs, msecs);
     }
 }
 

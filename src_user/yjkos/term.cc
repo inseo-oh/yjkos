@@ -15,7 +15,7 @@
 
 static RESULT push_char(char **str, char c) {
     char *old_str = *str;
-    long old_strlen = tb_strlen(old_str);
+    long old_strlen = tb::string::strlen(old_str);
     char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -79,7 +79,7 @@ static void set_char_byte(long offset, uint8_t value) {
     s_screen_memory[offset] = value;
 }
 static void flush(void) {
-    long flush_len = tb_strlen(s_text_buf);
+    long flush_len = tb::string::strlen(s_text_buf);
     long flush_end_cursor = s_flush_start_cursor + flush_len;
     tb_assert(flush_end_cursor == s_cursor);
     tb_assert(flush_end_cursor <= SCREEN_WIDTH * SCREEN_HEIGHT);
@@ -186,26 +186,26 @@ static void write_char(char c) {
     }
     s_was_auto_newline = auto_newline;
 }
-void term_flush(void) {
+void u::term::flush(void) {
     if (s_screen_memory == NULL) {
         return;
     }
     flush();
 }
-void term_init(void) {
+void u::term::init(void) {
     if (s_screen_memory != NULL) {
         return;
     }
     reset_text_buf();
     void *screen_memory;
-    RESULT res = u_vmm_map(&screen_memory, PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
+    RESULT res = u::syscall::vmm_map(&screen_memory, PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
     tb_assert(res == RESULT_OK);
     s_screen_memory = static_cast<uint8_t *>(screen_memory);
     s_text_color = LIGHT_GRAY;
     s_background_color = BLACK;
     clear();
 }
-void term_write(char const *str) {
+void u::term::write(char const *str) {
     if (s_screen_memory == NULL) {
         return;
     }

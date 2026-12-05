@@ -47,7 +47,9 @@ typedef enum {
  * @param result Result value to describe.
  * @return Description of the specified result value.
  */
-char const *kstrerror(RESULT result);
+namespace krnl { namespace error {
+char const *strerror(RESULT result);
+}}
 #endif
 
 /** Opaque hardware trap frame type. */
@@ -67,13 +69,17 @@ typedef struct vmm_addrspace VMM_ADDRSPACE;
  * @param addrspace Address space in which to load the image.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT elfloader(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
+namespace krnl { namespace elf {
+RESULT load(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
+}}
 #endif
 
 /* Halt ***********************************************************************/
 #ifdef YJKERNEL_SOURCE
 /** Disables interrupts and halts the processor. Does not return. */
-void hcf(void) __attribute__((noreturn));
+namespace krnl { namespace system {
+void halt_cpu(void) __attribute__((noreturn));
+}}
 #endif
 
 /* Kernel entry point *********************************************************/
@@ -90,10 +96,14 @@ void kmain(void) __attribute__((noreturn));
  * Expands the kernel heap using additional physical memory.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT kernel_heap_expand(void);
+namespace krnl { namespace heap {
+RESULT expand(void);
+}}
 
 /** Displays kernel heap information. */
-void kernel_heap_show(void);
+namespace krnl { namespace heap {
+void show(void);
+}}
 #endif
 
 /* handle ********************************************************************/
@@ -112,26 +122,36 @@ typedef int32_t HANDLE;
  * @param data Pointer to the data associated with the handle.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
+namespace krnl { namespace handles {
+RESULT alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
+}}
 /**
  * Frees a handle.
  * @param handle Handle to free. It must identify an allocated handle.
  */
-void handles_free(HANDLE handle);
+namespace krnl { namespace handles {
+void free(HANDLE handle);
+}}
 /**
  * Returns the type identifier associated with a handle.
  * @param handle Handle to query. It must identify an allocated handle.
  * @return Type identifier associated with the handle.
  */
-HANDLE_TYPE handles_type_of(HANDLE handle);
+namespace krnl { namespace handles {
+HANDLE_TYPE type_of(HANDLE handle);
+}}
 /**
  * Returns the data pointer associated with a handle.
  * @param handle Handle to query. It must identify an allocated handle.
  * @return Data pointer associated with the handle.
  */
-void *handles_get(HANDLE handle);
+namespace krnl { namespace handles {
+void *get(HANDLE handle);
+}}
 /** Displays information about allocated handles. */
-void handles_show(void);
+namespace krnl { namespace handles {
+void show(void);
+}}
 #endif
 
 /* mem ************************************************************************/
@@ -150,13 +170,15 @@ static inline VMM_MAP_FLAGS operator|=(VMM_MAP_FLAGS &a, VMM_MAP_FLAGS b) {
     return a = a | b;
 }
 
-/* panic ***********************************************************************/
+/* krnl::system::panic ***********************************************************************/
 #ifdef YJKERNEL_SOURCE
 /**
- * Displays a panic message and halts the system. Does not return.
- * @param msg Message that describes the reason for the panic.
+ * Displays a krnl::system::panic message and halts the system. Does not return.
+ * @param msg Message that describes the reason for the krnl::system::panic.
  */
+namespace krnl { namespace system {
 void panic(char const *msg) __attribute__((noreturn));
+}}
 #endif
 
 /* pstring *********************************************************************/
@@ -167,64 +189,84 @@ void panic(char const *msg) __attribute__((noreturn));
  * @param src Source address in physical memory.
  * @param len Number of bytes to copy.
  */
-void pmemcpy_in(void *dest, PHYS_PTR src, long len);
+namespace krnl { namespace physmem {
+void copy_in(void *dest, PHYS_PTR src, long len);
+}}
 /**
  * Copies bytes from a virtual memory buffer to physical memory.
  * @param dest Destination address in physical memory.
  * @param src Source buffer in virtual memory.
  * @param len Number of bytes to copy.
  */
-void pmemcpy_out(PHYS_PTR dest, void const *src, long len);
+namespace krnl { namespace physmem {
+void copy_out(PHYS_PTR dest, void const *src, long len);
+}}
 /**
  * Fills a physical memory range with a byte value.
  * @param dest Start address of the physical memory range.
  * @param byte Byte value to write.
  * @param len Number of bytes to write.
  */
-void pmemset(PHYS_PTR dest, int byte, long len);
+namespace krnl { namespace physmem {
+void set(PHYS_PTR dest, int byte, long len);
+}}
 /**
  * Reads an 8-bit value from physical memory.
  * @param at Physical address to read.
  * @return Value read from physical memory.
  */
-uint8_t ppeek8(PHYS_PTR at);
+namespace krnl { namespace physmem {
+uint8_t peek8(PHYS_PTR at);
+}}
 /**
  * Reads a 16-bit value from physical memory.
  * @param at Physical address to read.
  * @return Value read from physical memory.
  */
-uint16_t ppeek16(PHYS_PTR at);
+namespace krnl { namespace physmem {
+uint16_t peek16(PHYS_PTR at);
+}}
 /**
  * Reads a 32-bit value from physical memory.
  * @param at Physical address to read.
  * @return Value read from physical memory.
  */
-uint32_t ppeek32(PHYS_PTR at);
+namespace krnl { namespace physmem {
+uint32_t peek32(PHYS_PTR at);
+}}
 /**
  * Writes an 8-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
  */
-void ppoke8(PHYS_PTR to, uint8_t val);
+namespace krnl { namespace physmem {
+void poke8(PHYS_PTR to, uint8_t val);
+}}
 /**
  * Writes a 16-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
  */
-void ppoke16(PHYS_PTR to, uint16_t val);
+namespace krnl { namespace physmem {
+void poke16(PHYS_PTR to, uint16_t val);
+}}
 /**
  * Writes a 32-bit value to physical memory.
  * @param to Physical address to write.
  * @param val Value to write.
  */
-void ppoke32(PHYS_PTR to, uint32_t val);
+namespace krnl { namespace physmem {
+void poke32(PHYS_PTR to, uint32_t val);
+}}
 /**
  * Copies bytes between physical memory ranges.
  * @param dest Destination address in physical memory.
  * @param src Source address in physical memory.
  * @param len Number of bytes to copy.
  */
-void pmemcpy(PHYS_PTR dest, PHYS_PTR src, long len);
+namespace krnl { namespace physmem {
+void copy(PHYS_PTR dest, PHYS_PTR src, long len);
+}}
 #endif
 
 /* syscall ********************************************************************/
@@ -269,9 +311,13 @@ void syscall_init(void);
 /* ticktime *******************************************************************/
 #ifdef YJKERNEL_SOURCE
 /** Returns the system time in milliseconds. */
-uint64_t ticktime_load(void);
+namespace krnl { namespace time {
+uint64_t load(void);
+}}
 /** Increments the system time by one millisecond. */
-void ticktime_increment(void);
+namespace krnl { namespace time {
+void increment(void);
+}}
 #endif
 
 /* traps **********************************************************************/

@@ -7,10 +7,10 @@
 #include <user/yjkos.hh>
 
 extern "C" void _start(void) {
-    term_init();
+    u::term::init();
     tb_printf("Starting YJK/OS...\n");
     tb_printf("C:\\>");
-    term_flush();
+    u::term::flush();
 
     while (1) {
     }

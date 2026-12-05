@@ -16,16 +16,25 @@
 #include <toolbox.hh>
 
 /** Copies `n` bytes from `src` to `dest`. The memory ranges must not overlap. */
-#define memcpy tb_memcpy
+#ifdef __cplusplus
+#define memcpy tb::memory::copy
 /** Sets each of the `n` bytes at `s` to the value of `c` converted to `char`. */
-#define memset tb_memset
+#define memset tb::memory::set
 /** Compares the first `n` bytes of `s1` and `s2`. */
-#define memcmp tb_memcmp
+#define memcmp tb::memory::compare
 /** Returns the length of `s`, excluding its terminating null byte. */
-#define strlen tb_strlen
+#define strlen tb::string::strlen
 /** Compares the null-terminated strings `s1` and `s2`. */
-#define strcmp tb_strcmp
+#define strcmp tb::string::strcmp
 /** Compares up to `n` characters of the null-terminated strings `s1` and `s2`. */
+#define strncmp tb::string::strncmp
+#else
+#define memcpy tb_memcpy
+#define memset tb_memset
+#define memcmp tb_memcmp
+#define strlen tb_strlen
+#define strcmp tb_strcmp
 #define strncmp tb_strncmp
+#endif
 
 #endif

@@ -43,9 +43,9 @@ typedef struct {
 } TASK_STATE_SEGMENT;
 
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
-    tb_memset(tss, 0, sizeof(*tss));
+    tb::memory::set(tss, 0, sizeof(*tss));
     tss->esp0 = (uint32_t)esp0;
-    tss->ss0 = hal_i386_gdt_kernel_ds;
+    tss->ss0 = krnl::hal::i386::gdt::kernel_ds;
     tss->iopb = sizeof(TASK_STATE_SEGMENT);
 }
 
@@ -80,7 +80,7 @@ typedef struct {
 
 static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
     SEGMENT_DESCRIPTOR res;
-    tb_memset(&res, 0, sizeof(res));
+    tb::memory::set(&res, 0, sizeof(res));
     res.limit_b15_to_b0 = limit & 0xffff;
     res.base_b15_to_b0 = base & 0xffff;
     res.base_b23_to_b16 = (base >> 16) & 0xffff;
@@ -108,7 +108,7 @@ typedef struct {
 #define TSS offsetof(GLOBAL_DESCRIPTOR_TABLE, tss)
 
 static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt, TASK_STATE_SEGMENT *tss_base) {
-    tb_memset(gdt, 0, sizeof(*gdt));
+    tb::memory::set(gdt, 0, sizeof(*gdt));
     gdt->kernel_code = make_segment_descriptor(
         0,
         0xfffff,
@@ -152,9 +152,9 @@ static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
 
 /* Segment selectors **********************************************************/
 
-const uint16_t hal_i386_gdt_kernel_cs = KERNEL_CS;
-const uint16_t hal_i386_gdt_kernel_ds = KERNEL_DS;
-const uint16_t hal_i386_gdt_user_cs = USER_CS;
+const uint16_t krnl::hal::i386::gdt::kernel_cs = KERNEL_CS;
+const uint16_t krnl::hal::i386::gdt::kernel_ds = KERNEL_DS;
+const uint16_t krnl::hal::i386::gdt::user_cs = USER_CS;
 const uint16_t hal_i386_gdt_user_ds = USER_DS;
 
 /* Initialization *************************************************************/
@@ -163,19 +163,19 @@ static TASK_STATE_SEGMENT s_tss;
 static GLOBAL_DESCRIPTOR_TABLE s_gdt;
 __attribute__((aligned(16))) static uint8_t s_esp0_initial_stack[HAL_I386_ESP0_STACK_SIZE];
 
-void hal_i386_gdt_init(void) {
+void krnl::hal::i386::gdt::init(void) {
     init_tss(&s_tss, &s_esp0_initial_stack[sizeof(s_esp0_initial_stack)]);
     init_gdt(&s_gdt, &s_tss);
 }
-void hal_i386_gdt_load(void) {
+void krnl::hal::i386::gdt::load(void) {
     lgdt(&s_gdt, sizeof(s_gdt));
 }
-void hal_i386_gdt_set_esp0(uint8_t *esp0_stack) {
-    tb_assert(tb_is_aligned((uint32_t)esp0_stack, 16));
+void krnl::hal::i386::gdt::set_esp0(uint8_t *esp0_stack) {
+    tb_assert(tb::util::is_aligned((uint32_t)esp0_stack, 16));
     uint8_t *stack_top = &esp0_stack[HAL_I386_ESP0_STACK_SIZE];
     s_tss.esp0 = (uint32_t)stack_top;
 }
-void hal_i386_reload_selectors(void) {
+void krnl::hal::i386::gdt::reload_selectors(void) {
     uint32_t cs = KERNEL_CS;
     uint32_t ds = KERNEL_DS;
     uint16_t tss = TSS;

@@ -33,7 +33,7 @@ static void keyword_parameter_choices(tb::VECTOR<SUGGESTION> *sugg_out, void *se
         sugg_len = 0;
     } else {
         for (long i = 0; i < self->keywords_len; i++) {
-            sugg[i].value = tb_strdup(self->keywords[i].name);
+            sugg[i].value = tb::string::strdup(self->keywords[i].name);
             sugg[i].help = self->keywords[i].help;
         }
     }
@@ -68,7 +68,7 @@ static void command_name_completion_choices(tb::VECTOR<SUGGESTION> *sugg_out, vo
         sugg_len = 0;
     } else {
         for (long i = 0; i < self->commands_len; i++) {
-            sugg[i].value = tb_strdup(self->commands[i]->name);
+            sugg[i].value = tb::string::strdup(self->commands[i]->name);
             sugg[i].help = self->commands[i]->help;
         }
     }
@@ -118,7 +118,7 @@ static RESULT candidates_for_token(tb::VECTOR<SUGGESTION> *sugg_out, TOKEN const
     complt->choices(&sugg, self_);
     tb::VECTOR<SUGGESTION> res_sugg;
     for (long i = 0; i < sugg.len(); i++) {
-        if (tb_strncmp(sugg[i].value, input->str, input->len) == 0) {
+        if (tb::string::strncmp(sugg[i].value, input->str, input->len) == 0) {
             res = res_sugg.push(&sugg[i]);
             if (res != RESULT_OK) {
                 goto out;
@@ -157,18 +157,18 @@ static RESULT push_str(char **str, char const *s) {
     char *old_str = *str;
     size_t old_strlen = 0;
     if (old_str != NULL) {
-        old_strlen = tb_strlen(old_str);
+        old_strlen = tb::string::strlen(old_str);
     }
-    size_t push_strlen = tb_strlen(s);
+    size_t push_strlen = tb::string::strlen(s);
     char *new_str = new (NOTHROW) char[old_strlen + push_strlen + 1];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     if (old_str != NULL) {
-        tb_memcpy(new_str, old_str, old_strlen);
+        tb::memory::copy(new_str, old_str, old_strlen);
         delete[] old_str;
     }
-    tb_memcpy(&new_str[old_strlen], s, push_strlen);
+    tb::memory::copy(&new_str[old_strlen], s, push_strlen);
     size_t new_len = old_strlen + push_strlen;
     new_str[new_len] = 0;
     *str = new_str;
@@ -176,7 +176,7 @@ static RESULT push_str(char **str, char const *s) {
 }
 static RESULT push_char(char **str, char c) {
     char *old_str = *str;
-    size_t old_strlen = tb_strlen(old_str);
+    size_t old_strlen = tb::string::strlen(old_str);
     char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
         return RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -220,7 +220,7 @@ static RESULT push_command_buf_str(char const *str) {
 }
 static void pop_command_buf_char(void) {
     enter_critical_section();
-    size_t old_strlen = tb_strlen(s_command_buf);
+    size_t old_strlen = tb::string::strlen(s_command_buf);
     s_command_buf[old_strlen - 1] = 0;
     leave_critical_section();
 }
@@ -240,9 +240,9 @@ static RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
         }
         char const *token_str = next;
         long token_len;
-        char *next_space = tb_strchr(next, ' ');
+        char *next_space = tb::string::strchr(next, ' ');
         if (next_space == NULL) {
-            token_len = tb_strlen(next);
+            token_len = tb::string::strlen(next);
         } else {
             token_len = next_space - next;
         }
@@ -288,7 +288,7 @@ static RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb::string::strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
@@ -356,7 +356,7 @@ static RESULT try_autocomplete(char **str_out) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb::string::strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
@@ -429,7 +429,7 @@ static RESULT execute(void) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (tb_strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
+            if (tb::string::strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
                 command = s_commands[i];
                 break;
             }
@@ -444,7 +444,7 @@ static RESULT execute(void) {
             res = RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
-        tb_memcpy(arg, token->str, token->len);
+        tb::memory::copy(arg, token->str, token->len);
         arg[token->len] = 0;
         res = args.append_owned(arg);
         if (res != RESULT_OK) {
@@ -461,7 +461,7 @@ static RESULT prompt(void) {
     RESULT res;
     tb_printf("diag> %s", s_command_buf);
     while (1) {
-        int c = hal_console_read();
+        int c = krnl::hal::console::read();
         switch (c) {
         case '\r':
             tb_printf("\n");
@@ -493,7 +493,7 @@ static RESULT prompt(void) {
                 }
                 /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
                 char const *last_comp = tokens[tokens.len() - 1].str;
-                size_t last_comp_len = tb_strlen(last_comp);
+                size_t last_comp_len = tb::string::strlen(last_comp);
                 char const *remaining = &sugg[0].value[last_comp_len];
                 push_command_buf_str(remaining);
                 tb_printf("%s", remaining);
@@ -501,7 +501,7 @@ static RESULT prompt(void) {
                 tb_printf("\n");
                 size_t max_len = 0;
                 for (long i = 0; i < sugg.len(); i++) {
-                    size_t l = tb_strlen(sugg[i].value);
+                    size_t l = tb::string::strlen(sugg[i].value);
                     if (max_len < l) {
                         max_len = l;
                     }
@@ -538,12 +538,12 @@ static RESULT prompt(void) {
     }
     return RESULT_OK;
 }
-void diagshell(void) {
+void krnl::dsh::run(void) {
     reset_command_buf();
     while (1) {
         RESULT res = prompt();
         if (res != RESULT_OK) {
-            tb_printf("KNL-%lX: %s\n", (long)res, kstrerror(res));
+            tb_printf("KNL-%lX: %s\n", (long)res, krnl::error::strerror(res));
         }
     }
 }

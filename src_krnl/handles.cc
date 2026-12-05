@@ -52,7 +52,7 @@ static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
     return slot;
 }
 
-RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
+RESULT krnl::handles::alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     tb_assert(handle_out != NULL);
     enter_critical_section();
 
@@ -71,7 +71,7 @@ RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
         }
 
         HANDLE_SLOT new_slot;
-        tb_memset(&new_slot, 0, sizeof(new_slot));
+        tb::memory::set(&new_slot, 0, sizeof(new_slot));
         new_slot.type = EMPTY_OBJECT_TYPE;
         new_slot.generation = 1;
         RESULT res = s_slots.push(&new_slot);
@@ -90,7 +90,7 @@ RESULT handles_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     leave_critical_section();
     return RESULT_OK;
 }
-void handles_free(HANDLE handle) {
+void krnl::handles::free(HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
@@ -108,21 +108,21 @@ void handles_free(HANDLE handle) {
     }
     leave_critical_section();
 }
-HANDLE_TYPE handles_type_of(HANDLE handle) {
+HANDLE_TYPE krnl::handles::type_of(HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     HANDLE_TYPE type = slot == NULL ? NULL : slot->type;
     leave_critical_section();
     return type;
 }
-void *handles_get(HANDLE handle) {
+void *krnl::handles::get(HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     void *data = slot == NULL ? NULL : slot->data;
     leave_critical_section();
     return data;
 }
-void handles_show(void) {
+void krnl::handles::show(void) {
     enter_critical_section();
     tb_printf("# Handles information\n");
     for (long i = 0; i < s_slots.len(); i++) {
