@@ -12,15 +12,32 @@
 #include <stddef.h>
 #include <stdint.h>
 
+namespace krnl {
+namespace hal {
+
+/** I/O port address. */
+typedef uint16_t PORT_ADDR;
+
+/** Hardware-specific address space information. */
+typedef struct addrspace ADDRSPACE;
+
+/** Hardware serial port configuration. */
+typedef struct {
+    long master_clock;   /**< Master clock of the serial port. */
+    PORT_ADDR base_addr; /**< Base port address of the serial port. */
+} SERIAL;
+
+/** Hardware-specific thread context. */
+typedef struct thread_context THREAD;
+
 /* hal_console ****************************************************************/
+
+namespace console {
 
 /**
  * Writes a character to the console.
  * @param chr Character to write.
  */
-namespace krnl {
-namespace hal {
-namespace console {
 void write(int chr);
 /**
  * Reads a character from the console.
@@ -28,59 +45,53 @@ void write(int chr);
  * @return Character read from the console.
  */
 int read(void);
-}
-} // namespace hal
-} // namespace krnl
+} // namespace console
 
 /* hal_io *********************************************************************/
 
-/** I/O port address. */
-typedef uint16_t HAL_PORT_ADDR;
+namespace io {
 
 /**
  * Writes an 8-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-namespace krnl {
-namespace hal {
-namespace io {
-void out8(HAL_PORT_ADDR port, uint8_t val);
+void out8(PORT_ADDR port, uint8_t val);
 
 /**
  * Writes a 16-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void out16(HAL_PORT_ADDR port, uint16_t val);
+void out16(PORT_ADDR port, uint16_t val);
 
 /**
  * Writes a 32-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void out32(HAL_PORT_ADDR port, uint32_t val);
+void out32(PORT_ADDR port, uint32_t val);
 
 /**
  * Reads an 8-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint8_t in8(HAL_PORT_ADDR port);
+uint8_t in8(PORT_ADDR port);
 
 /**
  * Reads a 16-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint16_t in16(HAL_PORT_ADDR port);
+uint16_t in16(PORT_ADDR port);
 
 /**
  * Reads a 32-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint32_t in32(HAL_PORT_ADDR port);
+uint32_t in32(PORT_ADDR port);
 
 /**
  * Reads a sequence of 16-bit values from an I/O port.
@@ -88,17 +99,14 @@ uint32_t in32(HAL_PORT_ADDR port);
  * @param buf Buffer to read values into. The buffer must hold `len` 16-bit values.
  * @param len Number of 16-bit values to read.
  */
-void in16_rep(HAL_PORT_ADDR port, void *buf, size_t len);
-}
-} // namespace hal
-} // namespace krnl
+void in16_rep(PORT_ADDR port, void *buf, size_t len);
+} // namespace io
 
 /* hal_mmu ********************************************************************/
 
-/** Page size used by the hardware. */
-namespace krnl {
-namespace hal {
 namespace mmu {
+
+/** Page size used by the hardware. */
 extern long page_size;
 
 /**
@@ -166,15 +174,12 @@ krnl::RESULT unmap(void *virt_base, long page_count);
  * @param phys_base Physical base address.
  */
 void scratch_map(krnl::PHYS_PTR phys_base);
-}
-} // namespace hal
-} // namespace krnl
+} // namespace mmu
 
-/** Hardware-specific address space information. */
-typedef struct hal_addrspace HAL_ADDRSPACE;
+namespace mmu {
 
 /**
- * Creates a new HAL_ADDRSPACE.
+ * Creates a new address space.
  * @param addrspace_out Output parameter that receives the new address space.
  *                      The value is undefined if the operation fails.
  * @param base Start address of the virtual memory region.
@@ -182,144 +187,117 @@ typedef struct hal_addrspace HAL_ADDRSPACE;
  * @param is_user Whether this address space describes user memory.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace hal {
-namespace mmu {
-krnl::RESULT create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
+krnl::RESULT create_addrspace(ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
 
 /**
- * Deletes a HAL_ADDRSPACE.
+ * Deletes an address space.
  * @param self Address space to delete.
  */
-void delete_addrspace(HAL_ADDRSPACE *self);
+void delete_addrspace(ADDRSPACE *self);
 
 /**
- * Copies the current user-mode MMU page tables to a HAL_ADDRSPACE.
+ * Copies the current user-mode MMU page tables to an address space.
  * @param self Address space that receives the current page tables.
  */
-void snapshot_current_to_addrspace(HAL_ADDRSPACE *self);
+void snapshot_current_to_addrspace(ADDRSPACE *self);
 /**
- * Replaces the current user-mode MMU page tables with the contents of a HAL_ADDRSPACE.
+ * Replaces the current user-mode MMU page tables with the contents of an address space.
  * @param self Address space that contains the page tables to load.
  */
-void load_from_addrspace(HAL_ADDRSPACE const *self);
-}
-} // namespace hal
-} // namespace krnl
+void load_from_addrspace(ADDRSPACE const *self);
+} // namespace mmu
 
 /* krnl::hal::system::reboot *****************************************************************/
 
-/** Reboots the computer. */
-namespace krnl {
-namespace hal {
 namespace system {
+
+/** Reboots the computer. */
 void reboot(void);
-}
-} // namespace hal
-} // namespace krnl
+} // namespace system
 
 /* hal_serial *****************************************************************/
 
-/** Hardware serial port configuration. */
-typedef struct {
-    long master_clock;       /**< Master clock of the serial port. */
-    HAL_PORT_ADDR base_addr; /**< Base port address of the serial port. */
-} HAL_SERIAL;
+namespace serial {
 
 /**
  * Runs loopback test on the serial port.
  * @param self Serial port to test.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace hal {
-namespace serial {
-krnl::RESULT try_run_loopback_test(HAL_SERIAL const *self);
+krnl::RESULT try_run_loopback_test(SERIAL const *self);
 
 /**
  * Initializes the serial port and configures it to use the specified baud rate.
  * @param self Serial port to initialize.
  * @param baud_rate Baud rate to use.
  */
-void init(HAL_SERIAL *self, long baud_rate);
+void init(SERIAL *self, long baud_rate);
 
 /**
  * Writes a byte to the serial port.
  * @param self Serial port to write to.
  * @param byte Byte to write.
  */
-void write_byte(HAL_SERIAL *self, int byte);
+void write_byte(SERIAL *self, int byte);
 
 /**
  * Reads a byte from the serial port.
  * @param self Serial port to read from.
  * @return Byte read from the serial port.
  */
-int read_byte(HAL_SERIAL *self);
-}
-} // namespace hal
-} // namespace krnl
+int read_byte(SERIAL *self);
+} // namespace serial
 
 /* hal_trap *******************************************************************/
 
-/** Displays a trap frame for diagnostics. */
-namespace krnl {
-namespace hal {
 namespace trap {
-void dump_frame(krnl::HAL_TRAP_FRAME const *frame);
-}
-} // namespace hal
-} // namespace krnl
+
+/** Displays a trap frame for diagnostics. */
+void dump_frame(krnl::hal::TRAP_FRAME const *frame);
+} // namespace trap
 
 /* hal_stacktrace **************************************************************/
+
+namespace stacktrace {
 
 /**
  * Displays a stack trace using the specified trap frame.
  * @param frame Trap frame to use when generating the stack trace.
  */
-namespace krnl {
-namespace hal {
-namespace stacktrace {
-void for_trap_frame(krnl::HAL_TRAP_FRAME const *frame);
+void for_trap_frame(krnl::hal::TRAP_FRAME const *frame);
 
 /** Displays a stack trace using the current stack pointer. */
 void for_current(void);
-}
-} // namespace hal
-} // namespace krnl
+} // namespace stacktrace
 
 /* hal_syscall ****************************************************************/
 
-/** Trap number used for system calls. */
-namespace krnl {
-namespace hal {
 namespace syscall {
+
+/** Trap number used for system calls. */
 extern uint32_t trap_number;
 
 /**
- * Unpacks system call input from a krnl::HAL_TRAP_FRAME.
+ * Unpacks system call input from a krnl::hal::TRAP_FRAME.
  * @param input_out Output structure that receives the unpacked system call input.
  * @param frame Trap frame to unpack.
  */
-void unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::HAL_TRAP_FRAME const *frame);
+void unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame);
 
 /**
- * Prepares a system call return by writing the result to a krnl::HAL_TRAP_FRAME.
+ * Prepares a system call return by writing the result to a krnl::hal::TRAP_FRAME.
  * @param frame_out Trap frame to prepare.
  * @param result Result code to write.
  */
-void prepare_return(krnl::HAL_TRAP_FRAME *frame_out, uint32_t result);
-}
-} // namespace hal
-} // namespace krnl
+void prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result);
+} // namespace syscall
 
-/* hal_thread *****************************************************************/
+/* thread *********************************************************************/
 
-/** Hardware-specific thread context. */
-typedef struct hal_thread HAL_THREAD;
+namespace thread {
 
 /**
- * Creates a new HAL_THREAD.
+ * Creates a new thread context.
  * @param thread_out Output parameter that receives the new thread.
  *                   The value is undefined if the operation fails.
  * @param init_stack_base Base address of the initial stack, or NULL to use the kernel stack.
@@ -329,33 +307,27 @@ typedef struct hal_thread HAL_THREAD;
  * @param is_user Whether the thread runs in user mode.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace hal {
-namespace thread {
-krnl::RESULT create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
+krnl::RESULT create(THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
 
 /**
- * Deletes a HAL_THREAD.
+ * Deletes a thread context.
  * @param self Thread to delete.
  */
-void destroy(HAL_THREAD *self);
+void destroy(THREAD *self);
 
 /**
- * Switches context from one HAL_THREAD to another.
+ * Switches context from one thread context to another.
  * @param from Thread to switch from.
  * @param to Thread to switch to.
  */
-void switch_to(HAL_THREAD *from, HAL_THREAD *to);
-}
-} // namespace hal
-} // namespace krnl
+void switch_to(THREAD *from, THREAD *to);
+} // namespace thread
 
 /* Misc ***********************************************************************/
 
-/** Disables interrupts. */
-namespace krnl {
-namespace hal {
 namespace cpu {
+
+/** Disables interrupts. */
 void cli(void);
 /** Enables interrupts. */
 void sti(void);
@@ -366,7 +338,7 @@ void hlt(void);
 
 /** Invalidates entire TLB. */
 void flush_tlb(void);
-}
+} // namespace cpu
 } // namespace hal
 } // namespace krnl
 

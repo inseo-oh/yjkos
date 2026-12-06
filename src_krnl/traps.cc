@@ -25,7 +25,7 @@ krnl::RESULT krnl::traps_register_handler(int trap_num, krnl::TRAP_CALLBACK *cal
     leave_critical_section();
     return res;
 }
-extern "C" void krnl::traps_trap(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+extern "C" void krnl::traps_trap(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     krnl::TRAP_CALLBACK **callbacks = &s_traps[trap_num].callbacks[0];
     for (long j = 0; j < s_traps[trap_num].callbacks.len(); j++) {
         if (callbacks[j] != NULL) {

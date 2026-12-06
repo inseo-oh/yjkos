@@ -9,7 +9,7 @@
 #include <kernel/mem.hh>
 #include <stdint.h>
 
-void krnl::hal::trap::dump_frame(krnl::HAL_TRAP_FRAME const *frame) {
+void krnl::hal::trap::dump_frame(krnl::hal::TRAP_FRAME const *frame) {
     tb_printf(
         "eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx\n",
         (unsigned long)frame->eax, (unsigned long)frame->ebx,
@@ -27,7 +27,7 @@ void krnl::hal::trap::dump_frame(krnl::HAL_TRAP_FRAME const *frame) {
 
 /* Generic exception handler **************************************************/
 
-static void default_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     tb_printf(
         "fatal exception %d occured (error code %0lx)\n",
         trap_num, (unsigned long)frame->err_code);
@@ -41,7 +41,7 @@ static void default_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
 #define PF_FLAG_W (1 << 1) /* Write */
 #define PF_FLAG_U (1 << 2) /* User */
 
-static void page_fault_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+static void page_fault_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
     uint32_t fault_addr = krnl::hal::i386::cpu::read_cr2();
     krnl::vmm::page_fault(

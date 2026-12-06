@@ -91,8 +91,9 @@ typedef struct {
 } IRQ_CONTEXT;
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
+static uint32_t s_irq_state;
 
-static void irq_trap_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+static void irq_trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)frame;
     int irq_num = (trap_num - PIC_VECTOR_BASE);
     tb_assert(irq_num < IRQS_TOTAL);
@@ -101,9 +102,8 @@ static void irq_trap_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
         krnl::hal::i386::pic::send_eoi(irq_num);
     }
     IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
-    if (irq_ctx->handlers.len() == 0) {
-        tb_printf("no IRQ handler registered for IRQ %d\n", irq_num);
-    } else {
+    s_irq_state |= 1 << trap_num;
+    if (irq_ctx->handlers.len() != 0) {
         for (long i = 0; i < irq_ctx->handlers.len(); i++) {
             irq_ctx->handlers[i](irq_num);
         }

@@ -16,8 +16,8 @@
 
 /** Describes a physical memory allocation. */
 struct ALLOCATED_PAGE_INFO {
-    krnl::PHYS_PTR base;   /**< Base physical address of the allocation. */
-    long page_count; /**< Number of pages in the allocation. */
+    krnl::PHYS_PTR base; /**< Base physical address of the allocation. */
+    long page_count;     /**< Number of pages in the allocation. */
 
     /**
      * Describes a physical allocation.
@@ -28,14 +28,15 @@ struct ALLOCATED_PAGE_INFO {
 };
 
 #ifdef YJKERNEL_SOURCE
+namespace krnl {
+namespace pmm {
+
 /**
  * Adds a physical memory range to the page allocator.
  * @param base Page-aligned base address of the range.
  * @param page_count Number of pages in the range. It must be greater than zero.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace pmm {
 krnl::RESULT register_mem(krnl::PHYS_PTR base, long page_count);
 
 /**
@@ -60,7 +61,7 @@ long get_total_mem_size(void);
 
 /** Displays physical memory pool information. */
 void show(void);
-}
+} // namespace pmm
 } // namespace krnl
 #endif
 
@@ -72,8 +73,8 @@ static const krnl::PHYS_PTR VMM_OBJECT_NO_PHYS = krnl::PHYS_PTR(0xffffffff);
 struct VMM_OBJECT {
     krnl::PHYS_PTR phys_base;       /**< Physical base address, or VMM_OBJECT_NO_PHYS if pages are allocated on demand. */
     krnl::VMM_ADDRSPACE *addrspace; /**< Non-owning reference to the address space. */
-    void *base;               /**< Base virtual address of the region. */
-    long size;                /**< Size of the region in bytes. */
+    void *base;                     /**< Base virtual address of the region. */
+    long size;                      /**< Size of the region in bytes. */
     krnl::VMM_MAP_FLAGS flags;      /**< Permissions and caching options for the region. */
 
     VMM_OBJECT()
@@ -89,17 +90,18 @@ typedef struct {
     TB_BITMAP bitmap;   /**< Bitmap with set bits for uncommitted pages. */
 } UNCOMMITTED_OBJECT;
 
+namespace krnl {
+
 /**
  * Holds the virtual memory state for an address space.
  * The kernel uses one address space, and each user process has its own.
  */
-namespace krnl {
 struct vmm_addrspace {
-    ::HAL_ADDRSPACE *hal_addrspace;                 /**< Hardware-specific address space state. */
-    tb::VECTOR< ::VMM_OBJECT> avail_objects;        /**< List of available virtual memory ranges. */
-    tb::VECTOR< ::VMM_OBJECT> allocated_objects;    /**< List of allocated virtual memory objects. */
-    tb::VECTOR< ::UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
-    bool is_user;                                    /**< Whether this address space is for user mode. */
+    krnl::hal::ADDRSPACE *hal_addrspace;                  /**< Hardware-specific address space state. */
+    tb::VECTOR<::VMM_OBJECT> avail_objects;               /**< List of available virtual memory ranges. */
+    tb::VECTOR<::VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
+    tb::VECTOR<::UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
+    bool is_user;                                         /**< Whether this address space is for user mode. */
 
     vmm_addrspace()
         : hal_addrspace(NULL), avail_objects(), allocated_objects(), uncommitted_objects(), is_user(false) {}
@@ -107,6 +109,9 @@ struct vmm_addrspace {
 } // namespace krnl
 
 #ifdef YJKERNEL_SOURCE
+namespace krnl {
+namespace vmm {
+
 /**
  * Creates an address space for a virtual memory range.
  * @param addrspace_out Output parameter that receives the new address space.
@@ -116,8 +121,6 @@ struct vmm_addrspace {
  * @param is_user Whether the address space is for user mode.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace vmm {
 krnl::RESULT create_addrspace(krnl::VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user);
 
 /**
@@ -290,11 +293,11 @@ void *map_unaligned_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, 
  * @param was_user Whether the fault occurred in user mode.
  * @param frame Trap frame for the fault.
  */
-void page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl::HAL_TRAP_FRAME *frame);
+void page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl::hal::TRAP_FRAME *frame);
 
 /** Displays virtual memory information. */
 void show(void);
-}
+} // namespace vmm
 } // namespace krnl
 
 #endif

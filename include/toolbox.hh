@@ -90,14 +90,15 @@ void fail(char const *expr, char const *file, int line);
  */
 #define tb_size_to_blocks_(_size, _block_size) (tb_align_up_((_size), (_block_size))) / (_block_size)
 
+namespace tb {
+namespace util {
+
 /**
  * Tests whether `value` is aligned to `align`.
  * @param value Value to test.
  * @param align Alignment, which must be a power of two.
  * @return Nonzero if `value` is aligned; otherwise, zero.
  */
-namespace tb {
-namespace util {
 static inline long is_aligned(size_t value, size_t align) {
     return tb_is_aligned_(value, align);
 }
@@ -145,13 +146,14 @@ typedef size_t TB_BITMAP_WORD;
  */
 #define tb_bitmap_needed_word_count_(_bits) tb_size_to_blocks_((_bits), BITS_PER_WORD)
 
+namespace tb {
+namespace bitmap {
+
 /**
  * Returns the number of words needed to store `bits` bitmap bits.
  * @param bits Number of bits to store.
  * @return Number of words required.
  */
-namespace tb {
-namespace bitmap {
 static inline long needed_word_count(long bits) {
     return tb_bitmap_needed_word_count_(bits);
 }
@@ -167,14 +169,15 @@ typedef struct {
 /** Returned by bitmap search functions when no matching bit is found. */
 #define BITMAP_NOT_FOUND -1
 
+namespace tb {
+namespace bitmap {
+
 /**
  * Finds the first set bit at or after `start_pos`.
  * @param self Bitmap to search.
  * @param start_pos First bit position to examine.
  * @return Index of the first set bit, or BITMAP_NOT_FOUND if none is found.
  */
-namespace tb {
-namespace bitmap {
 long find_first_set_bit(TB_BITMAP const *self, long start_pos);
 
 /**
@@ -240,10 +243,13 @@ void clear_bit(TB_BITMAP *self, long offset);
  * @return true if the bit is set; otherwise, false.
  */
 bool is_bit_set(TB_BITMAP const *self, long offset);
-}
+} // namespace bitmap
 } // namespace tb
 
 /* human_size *****************************************************************/
+
+namespace tb {
+namespace human_size {
 
 /**
  * Converts a byte length to a value and unit suitable for display.
@@ -253,10 +259,8 @@ bool is_bit_set(TB_BITMAP const *self, long offset);
  *
  * @note Units are B, K, M, and G; values are scaled by powers of 1024.
  */
-namespace tb {
-namespace human_size {
 void to_readable_len(long *len_out, char const **unit_out, long in_len);
-}
+} // namespace human_size
 } // namespace tb
 
 /* list ***********************************************************************/
@@ -276,13 +280,14 @@ typedef struct {
     void *back;  /**< Last node, or NULL if the list is empty. */
 } TB_LIST;
 
+namespace tb {
+namespace list {
+
 /**
  * Inserts `node` at the front of the list.
  * @param self List to update.
  * @param node Node to insert. It must not already belong to a list.
  */
-namespace tb {
-namespace list {
 void insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node);
 
 /**
@@ -314,7 +319,7 @@ void insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_NODE_HEAD
  * @param node Node to remove. It must belong to `self`.
  */
 void remove(TB_LIST *self, TB_LIST_NODE_HEADER *node);
-}
+} // namespace list
 } // namespace tb
 
 /* heap ***********************************************************************/
@@ -328,14 +333,15 @@ typedef struct {
     TB_LIST alloc_list;     /**< Active heap allocations. */
 } TB_HEAP;
 
+namespace tb {
+namespace heap {
+
 /**
  * Adds a memory region to a heap.
  * @param self Heap to update. Its page size and block size must be initialized.
  * @param mem Start address of the memory region.
  * @param mem_size Size of the memory region in bytes.
  */
-namespace tb {
-namespace heap {
 void add_mem(TB_HEAP *self, void *mem, long mem_size);
 
 /**
@@ -363,7 +369,7 @@ void free(TB_HEAP *self, void *ptr);
  * @return Pointer to the resized block, or NULL if allocation fails.
  */
 void *realloc(TB_HEAP *self, void *ptr, long new_size);
-}
+} // namespace heap
 } // namespace tb
 
 /* source_location ************************************************************/
@@ -376,6 +382,9 @@ typedef struct {
 } TB_SOURCE_LOCATION;
 
 /** @cond INTERNAL */
+namespace tb {
+namespace util {
+
 /**
  * Creates a source location from the specified file, function, and line.
  * @param file_name Source file name.
@@ -383,8 +392,6 @@ typedef struct {
  * @param line Source line number.
  * @return Source location containing the specified values.
  */
-namespace tb {
-namespace util {
 static inline TB_SOURCE_LOCATION source_location(char const *file_name, char const *func_name, int line) {
     TB_SOURCE_LOCATION loc = {file_name, func_name, line};
     return loc;
@@ -397,13 +404,14 @@ static inline TB_SOURCE_LOCATION source_location(char const *file_name, char con
 
 /* string *********************************************************************/
 
+namespace tb {
+namespace string {
+
 /**
  * Returns the length of a null-terminated string, excluding its terminator.
  * @param s String to measure.
  * @return Number of characters before the terminating null byte.
  */
-namespace tb {
-namespace string {
 size_t strlen(char const *s);
 
 /**
@@ -438,8 +446,11 @@ char *strchr(char const *s, int c);
  * @return Pointer to the matching character, or NULL if it is not found.
  */
 char *strrchr(char const *s, int c);
-}
+} // namespace string
 } // namespace tb
+
+namespace tb {
+namespace memory {
 
 /**
  * Sets the first `n` bytes of `s` to `c` converted to `char`.
@@ -447,8 +458,6 @@ char *strrchr(char const *s, int c);
  * @param c Value to write to each byte.
  * @param n Number of bytes to set.
  */
-namespace tb {
-namespace memory {
 void set(void *s, int c, size_t n);
 
 /**
@@ -475,18 +484,19 @@ void copy32(void *TB_RESTRICT s1, const void *TB_RESTRICT s2, size_t n);
  * @return Zero if the regions match; otherwise, the difference at the first mismatch.
  */
 int compare(char const *s1, char const *s2, size_t n);
-}
+} // namespace memory
 } // namespace tb
+
+namespace tb {
+namespace string {
 
 /**
  * Allocates and returns a copy of a null-terminated string.
  * @param s String to copy. It must be null-terminated.
  * @return Pointer to the copy, or NULL if allocation fails. Release it with `delete[]`.
  */
-namespace tb {
-namespace string {
 char *strdup(char const *s);
-}
+} // namespace string
 } // namespace tb
 
 #endif /* __cplusplus */

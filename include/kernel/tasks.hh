@@ -62,9 +62,12 @@ void mutex_unlock(MUTEX *self);
  */
 typedef struct {
     krnl::VMM_ADDRSPACE *addrspace; /**< Address space owned by a user process, or a non-owning reference to the kernel address space. */
-    long priority;            /**< Scheduling priority. Lower values indicate higher priority. */
-    long ref_count;           /**< Number of references to the process. */
+    long priority;                  /**< Scheduling priority. Lower values indicate higher priority. */
+    long ref_count;                 /**< Number of references to the process. */
 } PROCESS;
+
+namespace krnl {
+namespace process {
 
 /**
  * Creates a process with an address space.
@@ -73,8 +76,6 @@ typedef struct {
  * @param is_user Whether to create a user process. Kernel processes use the shared kernel address space.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace process {
 krnl::RESULT create(PROCESS **process_out, bool is_user);
 /**
  * Increments a process's reference count.
@@ -87,20 +88,23 @@ PROCESS *ref(PROCESS *self);
  * @param self Process to release. A NULL pointer is ignored.
  */
 void unref(PROCESS *self);
-}
+} // namespace process
 } // namespace krnl
 
 /* thread *********************************************************************/
 
 /** Represents a schedulable thread and its kernel-managed state. */
 typedef struct {
-    HAL_THREAD *hal_thread;                        /**< Hardware-specific thread state. */
+    krnl::hal::THREAD *hal_thread;                 /**< Hardware-specific thread state. */
     PROCESS *process;                              /**< Non-owning reference to the associated process. */
     MUTEX *waiting_mutex;                          /**< Non-owning reference to the mutex this thread is waiting to acquire. */
     TB_SOURCE_LOCATION waiting_mutex_requested_by; /**< Source location of the pending mutex lock request. */
     VMM_OBJECT *stack_object;                      /**< Virtual memory object used for the thread stack, or NULL. */
     bool shutdown;                                 /**< Whether the scheduler should shut down this thread. */
 } THREAD;
+
+namespace krnl {
+namespace thread {
 
 /**
  * Creates a thread in a process.
@@ -113,8 +117,6 @@ typedef struct {
  * @param init_data Value passed to `init_mainfunc` when the thread starts.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl {
-namespace thread {
 krnl::RESULT create(THREAD **thread_out, PROCESS *process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data);
 
 /**
@@ -129,17 +131,18 @@ void destroy(THREAD *self);
  * @param to Thread to switch to.
  */
 void switch_to(THREAD *from, THREAD *to);
-}
+} // namespace thread
 } // namespace krnl
 
 /* sched **********************************************************************/
+namespace krnl {
+namespace sched {
+
 /**
  * Blocks the current thread until it can acquire a mutex.
  * @param mutex Mutex the current thread is waiting to acquire.
  * @param lock_source Source location of the lock request.
  */
-namespace krnl {
-namespace sched {
 void wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source);
 
 /**
@@ -154,7 +157,7 @@ void schedule(void);
 void init_initial_process(void);
 /** Displays scheduler queues, processes, and threads. */
 void show(void);
-}
+} // namespace sched
 } // namespace krnl
 
 #endif
