@@ -51,16 +51,16 @@ static void exit_callback(void) {
         ;
 }
 
-RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
+krnl::RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
     HAL_THREAD *thread = new (NOTHROW) HAL_THREAD;
     if (thread == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     if (init_stack_base == NULL) {
         /* Special case for boot thread: It already has stack */
         tb_assert(init_stack_size == 0);
         *thread_out = thread;
-        return RESULT_OK;
+        return krnl::RESULT_OK;
     }
     /* Now we initialize the stack ********************************************/
     tb_assert(init_stack_base != NULL);
@@ -86,7 +86,7 @@ RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_stack_b
     thread->saved_esp = stack_bottom;
     thread->restore_with_iret = is_user;
     *thread_out = thread;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 void krnl::hal::thread::destroy(HAL_THREAD *self) {
     delete self;

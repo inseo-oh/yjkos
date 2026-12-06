@@ -18,9 +18,9 @@ static void with_frame(uint32_t frame_addr) {
     tb_printf("Stack Trace:\n");
     while (frame_addr != 0) {
         FUNCTION_STACK_FRAME volatile *frame_ptr = (FUNCTION_STACK_FRAME volatile *)frame_addr;
-        PHYS_PTR phys_ptr = 0;
-        RESULT res = krnl::hal::mmu::virtual_to_physical(&phys_ptr, (void *)frame_ptr);
-        if (res != RESULT_OK) {
+        krnl::PHYS_PTR phys_ptr = 0;
+        krnl::RESULT res = krnl::hal::mmu::virtual_to_physical(&phys_ptr, (void *)frame_ptr);
+        if (res != krnl::RESULT_OK) {
             tb_printf("  Stack frame at %#08lx inaccessible (%#x) - STOP\n", (unsigned long)frame_addr, res);
             break;
         }
@@ -32,7 +32,7 @@ static void with_frame(uint32_t frame_addr) {
         frame_addr = frame.next;
     }
 }
-void krnl::hal::stacktrace::for_trap_frame(HAL_TRAP_FRAME const *frame) {
+void krnl::hal::stacktrace::for_trap_frame(krnl::HAL_TRAP_FRAME const *frame) {
     tb_printf("pc: %#lx\n", (unsigned long)frame->eip);
     with_frame(frame->ebp);
 }

@@ -11,10 +11,10 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
+static void trap_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
     (void)trap_num;
-    SYSCALL_INPUT input;
-    VMM_ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
+    krnl::SYSCALL_INPUT input;
+    krnl::VMM_ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
     krnl::hal::syscall::unpack_input(&input, frame);
     switch (input.func) {
 
@@ -26,20 +26,20 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
         break;
 
     /***************************************************************************
-     * <RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT(phys_base, size, flags)
+     * <krnl::RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT(phys_base, size, flags)
      **************************************************************************/
     case SYSCALL_VMM_ALLOC_OBJECT: {
-        PHYS_PTR phys_base = input.args[0];
+        krnl::PHYS_PTR phys_base = input.args[0];
         uint32_t size = input.args[1];
         uint32_t flags = input.args[2];
         /* TODO: Validate arguments (especially size <= LONG_MAX) */
         VMM_OBJECT *object = NULL;
-        RESULT res = krnl::vmm::alloc_object(&object, addrspace, phys_base, size, static_cast<VMM_MAP_FLAGS>(flags));
-        if (res != RESULT_OK) {
+        krnl::RESULT res = krnl::vmm::alloc_object(&object, addrspace, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
+        if (res != krnl::RESULT_OK) {
             goto vm_alloc_out;
         }
     vm_alloc_out:
-        if (res == RESULT_OK) {
+        if (res == krnl::RESULT_OK) {
             krnl::hal::syscall::prepare_return(frame, (uint32_t)object->base);
             break;
         }
@@ -51,21 +51,21 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
     }
 
     /***************************************************************************
-     * <RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT_AT(virt_base, phys_base, size, flags)
+     * <krnl::RESULT(on fail) or ptr> = SYSCALL_VMM_ALLOC_OBJECT_AT(virt_base, phys_base, size, flags)
      **************************************************************************/
     case SYSCALL_VMM_ALLOC_OBJECT_AT: {
         void *virt_base = (void *)input.args[0];
-        PHYS_PTR phys_base = input.args[1];
+        krnl::PHYS_PTR phys_base = input.args[1];
         uint32_t size = input.args[2];
         uint32_t flags = input.args[3];
         /* TODO: Validate arguments (especially size <= LONG_MAX) */
         VMM_OBJECT *object = NULL;
-        RESULT res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, size, static_cast<VMM_MAP_FLAGS>(flags));
-        if (res != RESULT_OK) {
+        krnl::RESULT res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
+        if (res != krnl::RESULT_OK) {
             goto vm_alloc_at_out;
         }
     vm_alloc_at_out:
-        if (res == RESULT_OK) {
+        if (res == krnl::RESULT_OK) {
             krnl::hal::syscall::prepare_return(frame, (uint32_t)object->base);
             break;
         }
@@ -152,13 +152,13 @@ static void trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
      * SYSCALL_GET_TICKTIME()
      **************************************************************************/
     case SYSCALL_GET_TICKTIME: {
-        uint32_t res = krnl::time::load(); /* TODO: Deal with 64-bit number */
+        uint32_t res = krnl::load(); /* TODO: Deal with 64-bit number */
         krnl::hal::syscall::prepare_return(frame, res);
         break;
     }
     }
 }
 
-void syscall_init(void) {
-    traps_register_handler(krnl::hal::syscall::trap_number, trap_handler);
+void krnl::syscall_init(void) {
+    krnl::traps_register_handler(krnl::hal::syscall::trap_number, trap_handler);
 }

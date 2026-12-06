@@ -7,10 +7,10 @@
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 static COMMAND const *s_commands[] = {
     &diagshell_reboot,
@@ -40,16 +40,16 @@ static void keyword_parameter_choices(tb::VECTOR<SUGGESTION> *sugg_out, void *se
     tb::VECTOR<SUGGESTION> res(sugg, sugg_len);
     res.move_to(sugg_out);
 }
-RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len) {
+krnl::RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len) {
     KEYWORD_PARAMETER *param = new (NOTHROW) KEYWORD_PARAMETER;
     if (param == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     param->completable_header.choices = keyword_parameter_choices;
     param->keywords = keywords;
     param->keywords_len = keywords_len;
     *compl_out = &param->completable_header;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 
 /******************************************************************************/
@@ -96,10 +96,10 @@ ARG_LIST::~ARG_LIST() {
         delete[] this->values[i];
     }
 }
-RESULT ARG_LIST::append_owned(char *value) {
+krnl::RESULT ARG_LIST::append_owned(char *value) {
     tb_assert(value != NULL);
-    RESULT res = this->values.push(&value);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = this->values.push(&value);
+    if (res != krnl::RESULT_OK) {
         delete[] value;
     }
     return res;
@@ -111,8 +111,8 @@ long ARG_LIST::len() const {
     return this->values.len();
 }
 
-static RESULT candidates_for_token(tb::VECTOR<SUGGESTION> *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
-    RESULT res;
+static krnl::RESULT candidates_for_token(tb::VECTOR<SUGGESTION> *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
+    krnl::RESULT res;
 
     tb::VECTOR<SUGGESTION> sugg;
     complt->choices(&sugg, self_);
@@ -120,32 +120,32 @@ static RESULT candidates_for_token(tb::VECTOR<SUGGESTION> *sugg_out, TOKEN const
     for (long i = 0; i < sugg.len(); i++) {
         if (tb::string::strncmp(sugg[i].value, input->str, input->len) == 0) {
             res = res_sugg.push(&sugg[i]);
-            if (res != RESULT_OK) {
+            if (res != krnl::RESULT_OK) {
                 goto out;
             }
             sugg[i].value = NULL;
         }
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     res_sugg.move_to(sugg_out);
     return res;
 }
-static RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
+static krnl::RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const *input, COMPLETABLE_HEADER *complt, void *self_) {
     tb::VECTOR<SUGGESTION> sugg;
-    RESULT res = candidates_for_token(&sugg, input, complt, self_);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = candidates_for_token(&sugg, input, complt, self_);
+    if (res != krnl::RESULT_OK) {
         goto out;
     } else if (sugg.len() == 0) {
-        res = RESULT_ERR_DSH_INVALID_NAME_OR_ARGS;
+        res = krnl::RESULT_ERR_DSH_INVALID_NAME_OR_ARGS;
         goto out;
     } else if (sugg.len() != 1) {
-        res = RESULT_ERR_DSH_AMBIGUOUS_COMMAND;
+        res = krnl::RESULT_ERR_DSH_AMBIGUOUS_COMMAND;
         goto out;
     }
     *sugg_out = sugg[0];
     sugg[0].value = NULL;
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     for (long i = 0; i < sugg.len(); i++) {
         delete[] sugg[i].value;
@@ -153,7 +153,7 @@ out:
     return res;
 }
 
-static RESULT push_str(char **str, char const *s) {
+static krnl::RESULT push_str(char **str, char const *s) {
     char *old_str = *str;
     size_t old_strlen = 0;
     if (old_str != NULL) {
@@ -162,7 +162,7 @@ static RESULT push_str(char **str, char const *s) {
     size_t push_strlen = tb::string::strlen(s);
     char *new_str = new (NOTHROW) char[old_strlen + push_strlen + 1];
     if (new_str == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     if (old_str != NULL) {
         tb::memory::copy(new_str, old_str, old_strlen);
@@ -172,14 +172,14 @@ static RESULT push_str(char **str, char const *s) {
     size_t new_len = old_strlen + push_strlen;
     new_str[new_len] = 0;
     *str = new_str;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-static RESULT push_char(char **str, char c) {
+static krnl::RESULT push_char(char **str, char c) {
     char *old_str = *str;
     size_t old_strlen = tb::string::strlen(old_str);
     char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     for (size_t i = 0; i <= old_strlen; i++) {
         new_str[i] = old_str[i];
@@ -188,7 +188,7 @@ static RESULT push_char(char **str, char c) {
     new_str[old_strlen] = c;
     new_str[old_strlen + 1] = 0;
     *str = new_str;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 static bool is_empty_trimmed(const char *str) {
     while (*str != '\0') {
@@ -206,15 +206,15 @@ static char *s_command_buf;
 
 #define command_name_completion() command_name_completion__(s_commands, sizeof(s_commands) / sizeof(*s_commands))
 
-static RESULT push_command_buf_char(char c) {
+static krnl::RESULT push_command_buf_char(char c) {
     enter_critical_section();
-    RESULT res = push_char(&s_command_buf, c);
+    krnl::RESULT res = push_char(&s_command_buf, c);
     leave_critical_section();
     return res;
 }
-static RESULT push_command_buf_str(char const *str) {
+static krnl::RESULT push_command_buf_str(char const *str) {
     enter_critical_section();
-    RESULT res = push_str(&s_command_buf, str);
+    krnl::RESULT res = push_str(&s_command_buf, str);
     leave_critical_section();
     return res;
 }
@@ -229,9 +229,9 @@ static void reset_command_buf(void) {
     s_command_buf = new (NOTHROW) char[1];
     tb_assert(s_command_buf != NULL);
 }
-static RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
+static krnl::RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     tb::VECTOR<TOKEN> res_tokens;
     char const *next = s_command_buf;
     while (next != NULL) {
@@ -250,27 +250,27 @@ static RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
         token.str = token_str;
         token.len = token_len;
         res = res_tokens.push(&token);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         next = next_space;
     }
     res_tokens.move_to(tokens_out);
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     leave_critical_section();
     return res;
 }
-static RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
+static krnl::RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     ARG_LIST args;
     long param_idx = 0;
     COMMAND const *command = NULL;
     tb::VECTOR<TOKEN> tokens;
     tb::VECTOR<SUGGESTION> sugg;
     res = command_tokens(&tokens);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     if (tokens.len() < 2) {
@@ -284,7 +284,7 @@ static RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
         cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
@@ -301,7 +301,7 @@ static RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
     while (param_idx + 1 < tokens.len() - 1) {
         COMPLETABLE_HEADER *param;
         res = command->parameter(&param, args, param_idx);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         if (param == NULL) {
@@ -309,24 +309,24 @@ static RESULT candidates(tb::VECTOR<SUGGESTION> *sugg_out) {
         }
         SUGGESTION arg_sugg = {0, NULL};
         res = try_autocomplete_for_token(&arg_sugg, &tokens[param_idx + 1], param, param);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         res = args.append_owned(arg_sugg.value);
         arg_sugg.value = NULL;
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         param_idx++;
     }
     COMPLETABLE_HEADER *param;
     res = command->parameter(&param, args, param_idx);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     if (param != NULL) {
         res = candidates_for_token(&sugg, &tokens[tokens.len() - 1], param, param);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
     }
@@ -335,16 +335,16 @@ out:
     leave_critical_section();
     return res;
 }
-static RESULT try_autocomplete(char **str_out) {
+static krnl::RESULT try_autocomplete(char **str_out) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     tb::VECTOR<TOKEN> tokens;
     ARG_LIST args;
     char *str = NULL;
     long param_idx = 0;
     COMMAND const *command = NULL;
     res = command_tokens(&tokens);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     {
@@ -352,7 +352,7 @@ static RESULT try_autocomplete(char **str_out) {
         cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
@@ -367,7 +367,7 @@ static RESULT try_autocomplete(char **str_out) {
     while (param_idx + 1 < tokens.len()) {
         COMPLETABLE_HEADER *param;
         res = command->parameter(&param, args, param_idx);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         if (param == NULL) {
@@ -375,31 +375,31 @@ static RESULT try_autocomplete(char **str_out) {
         }
         SUGGESTION arg_sugg = {0, NULL};
         res = try_autocomplete_for_token(&arg_sugg, &tokens[param_idx + 1], param, param);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         res = args.append_owned(arg_sugg.value);
         arg_sugg.value = NULL;
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         param_idx++;
     }
 
     res = push_str(&str, command->name);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         delete[] str;
         goto out;
     }
 
     for (long i = 0; i < args.len(); i++) {
         res = push_char(&str, ' ');
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             delete[] str;
             goto out;
         }
         res = push_str(&str, args[i]);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             delete[] str;
             goto out;
         }
@@ -409,15 +409,15 @@ out:
     leave_critical_section();
     return res;
 }
-static RESULT execute(void) {
+static krnl::RESULT execute(void) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     tb::VECTOR<TOKEN> tokens;
     ARG_LIST args;
     long param_idx = 0;
     COMMAND const *command = NULL;
     res = command_tokens(&tokens);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     {
@@ -425,7 +425,7 @@ static RESULT execute(void) {
         cmd_sugg.value = NULL;
         COMMAND_NAME_COMPLETION complt = command_name_completion();
         res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
@@ -441,13 +441,13 @@ static RESULT execute(void) {
         TOKEN const *token = &tokens[param_idx + 1];
         char *arg = new (NOTHROW) char[token->len + 1];
         if (arg == NULL) {
-            res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
         tb::memory::copy(arg, token->str, token->len);
         arg[token->len] = 0;
         res = args.append_owned(arg);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         param_idx++;
@@ -457,8 +457,8 @@ out:
     leave_critical_section();
     return res;
 }
-static RESULT prompt(void) {
-    RESULT res;
+static krnl::RESULT prompt(void) {
+    krnl::RESULT res;
     tb_printf("diag> %s", s_command_buf);
     while (1) {
         int c = krnl::hal::console::read();
@@ -468,7 +468,7 @@ static RESULT prompt(void) {
             if (!is_empty_trimmed(s_command_buf)) {
                 char *completed_str = NULL;
                 res = try_autocomplete(&completed_str);
-                if (res != RESULT_OK) {
+                if (res != krnl::RESULT_OK) {
                     reset_command_buf();
                     return res;
                 }
@@ -478,17 +478,17 @@ static RESULT prompt(void) {
                 reset_command_buf();
                 return res;
             }
-            return RESULT_OK;
+            return krnl::RESULT_OK;
         case '\t': {
             tb::VECTOR<SUGGESTION> sugg;
             res = candidates(&sugg);
-            if (res != RESULT_OK) {
+            if (res != krnl::RESULT_OK) {
                 return res;
             }
             if (sugg.len() == 1) {
                 tb::VECTOR<TOKEN> tokens;
                 res = command_tokens(&tokens);
-                if (res != RESULT_OK) {
+                if (res != krnl::RESULT_OK) {
                     goto tab_compl_done;
                 }
                 /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
@@ -510,18 +510,18 @@ static RESULT prompt(void) {
                     tb_printf(" %-*s - %s\n", (int)max_len, sugg[i].value, sugg[i].help);
                 }
             }
-            res = RESULT_OK;
+            res = krnl::RESULT_OK;
         tab_compl_done:
             for (long i = 0; i < sugg.len(); i++) {
                 delete[] sugg[i].value;
             }
-            if (res != RESULT_OK) {
+            if (res != krnl::RESULT_OK) {
                 return res;
             }
             if (sugg.len() == 1) {
                 break;
             } else {
-                return RESULT_OK;
+                return krnl::RESULT_OK;
             }
         }
         case '\x7f':
@@ -536,14 +536,14 @@ static RESULT prompt(void) {
             break;
         }
     }
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 void krnl::dsh::run(void) {
     reset_command_buf();
     while (1) {
-        RESULT res = prompt();
-        if (res != RESULT_OK) {
-            tb_printf("KNL-%lX: %s\n", (long)res, krnl::error::strerror(res));
+        krnl::RESULT res = prompt();
+        if (res != krnl::RESULT_OK) {
+            tb_printf("KNL-%lX: %s\n", (long)res, krnl::strerror(res));
         }
     }
 }

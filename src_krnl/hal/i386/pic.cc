@@ -6,10 +6,10 @@
 #include "internal.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 #define CMD_PORT_MASTER 0x20
 #define DATA_PORT_MASTER 0x21
@@ -92,7 +92,7 @@ typedef struct {
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
 
-static void irq_trap_handler(int trap_num, HAL_TRAP_FRAME *frame) {
+static void irq_trap_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
     (void)frame;
     int irq_num = (trap_num - PIC_VECTOR_BASE);
     tb_assert(irq_num < IRQS_TOTAL);
@@ -125,18 +125,18 @@ void krnl::hal::i386::pic::init(void) {
     krnl::hal::io::out8(DATA_PORT_SLAVE, PIC_ICW4_FLAG_8086MODE);
     /* Setup handlers *********************************************************/
     for (int i = 0; i < 8; i++) {
-        traps_register_handler(PIC_VECTOR_BASE + i, irq_trap_handler);
-        traps_register_handler(PIC_VECTOR_BASE + IRQS_PER_PIC + i, irq_trap_handler);
+        krnl::traps_register_handler(PIC_VECTOR_BASE + i, irq_trap_handler);
+        krnl::traps_register_handler(PIC_VECTOR_BASE + IRQS_PER_PIC + i, irq_trap_handler);
     }
     /* Disable IRQs except for IRQ2(which is connected to slave PIC) **********/
     set_irq_mask(~(1 << 2));
 }
 
-RESULT krnl::hal::i386::pic::register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler) {
+krnl::RESULT krnl::hal::i386::pic::register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler) {
     enter_critical_section();
     tb_assert(irq_num < IRQS_TOTAL);
     IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
-    RESULT res = irq_ctx->handlers.push(&handler);
+    krnl::RESULT res = irq_ctx->handlers.push(&handler);
     leave_critical_section();
     return res;
 }

@@ -4,11 +4,11 @@
  * See LICENSE for details.
  */
 #include "internal.hh"
-#include "sections.hh"
 #include "kernel/mem.hh"
-#include <multiboot.h>
+#include "sections.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
+#include <multiboot.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -48,7 +48,7 @@ static void run_constructors(void) {
 }
 }
 
-extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, PHYS_PTR mb_info_addr) {
+extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, krnl::PHYS_PTR mb_info_addr) {
     run_constructors();
     krnl::hal::serial::init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
@@ -69,8 +69,8 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
             long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu::page_size;
             tb_printf("Registering physical memory: [%08lX, %08lX) (%ld pages)...\n",
                       (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
-            RESULT res = krnl::pmm::register_mem((PHYS_PTR){kernel_paddr_end}, page_count);
-            tb_printf("Physical memory registration %s.\n", res == RESULT_OK ? "complete" : "failed");
+            krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
+            tb_printf("Physical memory registration %s.\n", res == krnl::RESULT_OK ? "complete" : "failed");
         }
     } else {
         krnl::hal::i386::multiboot::parse(mb_info_addr);
@@ -81,7 +81,7 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
     krnl::hal::i386::pit::init();
     krnl::hal::cpu::sti();
     tb_printf("Entering kernel main...\n");
-    kmain();
+    krnl::kmain();
 }
 
 /* hal_console ****************************************************************/
@@ -148,21 +148,21 @@ void krnl::hal::system::reboot(void) {
     krnl::hal::io::out8(KBC_CTRL, KBC_RESET_SYSTEM);
 
     /* Halt CPU if it didn't work *********************************************/
-    krnl::system::halt_cpu();
+    krnl::halt_cpu();
 }
 
 /* hal_syscall ****************************************************************/
 
 uint32_t krnl::hal::syscall::trap_number = 0xa1;
 
-void krnl::hal::syscall::unpack_input(SYSCALL_INPUT *input_out, HAL_TRAP_FRAME const *frame) {
+void krnl::hal::syscall::unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::HAL_TRAP_FRAME const *frame) {
     input_out->func = frame->eax;
     input_out->args[0] = frame->ebx;
     input_out->args[1] = frame->ecx;
     input_out->args[2] = frame->edx;
     input_out->args[3] = frame->edi;
 }
-void krnl::hal::syscall::prepare_return(HAL_TRAP_FRAME *frame_out, uint32_t result) {
+void krnl::hal::syscall::prepare_return(krnl::HAL_TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;
 }
 

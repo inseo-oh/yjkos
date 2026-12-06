@@ -71,39 +71,33 @@
 /* hal_i386_gdt ***************************************************************/
 
 /** Initializes the global descriptor table and task-state segment. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace gdt {
 void init(void);
-}}}}
 /** Loads the global descriptor table. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 void load(void);
-}}}}
 
 /**
  * Sets the kernel stack used when the processor enters from user mode.
  * @param esp0_stack Base address of a 16-byte-aligned kernel stack.
  */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 void set_esp0(uint8_t *esp0_stack);
-}}}}
 
 /** Reloads the code, data, and task-state segment selectors. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 void reload_selectors(void);
-}}}}
 
 /** Kernel code segment selector. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 extern const uint16_t kernel_cs;
-}}}}
 /** Kernel data segment selector. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 extern const uint16_t kernel_ds;
-}}}}
 /** User code segment selector. */
-namespace krnl { namespace hal { namespace i386 { namespace gdt {
 extern const uint16_t user_cs;
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 /** User data segment selector. */
 extern const uint16_t hal_i386_gdt_user_ds;
 
@@ -113,20 +107,30 @@ extern const uint16_t hal_i386_gdt_user_ds;
 #define HAL_I386_ESP0_STACK_SIZE 4096
 
 /** Initializes the interrupt descriptor table. */
-namespace krnl { namespace hal { namespace i386 { namespace idt {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace idt {
 void init(void);
-}}}}
 /** Loads the interrupt descriptor table. */
-namespace krnl { namespace hal { namespace i386 { namespace idt {
 void load(void);
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* hal_i386_mmu ***************************************************************/
 
 /** Initializes the i386 memory-management unit. */
-namespace krnl { namespace hal { namespace i386 { namespace mmu {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace mmu {
 void init(void);
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* hal_i386_multiboot *********************************************************/
 
@@ -134,9 +138,15 @@ void init(void);
  * Parses bootloader information and registers the available physical memory.
  * @param mb_info_addr Physical address of the Multiboot information structure.
  */
-namespace krnl { namespace hal { namespace i386 { namespace multiboot {
-void parse(PHYS_PTR mb_info_addr);
-}}}}
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace multiboot {
+void parse(krnl::PHYS_PTR mb_info_addr);
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* hal_i386_pic ***************************************************************/
 
@@ -150,61 +160,64 @@ typedef void(HAL_I386_IRQ_HANDLER)(int irq_num);
  * Sends an end-of-interrupt signal for an IRQ.
  * @param irq IRQ line that has been serviced.
  */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace pic {
 void send_eoi(int irq);
-}}}}
 
 /**
  * Checks whether an IRQ is masked.
  * @param irq IRQ line to check, from 0 through 15.
  * @return true if the IRQ is masked; otherwise, false.
  */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
 bool is_irq_masked(int irq);
-}}}}
 
 /**
  * Masks an IRQ so the PIC does not deliver it.
  * @param irq IRQ line to mask, from 0 through 15.
  */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
 void mask_irq(int irq);
-}}}}
 
 /**
  * Unmasks an IRQ so the PIC can deliver it.
  * @param irq IRQ line to unmask, from 0 through 15.
  */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
 void unmask_irq(int irq);
-}}}}
 
 /** Initializes the master and slave programmable interrupt controllers. */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
 void init(void);
-}}}}
 
 /**
  * Registers a handler for an IRQ.
  * @param irq_num IRQ number, from 0 through 15.
  * @param handler Function to call when the IRQ occurs.
- * @return RESULT_OK on success; otherwise, an error code.
+ * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl { namespace hal { namespace i386 { namespace pic {
-RESULT register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
-}}}}
+krnl::RESULT register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* hal_i386_pit ***************************************************************/
 
 /** Initializes the programmable interval timer. */
-namespace krnl { namespace hal { namespace i386 { namespace pit {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace pit {
 void init();
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* hal_i386_trap **************************************************************/
 
 /** @cond INTERNAL */
 /** Register state saved when a 32-bit x86 trap occurs. */
+namespace krnl {
 struct hal_trap_frame {
     uint32_t gs;  /**< GS register value. */
     uint32_t fs;  /**< FS register value. */
@@ -228,37 +241,44 @@ struct hal_trap_frame {
     uint32_t esp_usermode; /**< User-mode stack pointer, when saved. */
     uint32_t ss_usermode;  /**< User-mode stack segment selector, when saved. */
 } __attribute__((aligned(4)));
+} // namespace krnl
 /** @endcond */
 
 /** Registers the i386 trap handlers. */
-namespace krnl { namespace hal { namespace i386 { namespace trap {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace trap {
 void init(void);
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 /* Misc ************************************************************************/
 
 /** @return Current EFLAGS register value. */
-namespace krnl { namespace hal { namespace i386 { namespace cpu {
+namespace krnl {
+namespace hal {
+namespace i386 {
+namespace cpu {
 uint32_t get_eflags(void);
-}}}}
 
 /** @return Current CR0 register value. */
-namespace krnl { namespace hal { namespace i386 { namespace cpu {
 uint32_t read_cr0(void);
-}}}}
 
 /** @return Current CR2 register value, which contains the faulting linear address after a page fault. */
-namespace krnl { namespace hal { namespace i386 { namespace cpu {
 uint32_t read_cr2(void);
-}}}}
 
 /**
  * Loads new value to CR3 register.
  * @param cr3 New CR3 value.
  */
-namespace krnl { namespace hal { namespace i386 { namespace cpu {
 void load_cr3(uint32_t cr3);
-}}}}
+}
+} // namespace i386
+} // namespace hal
+} // namespace krnl
 
 #endif
 #endif

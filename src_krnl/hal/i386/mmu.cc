@@ -4,8 +4,8 @@
  * See LICENSE for details.
  */
 #include "internal.hh"
-#include "sections.hh"
 #include "kernel/mem.hh"
+#include "sections.hh"
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
 #include <stddef.h>
@@ -80,11 +80,11 @@ static int pte_index_of(void *ptr) {
     tb_assert(!mul_will_overflow((size_t)(_page_count), HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
     tb_assert(!add_will_overflow(_addr, (size_t)(_page_count) * HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
 
-static RESULT create_page_directory(int pde_index) {
-    RESULT result;
+static krnl::RESULT create_page_directory(int pde_index) {
+    krnl::RESULT result;
     ALLOCATED_PAGE_INFO info(0, 0);
     result = krnl::pmm::malloc(&info, 1);
-    if (result != RESULT_OK) {
+    if (result != krnl::RESULT_OK) {
         return result;
     }
     write_pde(pde_index, info.base.addr | HAL_I386_MMU_PDE_FLAG_P | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_US);
@@ -93,19 +93,19 @@ static RESULT create_page_directory(int pde_index) {
     }
     /* Flush TLB just to be safe */
     krnl::hal::cpu::flush_tlb();
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-static void map_single_page(void *virt_ptr, PHYS_PTR phys_ptr, VMM_MAP_FLAGS flags) {
+static void map_single_page(void *virt_ptr, krnl::PHYS_PTR phys_ptr, krnl::VMM_MAP_FLAGS flags) {
     int pde_index = pde_index_of(virt_ptr);
     int pte_index = pte_index_of(virt_ptr);
     uint32_t old_pte = read_pte(pde_index, pte_index);
     bool should_flush = false;
     if (old_pte & HAL_I386_MMU_PTE_FLAG_P) {
         /* See if we need to invalidate old TLB *******************************/
-        if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & VMM_MAP_FLAG_WRITE)) {
+        if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & krnl::VMM_MAP_FLAG_WRITE)) {
             should_flush = true;
         }
-        if ((old_pte & HAL_I386_MMU_PTE_FLAG_US) && !(flags & VMM_MAP_FLAG_USER)) {
+        if ((old_pte & HAL_I386_MMU_PTE_FLAG_US) && !(flags & krnl::VMM_MAP_FLAG_USER)) {
             should_flush = true;
         }
         uint32_t old_addr = old_pte & ~0xfff;
@@ -115,10 +115,10 @@ static void map_single_page(void *virt_ptr, PHYS_PTR phys_ptr, VMM_MAP_FLAGS fla
     }
     /* Map the page ***********************************************************/
     uint32_t pte_val = phys_ptr.addr | HAL_I386_MMU_PTE_FLAG_P;
-    if (flags & VMM_MAP_FLAG_WRITE) {
+    if (flags & krnl::VMM_MAP_FLAG_WRITE) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_RW;
     }
-    if (flags & VMM_MAP_FLAG_USER) {
+    if (flags & krnl::VMM_MAP_FLAG_USER) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_US;
     }
     write_pte(pde_index, pte_index, pte_val);
@@ -126,39 +126,39 @@ static void map_single_page(void *virt_ptr, PHYS_PTR phys_ptr, VMM_MAP_FLAGS fla
         krnl::hal::cpu::flush_tlb();
     }
 }
-static RESULT check_presence(void *virt_ptr) {
+static krnl::RESULT check_presence(void *virt_ptr) {
     int pde_index = pde_index_of(virt_ptr);
     int pte_index = pte_index_of(virt_ptr);
     uint32_t pd_entry = read_pde(pde_index);
     if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
     uint32_t old_pte = read_pte(pde_index, pte_index);
     if (!(old_pte & HAL_I386_MMU_PTE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-static void remap_single_page(void *virt_ptr, VMM_MAP_FLAGS flags) {
+static void remap_single_page(void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
     int pde_index = pde_index_of(virt_ptr);
     int pte_index = pte_index_of(virt_ptr);
     uint32_t old_pte = read_pte(pde_index, pte_index);
     bool should_flush = false;
     tb_assert(old_pte & HAL_I386_MMU_PTE_FLAG_P);
     /* See if we need to invalidate old TLB ***********************************/
-    if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & VMM_MAP_FLAG_WRITE)) {
+    if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & krnl::VMM_MAP_FLAG_WRITE)) {
         should_flush = true;
     }
-    if ((old_pte & HAL_I386_MMU_PTE_FLAG_US) && !(flags & VMM_MAP_FLAG_USER)) {
+    if ((old_pte & HAL_I386_MMU_PTE_FLAG_US) && !(flags & krnl::VMM_MAP_FLAG_USER)) {
         should_flush = true;
     }
     /* Update the table *******************************************************/
     uint32_t old_addr = old_pte & ~0xfff;
     uint32_t pte_val = old_addr | HAL_I386_MMU_PTE_FLAG_P;
-    if (flags & VMM_MAP_FLAG_WRITE) {
+    if (flags & krnl::VMM_MAP_FLAG_WRITE) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_RW;
     }
-    if (flags & VMM_MAP_FLAG_USER) {
+    if (flags & krnl::VMM_MAP_FLAG_USER) {
         pte_val |= HAL_I386_MMU_PTE_FLAG_US;
     }
     write_pte(pde_index, pte_index, pte_val);
@@ -166,48 +166,48 @@ static void remap_single_page(void *virt_ptr, VMM_MAP_FLAGS flags) {
         krnl::hal::cpu::flush_tlb();
     }
 }
-RESULT krnl::hal::mmu::emulate(PHYS_PTR *ptr_out, void *virt_ptr, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::hal::mmu::emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
     int pde = pde_index_of(virt_ptr);
     int pte = pte_index_of(virt_ptr);
     uint32_t pd_entry = read_pde(pde);
     if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
-    if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_RW) && (flags & VMM_MAP_FLAG_WRITE)) {
-        return RESULT_ERR_ACCESS_VIOLATION;
+    if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_RW) && (flags & krnl::VMM_MAP_FLAG_WRITE)) {
+        return krnl::RESULT_ERR_ACCESS_VIOLATION;
     }
-    if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_US) && (flags & VMM_MAP_FLAG_USER)) {
-        return RESULT_ERR_ACCESS_VIOLATION;
+    if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_US) && (flags & krnl::VMM_MAP_FLAG_USER)) {
+        return krnl::RESULT_ERR_ACCESS_VIOLATION;
     }
     uint32_t pt_entry = read_pte(pde, pte);
     if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
-    if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_RW) && (flags & VMM_MAP_FLAG_WRITE)) {
-        return RESULT_ERR_ACCESS_VIOLATION;
+    if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_RW) && (flags & krnl::VMM_MAP_FLAG_WRITE)) {
+        return krnl::RESULT_ERR_ACCESS_VIOLATION;
     }
-    if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_US) && (flags & VMM_MAP_FLAG_USER)) {
-        return RESULT_ERR_ACCESS_VIOLATION;
+    if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_US) && (flags & krnl::VMM_MAP_FLAG_USER)) {
+        return krnl::RESULT_ERR_ACCESS_VIOLATION;
     }
     ptr_out->addr = ((pt_entry & ~0xfff) + ((uint32_t)virt_ptr & 0xfff));
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-RESULT krnl::hal::mmu::virtual_to_physical(PHYS_PTR *ptr_out, void *virt_ptr) {
+krnl::RESULT krnl::hal::mmu::virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr) {
     int pde = pde_index_of(virt_ptr);
     int pte = pte_index_of(virt_ptr);
     uint32_t pd_entry = read_pde(pde);
     if (!(pd_entry & HAL_I386_MMU_PDE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
     uint32_t pt_entry = read_pte(pde, pte);
     if (!(pt_entry & HAL_I386_MMU_PTE_FLAG_P)) {
-        return RESULT_ERR_NON_PRESENT_PAGE;
+        return krnl::RESULT_ERR_NON_PRESENT_PAGE;
     }
     ptr_out->addr = ((pt_entry & ~0xfff) + ((uint32_t)virt_ptr & 0xfff));
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-RESULT krnl::hal::mmu::map(void *virt_base, PHYS_PTR phys_base, long page_count, VMM_MAP_FLAGS flags) {
-    RESULT res;
+krnl::RESULT krnl::hal::mmu::map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
+    krnl::RESULT res;
     bool pd_created = false;
 
     tb_assert(!krnl::hal::cpu::is_irq_enabled());
@@ -223,7 +223,7 @@ RESULT krnl::hal::mmu::map(void *virt_base, PHYS_PTR phys_base, long page_count,
         }
         /* Create new Page Directory */
         res = create_page_directory(pde_index);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         pd_created = true;
@@ -231,25 +231,25 @@ RESULT krnl::hal::mmu::map(void *virt_base, PHYS_PTR phys_base, long page_count,
     /* Map pages **************************************************************/
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
-        PHYS_PTR phys_ptr = ((uint32_t)phys_base.addr + (i * HAL_I386_MMU_PAGE_SIZE));
+        krnl::PHYS_PTR phys_ptr = ((uint32_t)phys_base.addr + (i * HAL_I386_MMU_PAGE_SIZE));
         map_single_page(virt_ptr, phys_ptr, flags);
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     if (pd_created) {
         /* TODO: Remove unused PD entries */
     }
     return res;
 }
-RESULT krnl::hal::mmu::remap(void *virt_base, long page_count, VMM_MAP_FLAGS flags) {
-    RESULT res;
+krnl::RESULT krnl::hal::mmu::remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
+    krnl::RESULT res;
 
     tb_assert(!krnl::hal::cpu::is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
         res = check_presence(virt_ptr);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
     }
@@ -257,19 +257,19 @@ RESULT krnl::hal::mmu::remap(void *virt_base, long page_count, VMM_MAP_FLAGS fla
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
         remap_single_page(virt_ptr, flags);
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     return res;
 }
-RESULT krnl::hal::mmu::unmap(void *virt_base, long page_count) {
-    RESULT res;
+krnl::RESULT krnl::hal::mmu::unmap(void *virt_base, long page_count) {
+    krnl::RESULT res;
 
     tb_assert(!krnl::hal::cpu::is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
         res = check_presence(virt_ptr);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
     }
@@ -280,11 +280,11 @@ RESULT krnl::hal::mmu::unmap(void *virt_base, long page_count) {
         write_pte(pde_index, pte_index, 0);
     }
     krnl::hal::cpu::flush_tlb();
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
     return res;
 }
-void krnl::hal::mmu::scratch_map(PHYS_PTR phys_base) {
+void krnl::hal::mmu::scratch_map(krnl::PHYS_PTR phys_base) {
     tb_assert(!krnl::hal::cpu::is_irq_enabled());
     assert_addr_valid(phys_base.addr, 1);
     tb_assert(tb::util::is_aligned(phys_base.addr, HAL_I386_MMU_PAGE_SIZE));
@@ -321,23 +321,23 @@ void krnl::hal::i386::mmu::init(void) {
 typedef struct hal_addrspace {
     ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
-    hal_addrspace() : pd_alloc(PHYS_PTR(0), 0), is_user(false) {
+    hal_addrspace() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
     }
 } HAL_ADDRSPACE;
 static HAL_ADDRSPACE const *s_active_addrspace;
-RESULT krnl::hal::mmu::create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
+krnl::RESULT krnl::hal::mmu::create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
     tb_assert(tb::util::is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
-    RESULT res;
+    krnl::RESULT res;
     HAL_ADDRSPACE *self = new (NOTHROW) HAL_ADDRSPACE;
     ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
     bool page_allocated = false;
     if (!self) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto fail;
     }
     res = krnl::pmm::malloc(&alloc_page_info, 1);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto fail;
     }
     page_allocated = true;
@@ -349,12 +349,12 @@ RESULT krnl::hal::mmu::create_addrspace(HAL_ADDRSPACE **addrspace_out, void *bas
         temp_pd[pde_off] = read_pde(pde_off);
     }
     temp_pd[1023] = alloc_page_info.base.addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
-    krnl::physmem::copy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
+    krnl::copy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
     self->pd_alloc = alloc_page_info;
     self->is_user = is_user;
 
     *addrspace_out = self;
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
     goto out;
 fail:
     if (page_allocated) {
@@ -371,11 +371,11 @@ void krnl::hal::mmu::delete_addrspace(HAL_ADDRSPACE *self) {
     tb_assert(self != s_active_addrspace);
     if (self->is_user) {
         uint32_t pde_list[HAL_I386_MMU_KERNEL_PDE_START];
-        krnl::physmem::copy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
+        krnl::copy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
         for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
             uint32_t pde = pde_list[pde_off];
             if (pde & HAL_I386_MMU_PDE_FLAG_P) {
-                ALLOCATED_PAGE_INFO page_table(PHYS_PTR(pde & ~0xfffu), 1);
+                ALLOCATED_PAGE_INFO page_table(krnl::PHYS_PTR(pde & ~0xfffu), 1);
                 krnl::pmm::free(&page_table);
             }
         }

@@ -15,9 +15,9 @@
  * Those init_ parameters are only valid for initial setup.
  * This of course applies to any new thread, but the boot thread is exception: It's thread for already running code.
  */
-RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data) {
-    RESULT res;
-    VMM_ADDRSPACE *addrspace = process->addrspace;
+krnl::RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data) {
+    krnl::RESULT res;
+    krnl::VMM_ADDRSPACE *addrspace = process->addrspace;
     bool is_user = addrspace->is_user;
     tb_assert(!is_user || (is_user && 0 < init_stack_size));
     VMM_OBJECT *stack_object = NULL;
@@ -25,28 +25,28 @@ RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long init_sta
     void *stack_base = NULL;
     HAL_THREAD *hal_thread = NULL;
     if (0 < init_stack_size) {
-        res = krnl::vmm::alloc(&stack_object, addrspace, init_stack_size, VMM_MAP_FLAG_WRITE);
-        if (res != RESULT_OK) {
+        res = krnl::vmm::alloc(&stack_object, addrspace, init_stack_size, krnl::VMM_MAP_FLAG_WRITE);
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
         stack_base = stack_object->base;
     }
     res = krnl::hal::thread::create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, init_mainfunc, init_data, process->addrspace->is_user);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     thread = new (NOTHROW) THREAD;
     if (thread == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     thread->hal_thread = hal_thread;
     thread->stack_object = stack_object;
     thread->process = process;
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
     goto out;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         krnl::vmm::free(stack_object);
         krnl::hal::thread::destroy(hal_thread);
         delete thread;

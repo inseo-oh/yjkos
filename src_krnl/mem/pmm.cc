@@ -5,11 +5,11 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 /*
  * Physical memory management is done using buddy allocation algorithm.
@@ -93,10 +93,10 @@ static long bit_index_for_page_pool_block(long level, long block) {
 
 struct PAGE_POOL {
     TB_BITMAP bitmap;
-    PHYS_PTR base;
+    krnl::PHYS_PTR base;
     long page_count;
 
-    PAGE_POOL(TB_BITMAP bitmap, PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
+    PAGE_POOL(TB_BITMAP bitmap, krnl::PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
 };
 
 static long to_nearest_block_size(long page_count) {
@@ -116,13 +116,13 @@ static long pool_block_size_to_level(PAGE_POOL const *self, long size) {
     }
     return curr_level;
 }
-static RESULT pool_prepare_malloc(
+static krnl::RESULT pool_prepare_malloc(
     long *block_size_out, long *wanted_level_out, long *found_level_out, long *found_block_index_out,
     PAGE_POOL const *self, long page_count) {
     tb_assert(page_count != 0);
     long block_size = to_nearest_block_size(page_count);
     if (self->page_count < block_size) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     long wanted_level = pool_block_size_to_level(self, block_size);
     long found_level = wanted_level;
@@ -137,7 +137,7 @@ static RESULT pool_prepare_malloc(
             break;
         }
         if (found_level == 0) {
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         found_level -= 1;
     }
@@ -145,15 +145,15 @@ static RESULT pool_prepare_malloc(
     *wanted_level_out = wanted_level;
     *found_level_out = found_level;
     *found_block_index_out = found_block_index;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-static RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
+static krnl::RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
     long block_size;
     long wanted_level;
     long found_level;
     long found_block_index;
-    RESULT res = pool_prepare_malloc(&block_size, &wanted_level, &found_level, &found_block_index, self, page_count);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = pool_prepare_malloc(&block_size, &wanted_level, &found_level, &found_block_index, self, page_count);
+    if (res != krnl::RESULT_OK) {
         return res;
     }
     /* If we found block at lower level, split blocks until we reach there. */
@@ -176,7 +176,7 @@ static RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long 
 
     alloc_out->base.addr = self->base.addr + (block_size * curr_block_index * krnl::hal::mmu::page_size);
     alloc_out->page_count = block_size;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
     tb_assert(info->page_count > 0);
@@ -228,52 +228,52 @@ static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
 
 static tb::VECTOR<PAGE_POOL> s_pools;
 
-RESULT krnl::pmm::register_mem(PHYS_PTR base, long page_count) {
+krnl::RESULT krnl::pmm::register_mem(krnl::PHYS_PTR base, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
     tb_assert(base.addr % krnl::hal::mmu::page_size == 0);
 
-    PHYS_PTR curr_base = base;
+    krnl::PHYS_PTR curr_base = base;
     long remaining_page_count = page_count;
     while (remaining_page_count != 0) {
         TB_BITMAP bitmap;
-        RESULT res;
+        krnl::RESULT res;
         long pool_size;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
         long word_count = tb::bitmap::needed_word_count(page_pool_sizes.bit_count);
         uint32_t *bitmap_buf = new (NOTHROW) uint32_t[word_count];
         if (bitmap_buf == NULL) {
             leave_critical_section();
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         bitmap.words = bitmap_buf;
         bitmap.words_len = word_count;
         tb::bitmap::set_bit(&bitmap, 0);
         PAGE_POOL pool(bitmap, curr_base, page_pool_sizes.page_count);
         res = s_pools.push(&pool);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             delete[] bitmap_buf;
             leave_critical_section();
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         pool_size = page_pool_sizes.page_count * krnl::hal::mmu::page_size;
         curr_base.addr = curr_base.addr + pool_size;
         remaining_page_count -= page_pool_sizes.page_count;
     }
     leave_critical_section();
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-RESULT krnl::pmm::malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
+krnl::RESULT krnl::pmm::malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
-        if (pool_malloc(alloc_out, &s_pools[i], page_count) == RESULT_OK) {
+        if (pool_malloc(alloc_out, &s_pools[i], page_count) == krnl::RESULT_OK) {
             leave_critical_section();
-            return RESULT_OK;
+            return krnl::RESULT_OK;
         }
     }
     leave_critical_section();
-    return RESULT_ERR_NOT_ENOUGH_MEMORY;
+    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
 void krnl::pmm::free(ALLOCATED_PAGE_INFO const *alloc) {
     enter_critical_section();
@@ -281,8 +281,8 @@ void krnl::pmm::free(ALLOCATED_PAGE_INFO const *alloc) {
     tb_assert(alloc->page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
-        PHYS_PTR pool_data_start = pool->base;
-        PHYS_PTR pool_data_end = pool_data_start.addr + (krnl::hal::mmu::page_size * pool->page_count) - 1;
+        krnl::PHYS_PTR pool_data_start = pool->base;
+        krnl::PHYS_PTR pool_data_end = pool_data_start.addr + (krnl::hal::mmu::page_size * pool->page_count) - 1;
         if ((alloc->base.addr < pool_data_start.addr) || (pool_data_end.addr < alloc->base.addr)) {
             continue;
         }

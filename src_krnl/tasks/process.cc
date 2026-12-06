@@ -14,10 +14,10 @@
 #define user_mode_addr_start() ((void *)0x80000000)
 #define user_mode_addr_end() krnl::hal::mmu::kernel_space_base()
 
-RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
-    RESULT res;
+krnl::RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
+    krnl::RESULT res;
 
-    VMM_ADDRSPACE *addrspace = NULL;
+    krnl::VMM_ADDRSPACE *addrspace = NULL;
     PROCESS *process = NULL;
     if (is_user) {
         res = krnl::vmm::create_addrspace(
@@ -25,7 +25,7 @@ RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
             user_mode_addr_start(),
             (long)((uintptr_t)user_mode_addr_end() - (uintptr_t)user_mode_addr_start()),
             true);
-        if (res != RESULT_OK) {
+        if (res != krnl::RESULT_OK) {
             goto out;
         }
     } else {
@@ -33,15 +33,15 @@ RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
     }
     process = new (NOTHROW) PROCESS;
     if (process == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     process->addrspace = addrspace;
     process->ref_count = 1;
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
     goto out;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         if (is_user) {
             krnl::vmm::delete_addrspace(addrspace);
         }

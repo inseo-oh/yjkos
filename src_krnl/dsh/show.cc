@@ -21,7 +21,7 @@ static KEYWORD s_keywords[] = {
     {"traps", "Exception/Interrupt traps"},
 };
 
-static RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
+static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
     (void)args;
     (void)arg_index;
     switch (arg_index) {
@@ -30,7 +30,7 @@ static RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, lo
     }
 
     *param_out = NULL;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 
 static void execute(ARG_LIST const &args) {
@@ -43,15 +43,15 @@ static void execute(ARG_LIST const &args) {
     } else if (tb::string::strcmp(args[0], "vmemory") == 0) {
         krnl::vmm::show();
     } else if (tb::string::strcmp(args[0], "heap") == 0) {
-        krnl::heap::show();
+        krnl::heap_show();
     } else if (tb::string::strcmp(args[0], "scheduler") == 0) {
         krnl::sched::show();
     } else if (tb::string::strcmp(args[0], "traps") == 0) {
-        traps_show();
+        krnl::traps_show();
     } else if (tb::string::strcmp(args[0], "handles") == 0) {
-        krnl::handles::show();
+        krnl::handles_show();
     } else if (tb::string::strcmp(args[0], "ticktime") == 0) {
-        long total_msecs = krnl::time::load();
+        long total_msecs = krnl::load();
 
         long total_secs = total_msecs / 1000;
         int msecs = total_msecs % 1000;
@@ -67,7 +67,7 @@ static void execute(ARG_LIST const &args) {
 
         tb_printf(
             "%08lx %ld days %02d:%02d:%02d %dms\n",
-            (long)krnl::time::load(), total_days, hours, mins, secs, msecs);
+            (long)krnl::load(), total_days, hours, mins, secs, msecs);
     }
 }
 

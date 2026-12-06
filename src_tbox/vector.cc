@@ -4,11 +4,11 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 tb::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}
 tb::detail::VECTOR::VECTOR(void *data, long len) : data(data), len(len), capacity(len) {
@@ -17,12 +17,12 @@ tb::detail::VECTOR::~VECTOR() {
     ::operator delete[](this->data);
 }
 
-RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
+krnl::RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
     tb_assert(ptr != NULL);
     tb_assert(0 <= insert_index && insert_index <= this->len);
     tb_assert(0 < item_size);
     if (this->len == LONG_MAX) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     long new_len = this->len + 1;
     long new_capacity = this->capacity;
@@ -39,11 +39,11 @@ RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) 
             new_capacity *= 2;
         }
         if (new_capacity > LONG_MAX / item_size) {
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         uint8_t *new_data = new (NOTHROW) uint8_t[new_capacity * item_size];
         if (new_data == NULL) {
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
         if (this->data != NULL) {
             tb::memory::copy(new_data, this->data, this->len * item_size);
@@ -60,7 +60,7 @@ RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) 
     this->len = new_len;
     this->data = new_list;
     this->capacity = new_capacity;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 
 void tb::detail::VECTOR::remove_by_index(long index, long item_size) {
@@ -89,7 +89,7 @@ void tb::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
 
     this->remove_by_index((long)item_idx, item_size);
 }
-RESULT tb::detail::VECTOR::push(void *ptr, long item_size) {
+krnl::RESULT tb::detail::VECTOR::push(void *ptr, long item_size) {
     tb_assert(ptr != NULL);
     return this->insert(ptr, this->len, item_size);
 }

@@ -13,12 +13,12 @@
 #define SCREEN_HEIGHT 25
 #define SCREEN_MEMORY_SIZE (SCREEN_WIDTH * SCREEN_HEIGHT * 2)
 
-static RESULT push_char(char **str, char c) {
+static krnl::RESULT push_char(char **str, char c) {
     char *old_str = *str;
     long old_strlen = tb::string::strlen(old_str);
     char *new_str = new (NOTHROW) char[old_strlen + 2];
     if (new_str == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     for (long i = 0; i <= old_strlen; i++) {
         new_str[i] = old_str[i];
@@ -27,7 +27,7 @@ static RESULT push_char(char **str, char c) {
     new_str[old_strlen] = c;
     new_str[old_strlen + 1] = 0;
     *str = new_str;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 
 typedef enum {
@@ -57,8 +57,8 @@ static bool s_was_auto_newline;
 static COLOR s_text_color;
 static COLOR s_background_color;
 
-static RESULT push_text_buf_char(char c) {
-    RESULT res = push_char(&s_text_buf, c);
+static krnl::RESULT push_text_buf_char(char c) {
+    krnl::RESULT res = push_char(&s_text_buf, c);
     return res;
 }
 static void reset_text_buf(void) {
@@ -177,7 +177,7 @@ static void write_char(char c) {
             flush();
             scroll();
         }
-        if (push_text_buf_char(c) == RESULT_OK) {
+        if (push_text_buf_char(c) == krnl::RESULT_OK) {
             s_cursor += 1;
             auto_newline = s_cursor % SCREEN_WIDTH == 0;
         }
@@ -198,8 +198,8 @@ void u::term::init(void) {
     }
     reset_text_buf();
     void *screen_memory;
-    RESULT res = u::syscall::vmm_map(&screen_memory, PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, VMM_MAP_FLAG_WRITE);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = u::syscall::vmm_map(&screen_memory, krnl::PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, krnl::VMM_MAP_FLAG_WRITE);
+    tb_assert(res == krnl::RESULT_OK);
     s_screen_memory = static_cast<uint8_t *>(screen_memory);
     s_text_color = LIGHT_GRAY;
     s_background_color = BLACK;

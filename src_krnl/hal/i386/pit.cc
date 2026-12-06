@@ -46,7 +46,7 @@ static void irq_handler(int irq_num) {
         tb_printf("PIT: first IRQ entered; scheduling.\n");
         s_first_irq_logged = true;
     }
-    krnl::time::increment();
+    krnl::increment();
     krnl::sched::schedule();
 }
 

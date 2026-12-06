@@ -5,9 +5,9 @@
  */
 #include "internal.hh"
 #include <kernel/kernel.hh>
-#include <toolbox.hh>
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox.hh>
 
 /* Task state segment *********************************************************/
 

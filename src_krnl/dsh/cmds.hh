@@ -27,10 +27,10 @@ struct ARG_LIST {
     /**
      * Adds a string and takes ownership of it, even if appending fails.
      * @param value Heap-allocated string to take ownership of.
-     * @return RESULT_OK on success; otherwise, an error code. On failure,
+     * @return krnl::RESULT_OK on success; otherwise, an error code. On failure,
      *         `value` is freed by this object.
      */
-    RESULT append_owned(char *value);
+    krnl::RESULT append_owned(char *value);
 
     /**
      * Returns the argument at `index`.
@@ -72,11 +72,11 @@ typedef struct {
      * @param param_out Output parameter that receives the completion interface, or NULL if no argument is expected.
      * @param args Arguments already entered, excluding the command name.
      * @param arg_index Zero-based index of the argument to describe.
-     * @return RESULT_OK on success; otherwise, an error code.
+     * @return krnl::RESULT_OK on success; otherwise, an error code.
      *         When no argument is expected at `arg_index`, sets `*param_out` to NULL.
      */
     // clang-format off
-    RESULT (*parameter)(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index);
+    krnl::RESULT (*parameter)(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index);
     // clang-format on
 
     /**
@@ -93,7 +93,7 @@ typedef struct {
 } KEYWORD;
 
 /** @cond INTERNAL */
-RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len);
+krnl::RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len);
 /** @endcond */
 /**
  * Defines a completion parameter from the keyword array `_keywords`.

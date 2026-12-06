@@ -4,7 +4,7 @@ BOOTROOT         = $(OUTDIR)/bootroot
 ISO_NAME         = $(OUTDIR)/YJKOS_$(ARCH).iso
 TOOLCHAIN_BINDIR = toolchan/bin
 
-all: floppy
+all: floppy fmt
 
 prepare:
 	@$(MAKE) -f support/tools/bldtool.mk ARCH=$(ARCH)
@@ -45,4 +45,12 @@ run: floppy
 		-no-shutdown \
 		-nographic
 
-.PHONY: all clean kernel user-yjkos iso run-cdrom run
+fmt:
+	@find . -type f \
+		\( -iname '*.c' -o -iname '*.h' -o -iname '*.cc' -o -iname '*.hh' \
+		-o -iname '*.cpp' -o -iname '*.hpp' -o -iname '*.cxx' -o -iname '*.hxx' \) \
+		! -path './.git/*' ! -path './out/*' ! -path './toolchan/*' \
+		! -path '*/thirdparty/*' ! -path '*/third-party/*' -print0 \
+		| xargs -0 -r clang-format -i
+
+.PHONY: all clean kernel user-yjkos iso run-cdrom run fmt

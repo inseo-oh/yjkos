@@ -13,6 +13,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+namespace krnl {
+
 /* Types **********************************************************************/
 
 /** Physical memory address. */
@@ -42,16 +44,6 @@ typedef enum {
     RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002     /**< The command name or an operand is ambiguous. */
 } RESULT;
 
-#ifdef YJKERNEL_SOURCE
-/**
- * @param result Result value to describe.
- * @return Description of the specified result value.
- */
-namespace krnl { namespace error {
-char const *strerror(RESULT result);
-}}
-#endif
-
 /** Opaque hardware trap frame type. */
 typedef struct hal_trap_frame HAL_TRAP_FRAME;
 
@@ -59,28 +51,7 @@ typedef struct hal_trap_frame HAL_TRAP_FRAME;
 /** Opaque virtual memory address space type. */
 typedef struct vmm_addrspace VMM_ADDRSPACE;
 
-#ifdef YJKERNEL_SOURCE
-/**
- * Loads an ELF executable into an address space.
- * @param entrypoint_out Output parameter that receives the entry point on success.
- *                       The value is undefined if the operation fails.
- * @param program ELF image to load.
- * @param program_len Size of the ELF image in bytes.
- * @param addrspace Address space in which to load the image.
- * @return RESULT_OK on success; otherwise, an error code.
- */
-namespace krnl { namespace elf {
-RESULT load(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
-}}
-#endif
-
 /* Halt ***********************************************************************/
-#ifdef YJKERNEL_SOURCE
-/** Disables interrupts and halts the processor. Does not return. */
-namespace krnl { namespace system {
-void halt_cpu(void) __attribute__((noreturn));
-}}
-#endif
 
 /* Kernel entry point *********************************************************/
 
@@ -91,68 +62,12 @@ void kmain(void) __attribute__((noreturn));
 
 /* Kernel heap ****************************************************************/
 
-#ifdef YJKERNEL_SOURCE
-/**
- * Expands the kernel heap using additional physical memory.
- * @return RESULT_OK on success; otherwise, an error code.
- */
-namespace krnl { namespace heap {
-RESULT expand(void);
-}}
-
-/** Displays kernel heap information. */
-namespace krnl { namespace heap {
-void show(void);
-}}
-#endif
-
 /* handle ********************************************************************/
 
 /** String that identifies a handle's type. */
 typedef char const *HANDLE_TYPE;
 /** Integer identifier for an allocated handle. */
 typedef int32_t HANDLE;
-
-#ifdef YJKERNEL_SOURCE
-/**
- * Allocates a handle for a data pointer.
- * @param handle_out Output parameter that receives the new handle.
- *                   The value is undefined if the operation fails.
- * @param type Type identifier associated with the handle.
- * @param data Pointer to the data associated with the handle.
- * @return RESULT_OK on success; otherwise, an error code.
- */
-namespace krnl { namespace handles {
-RESULT alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
-}}
-/**
- * Frees a handle.
- * @param handle Handle to free. It must identify an allocated handle.
- */
-namespace krnl { namespace handles {
-void free(HANDLE handle);
-}}
-/**
- * Returns the type identifier associated with a handle.
- * @param handle Handle to query. It must identify an allocated handle.
- * @return Type identifier associated with the handle.
- */
-namespace krnl { namespace handles {
-HANDLE_TYPE type_of(HANDLE handle);
-}}
-/**
- * Returns the data pointer associated with a handle.
- * @param handle Handle to query. It must identify an allocated handle.
- * @return Data pointer associated with the handle.
- */
-namespace krnl { namespace handles {
-void *get(HANDLE handle);
-}}
-/** Displays information about allocated handles. */
-namespace krnl { namespace handles {
-void show(void);
-}}
-#endif
 
 /* mem ************************************************************************/
 
@@ -170,103 +85,37 @@ static inline VMM_MAP_FLAGS operator|=(VMM_MAP_FLAGS &a, VMM_MAP_FLAGS b) {
     return a = a | b;
 }
 
-/* krnl::system::panic ***********************************************************************/
+/* syscall ********************************************************************/
+
 #ifdef YJKERNEL_SOURCE
-/**
- * Displays a krnl::system::panic message and halts the system. Does not return.
- * @param msg Message that describes the reason for the krnl::system::panic.
- */
-namespace krnl { namespace system {
-void panic(char const *msg) __attribute__((noreturn));
-}}
+/** Registers the system call trap handler. */
+void syscall_init(void);
 #endif
 
-/* pstring *********************************************************************/
+/* traps **********************************************************************/
+/**
+ * Callback invoked when a trap occurs.
+ * @param trap_num Trap number that occurred.
+ * @param frame Trap frame for the trap.
+ */
+typedef void(TRAP_CALLBACK)(int trap_num, HAL_TRAP_FRAME *frame);
+
 #ifdef YJKERNEL_SOURCE
 /**
- * Copies bytes from physical memory to a virtual memory buffer.
- * @param dest Destination buffer in virtual memory.
- * @param src Source address in physical memory.
- * @param len Number of bytes to copy.
+ * Registers a callback for a trap number.
+ * @param trap_num Trap number handled by the callback.
+ * @param callback Function to call when the trap occurs.
+ * @return RESULT_OK on success; otherwise, an error code.
  */
-namespace krnl { namespace physmem {
-void copy_in(void *dest, PHYS_PTR src, long len);
-}}
+RESULT traps_register_handler(int trap_num, TRAP_CALLBACK callback);
 /**
- * Copies bytes from a virtual memory buffer to physical memory.
- * @param dest Destination address in physical memory.
- * @param src Source buffer in virtual memory.
- * @param len Number of bytes to copy.
+ * Calls the registered callbacks for a trap.
+ * @param trap_num Trap number to dispatch.
+ * @param frame Trap frame for the trap.
  */
-namespace krnl { namespace physmem {
-void copy_out(PHYS_PTR dest, void const *src, long len);
-}}
-/**
- * Fills a physical memory range with a byte value.
- * @param dest Start address of the physical memory range.
- * @param byte Byte value to write.
- * @param len Number of bytes to write.
- */
-namespace krnl { namespace physmem {
-void set(PHYS_PTR dest, int byte, long len);
-}}
-/**
- * Reads an 8-bit value from physical memory.
- * @param at Physical address to read.
- * @return Value read from physical memory.
- */
-namespace krnl { namespace physmem {
-uint8_t peek8(PHYS_PTR at);
-}}
-/**
- * Reads a 16-bit value from physical memory.
- * @param at Physical address to read.
- * @return Value read from physical memory.
- */
-namespace krnl { namespace physmem {
-uint16_t peek16(PHYS_PTR at);
-}}
-/**
- * Reads a 32-bit value from physical memory.
- * @param at Physical address to read.
- * @return Value read from physical memory.
- */
-namespace krnl { namespace physmem {
-uint32_t peek32(PHYS_PTR at);
-}}
-/**
- * Writes an 8-bit value to physical memory.
- * @param to Physical address to write.
- * @param val Value to write.
- */
-namespace krnl { namespace physmem {
-void poke8(PHYS_PTR to, uint8_t val);
-}}
-/**
- * Writes a 16-bit value to physical memory.
- * @param to Physical address to write.
- * @param val Value to write.
- */
-namespace krnl { namespace physmem {
-void poke16(PHYS_PTR to, uint16_t val);
-}}
-/**
- * Writes a 32-bit value to physical memory.
- * @param to Physical address to write.
- * @param val Value to write.
- */
-namespace krnl { namespace physmem {
-void poke32(PHYS_PTR to, uint32_t val);
-}}
-/**
- * Copies bytes between physical memory ranges.
- * @param dest Destination address in physical memory.
- * @param src Source address in physical memory.
- * @param len Number of bytes to copy.
- */
-namespace krnl { namespace physmem {
-void copy(PHYS_PTR dest, PHYS_PTR src, long len);
-}}
+extern "C" void traps_trap(int trap_num, HAL_TRAP_FRAME *frame);
+/** Displays the registered trap handlers. */
+void traps_show(void);
 #endif
 
 /* syscall ********************************************************************/
@@ -303,47 +152,142 @@ typedef struct {
     uint32_t args[SYSCALL_MAX_PARAM_COUNT]; /**< Arguments passed to the system call. */
 } SYSCALL_INPUT;
 
-#ifdef YJKERNEL_SOURCE
-/** Registers the system call trap handler. */
-void syscall_init(void);
-#endif
+/* Kernel APIs ****************************************************************/
 
-/* ticktime *******************************************************************/
 #ifdef YJKERNEL_SOURCE
-/** Returns the system time in milliseconds. */
-namespace krnl { namespace time {
-uint64_t load(void);
-}}
-/** Increments the system time by one millisecond. */
-namespace krnl { namespace time {
-void increment(void);
-}}
-#endif
-
-/* traps **********************************************************************/
 /**
- * Callback invoked when a trap occurs.
- * @param trap_num Trap number that occurred.
- * @param frame Trap frame for the trap.
+ * @param result Result value to describe.
+ * @return Description of the specified result value.
  */
-typedef void(TRAP_CALLBACK)(int trap_num, HAL_TRAP_FRAME *frame);
+char const *strerror(RESULT result);
 
-#ifdef YJKERNEL_SOURCE
 /**
- * Registers a callback for a trap number.
- * @param trap_num Trap number handled by the callback.
- * @param callback Function to call when the trap occurs.
+ * Loads an ELF executable into an address space.
+ * @param entrypoint_out Output parameter that receives the entry point on success.
+ *                       The value is undefined if the operation fails.
+ * @param program ELF image to load.
+ * @param program_len Size of the ELF image in bytes.
+ * @param addrspace Address space in which to load the image.
  * @return RESULT_OK on success; otherwise, an error code.
  */
-RESULT traps_register_handler(int trap_num, TRAP_CALLBACK callback);
+RESULT load(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
+
+/** Disables interrupts and halts the processor. Does not return. */
+void halt_cpu(void) __attribute__((noreturn));
+
 /**
- * Calls the registered callbacks for a trap.
- * @param trap_num Trap number to dispatch.
- * @param frame Trap frame for the trap.
+ * Expands the kernel heap using additional physical memory.
+ * @return RESULT_OK on success; otherwise, an error code.
  */
-extern "C" void traps_trap(int trap_num, HAL_TRAP_FRAME *frame);
-/** Displays the registered trap handlers. */
-void traps_show(void);
+RESULT expand(void);
+
+/** Displays kernel heap information. */
+void heap_show(void);
+
+/**
+ * Allocates a handle for a data pointer.
+ * @param handle_out Output parameter that receives the new handle.
+ *                   The value is undefined if the operation fails.
+ * @param type Type identifier associated with the handle.
+ * @param data Pointer to the data associated with the handle.
+ * @return RESULT_OK on success; otherwise, an error code.
+ */
+RESULT alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
+/**
+ * Frees a handle.
+ * @param handle Handle to free. It must identify an allocated handle.
+ */
+void free(HANDLE handle);
+/**
+ * Returns the type identifier associated with a handle.
+ * @param handle Handle to query. It must identify an allocated handle.
+ * @return Type identifier associated with the handle.
+ */
+HANDLE_TYPE type_of(HANDLE handle);
+/**
+ * Returns the data pointer associated with a handle.
+ * @param handle Handle to query. It must identify an allocated handle.
+ * @return Data pointer associated with the handle.
+ */
+void *get(HANDLE handle);
+/** Displays information about allocated handles. */
+void handles_show(void);
+
+/**
+ * Displays a krnl::panic message and halts the system. Does not return.
+ * @param msg Message that describes the reason for the krnl::panic.
+ */
+void panic(char const *msg) __attribute__((noreturn));
+
+/**
+ * Copies bytes from physical memory to a virtual memory buffer.
+ * @param dest Destination buffer in virtual memory.
+ * @param src Source address in physical memory.
+ * @param len Number of bytes to copy.
+ */
+void copy_in(void *dest, PHYS_PTR src, long len);
+/**
+ * Copies bytes from a virtual memory buffer to physical memory.
+ * @param dest Destination address in physical memory.
+ * @param src Source buffer in virtual memory.
+ * @param len Number of bytes to copy.
+ */
+void copy_out(PHYS_PTR dest, void const *src, long len);
+/**
+ * Fills a physical memory range with a byte value.
+ * @param dest Start address of the physical memory range.
+ * @param byte Byte value to write.
+ * @param len Number of bytes to write.
+ */
+void set(PHYS_PTR dest, int byte, long len);
+/**
+ * Reads an 8-bit value from physical memory.
+ * @param at Physical address to read.
+ * @return Value read from physical memory.
+ */
+uint8_t peek8(PHYS_PTR at);
+/**
+ * Reads a 16-bit value from physical memory.
+ * @param at Physical address to read.
+ * @return Value read from physical memory.
+ */
+uint16_t peek16(PHYS_PTR at);
+/**
+ * Reads a 32-bit value from physical memory.
+ * @param at Physical address to read.
+ * @return Value read from physical memory.
+ */
+uint32_t peek32(PHYS_PTR at);
+/**
+ * Writes an 8-bit value to physical memory.
+ * @param to Physical address to write.
+ * @param val Value to write.
+ */
+void poke8(PHYS_PTR to, uint8_t val);
+/**
+ * Writes a 16-bit value to physical memory.
+ * @param to Physical address to write.
+ * @param val Value to write.
+ */
+void poke16(PHYS_PTR to, uint16_t val);
+/**
+ * Writes a 32-bit value to physical memory.
+ * @param to Physical address to write.
+ * @param val Value to write.
+ */
+void poke32(PHYS_PTR to, uint32_t val);
+/**
+ * Copies bytes between physical memory ranges.
+ * @param dest Destination address in physical memory.
+ * @param src Source address in physical memory.
+ * @param len Number of bytes to copy.
+ */
+void copy(PHYS_PTR dest, PHYS_PTR src, long len);
+
+/** Returns the system time in milliseconds. */
+uint64_t load(void);
+/** Increments the system time by one millisecond. */
+void increment(void);
 #endif
 
 /* misc utilities *************************************************************/
@@ -362,5 +306,7 @@ void traps_show(void);
  * @return Nonzero if the multiplication would overflow the specified maximum; otherwise, zero.
  */
 #define mul_will_overflow(_x, _y, _max_value) ((_max_value) / (_y) < (_x))
+
+} // namespace krnl
 
 #endif

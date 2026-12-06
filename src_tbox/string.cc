@@ -137,4 +137,3 @@ extern "C" int tb_strcmp(char const *s1, char const *s2) {
 extern "C" int tb_strncmp(char const *s1, char const *s2, size_t n) {
     return tb::string::strncmp(s1, s2, n);
 }
-

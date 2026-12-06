@@ -15,13 +15,13 @@ struct NOTHROW_T {};
 extern NOTHROW_T const NOTHROW;
 
 /** Platform-provided allocation hooks used by the global allocation operators. */
-namespace tb { namespace heap {
+namespace tb {
+namespace heap {
 void *malloc(size_t size);
-}}
 /** Platform-provided deallocation hook used by the global deallocation operators. */
-namespace tb { namespace heap {
 void free_alloc(void *ptr);
-}}
+}
+} // namespace tb
 
 /** Allocates memory without throwing. */
 void *operator new(size_t size, NOTHROW_T const &tag) throw();

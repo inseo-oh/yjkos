@@ -5,8 +5,8 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <toolbox.hh>
 #include <stdint.h>
+#include <toolbox.hh>
 
 #define REG_DATA 0 /* When LCR.DLAB=0 */
 #define REG_IER 1  /* When LCR.DLAB=0 */
@@ -118,14 +118,14 @@ static void wait_lsr_ready_to_send(HAL_SERIAL const *self) {
     while (!is_ready_to_send(self)) {
     }
 }
-static RESULT try_wait_lsr_ready_to_send_timeout(HAL_SERIAL const *self, int max_attempts) {
+static krnl::RESULT try_wait_lsr_ready_to_send_timeout(HAL_SERIAL const *self, int max_attempts) {
     int i;
     for (i = 0; i < max_attempts; i++) {
         if (is_ready_to_send(self)) {
-            return RESULT_OK;
+            return krnl::RESULT_OK;
         }
     }
-    return RESULT_ERR_TIMEOUT;
+    return krnl::RESULT_ERR_TIMEOUT;
 }
 static int is_ready_to_recv(HAL_SERIAL const *self) {
     return (read_reg(self, REG_LSR) & LSR_FLAG_DATA_READY) != 0;
@@ -134,20 +134,20 @@ static void wait_lsr_ready_to_recv(HAL_SERIAL const *self) {
     while (!is_ready_to_recv(self)) {
     }
 }
-RESULT krnl::hal::serial::try_run_loopback_test(HAL_SERIAL const *self) {
+krnl::RESULT krnl::hal::serial::try_run_loopback_test(HAL_SERIAL const *self) {
     int old_mcr;
     long waited_counter;
-    RESULT result;
+    krnl::RESULT result;
 
     old_mcr = read_reg(self, REG_MCR);
     write_reg(self, REG_MCR, old_mcr | MCR_FLAG_LOOPBACK);
     if ((read_reg(self, REG_MCR) & MCR_FLAG_LOOPBACK) == 0) {
         /* MCR Write failed */
-        result = RESULT_ERR_IO;
+        result = krnl::RESULT_ERR_IO;
         goto out;
     }
     result = try_wait_lsr_ready_to_send_timeout(self, 500000);
-    if (result != RESULT_OK) {
+    if (result != krnl::RESULT_OK) {
         /* loopback transmit timeout */
         goto out;
     }
@@ -159,14 +159,14 @@ RESULT krnl::hal::serial::try_run_loopback_test(HAL_SERIAL const *self) {
     while (!is_ready_to_recv(self)) {
         if (waited_counter >= 500000) {
             /* loopback response timeout */
-            result = RESULT_ERR_TIMEOUT;
+            result = krnl::RESULT_ERR_TIMEOUT;
             goto out;
         }
         waited_counter += 1;
     }
     if (read_data(self) != 0x69) {
         /* loopback data mismatch" */
-        result = RESULT_ERR_IO;
+        result = krnl::RESULT_ERR_IO;
         goto out;
     }
 out:

@@ -37,7 +37,6 @@ static uint32_t syscall0(uint32_t syscall_num) {
     return syscall1(syscall_num, 0);
 }
 
-
 uint64_t u::system::page_size(void) {
     /* TODO: Get this from kernel */
     return 4096;
@@ -64,55 +63,55 @@ void _putchar(char ch) {
  * VM control
  ******************************************************************************/
 
-RESULT u::syscall::vmm_alloc_object(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uint32_t result = syscall3(SYSCALL_VMM_ALLOC_OBJECT, phys_base.addr, size, flags);
     if (0xc0000000 <= result) {
-        return static_cast<RESULT>(result);
+        return static_cast<krnl::RESULT>(result);
     }
     *ptr_out = (void *)(uintptr_t)result;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-RESULT u::syscall::vmm_alloc_object_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_alloc_object_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uint32_t result = syscall4(SYSCALL_VMM_ALLOC_OBJECT_AT, (uintptr_t)virt_base, phys_base.addr, size, flags);
     if (0xc0000000 <= result) {
-        return static_cast<RESULT>(result);
+        return static_cast<krnl::RESULT>(result);
     }
     *ptr_out = (void *)(uintptr_t)result;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 void u::syscall::vmm_free(void *ptr) {
     syscall1(SYSCALL_VMM_FREE, (uintptr_t)ptr);
 }
-RESULT u::syscall::vmm_alloc_at(void **ptr_out, void *virt_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_alloc_at(void **ptr_out, void *virt_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object_at(ptr_out, virt_base, VMM_OBJECT_NO_PHYS, size, flags);
 }
-RESULT u::syscall::vmm_alloc(void **ptr_out, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_alloc(void **ptr_out, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object(ptr_out, VMM_OBJECT_NO_PHYS, size, flags);
 }
-RESULT u::syscall::vmm_map(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_map(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object(ptr_out, phys_base, size, flags);
 }
-RESULT u::syscall::vmm_map_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT u::syscall::vmm_map_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object_at(ptr_out, virt_base, phys_base, size, flags);
 }
-void *u::syscall::vmm_map_unaligned(void **ptr_out, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+void *u::syscall::vmm_map_unaligned(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uintptr_t offset = (uintptr_t)phys_base.addr % u::system::page_size();
-    PHYS_PTR page_base = phys_base.addr - offset;
+    krnl::PHYS_PTR page_base = phys_base.addr - offset;
     long actual_size = size + offset;
 
-    RESULT res = u::syscall::vmm_map(ptr_out, page_base, actual_size, flags);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = u::syscall::vmm_map(ptr_out, page_base, actual_size, flags);
+    if (res != krnl::RESULT_OK) {
         return NULL;
     }
     return (void *)((uintptr_t)(*ptr_out) + offset);
 }
-void *u::syscall::vmm_map_unaligned_at(void **ptr_out, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+void *u::syscall::vmm_map_unaligned_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uintptr_t offset = (uintptr_t)phys_base.addr % u::system::page_size();
-    PHYS_PTR page_base = phys_base.addr - offset;
+    krnl::PHYS_PTR page_base = phys_base.addr - offset;
     long actual_size = size + offset;
 
-    RESULT res = u::syscall::vmm_map_at(ptr_out, virt_base, page_base, actual_size, flags);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = u::syscall::vmm_map_at(ptr_out, virt_base, page_base, actual_size, flags);
+    if (res != krnl::RESULT_OK) {
         return NULL;
     }
     return (void *)((uintptr_t)(*ptr_out) + offset);

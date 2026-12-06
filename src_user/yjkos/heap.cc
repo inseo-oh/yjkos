@@ -15,8 +15,8 @@ static void init(void) {
     s_heap.block_size = 64;
     long tb_heap_size = 1024 * 1024 * 4; /* TODO: Get from kernel */
     void *alloc;
-    RESULT res = u::syscall::vmm_alloc(&alloc, tb_heap_size, VMM_MAP_FLAG_WRITE);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = u::syscall::vmm_alloc(&alloc, tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
+    tb_assert(res == krnl::RESULT_OK);
     tb::heap::add_mem(&s_heap, alloc, tb_heap_size);
     s_initialized = true;
 }

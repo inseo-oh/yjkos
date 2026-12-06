@@ -11,16 +11,16 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-static VMM_ADDRSPACE *s_kernel_addrspace;
-static VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */
+static krnl::VMM_ADDRSPACE *s_kernel_addrspace;
+static krnl::VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */
 
-static bool is_vmm_no_phys(PHYS_PTR ptr) {
+static bool is_vmm_no_phys(krnl::PHYS_PTR ptr) {
     return ptr.addr == VMM_OBJECT_NO_PHYS.addr;
 }
-static RESULT create_object(VMM_OBJECT **object_out, PHYS_PTR phys_base, VMM_ADDRSPACE *addrspace, void *start, long size, VMM_MAP_FLAGS flags) {
+static krnl::RESULT create_object(VMM_OBJECT **object_out, krnl::PHYS_PTR phys_base, krnl::VMM_ADDRSPACE *addrspace, void *start, long size, krnl::VMM_MAP_FLAGS flags) {
     VMM_OBJECT *object = new (NOTHROW) VMM_OBJECT;
     if (object == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     object->phys_base = phys_base;
     object->addrspace = addrspace;
@@ -28,48 +28,48 @@ static RESULT create_object(VMM_OBJECT **object_out, PHYS_PTR phys_base, VMM_ADD
     object->size = size;
     object->flags = flags;
     *object_out = object;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 static void delete_object(VMM_OBJECT *object) {
     delete object;
 }
 
-static RESULT shrink_at_object_start(VMM_OBJECT *object, long size) {
+static krnl::RESULT shrink_at_object_start(VMM_OBJECT *object, long size) {
     long size_diff = object->size - size;
     if (size_diff < 0) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     object->base = (void *)((uintptr_t)object->base + size);
     object->size = size_diff;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-static RESULT set_object_end(VMM_OBJECT *object, void *ptr) {
+static krnl::RESULT set_object_end(VMM_OBJECT *object, void *ptr) {
     uintptr_t end_exclusive = (uintptr_t)ptr + 1;
     long size = end_exclusive - ((uintptr_t)object->base);
     if (size == 0) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     object->size = size;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 
-static RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJECT *object, long page_count) {
+static krnl::RESULT create_uncommitted_object(UNCOMMITTED_OBJECT **object_out, VMM_OBJECT *object, long page_count) {
     long word_count = tb::bitmap::needed_word_count(page_count);
     TB_BITMAP_WORD *bitmap_data = new (NOTHROW) TB_BITMAP_WORD[word_count];
     if (bitmap_data == NULL) {
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     TB_BITMAP bitmap = {bitmap_data, word_count};
     tb::bitmap::set_bits(&bitmap, 0, page_count);
     UNCOMMITTED_OBJECT *uobject = new (NOTHROW) UNCOMMITTED_OBJECT;
     if (uobject == NULL) {
         delete[] bitmap_data;
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
     uobject->object = object;
     uobject->bitmap = bitmap;
     *object_out = uobject;
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
 static void delete_uncommited_object(UNCOMMITTED_OBJECT *object) {
     delete[] object->bitmap.words;
@@ -95,41 +95,41 @@ static bool get_uncommited_count(UNCOMMITTED_OBJECT const *uobject) {
     return count;
 }
 
-static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object);
-RESULT krnl::vmm::create_addrspace(VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user) {
+static krnl::RESULT add_avail_object(krnl::VMM_ADDRSPACE *addrspace, VMM_OBJECT *object);
+krnl::RESULT krnl::vmm::create_addrspace(krnl::VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user) {
     HAL_ADDRSPACE *hal_addrspace = NULL;
-    VMM_ADDRSPACE *addrspace = NULL;
+    krnl::VMM_ADDRSPACE *addrspace = NULL;
     VMM_OBJECT *object = NULL;
-    RESULT res = krnl::hal::mmu::create_addrspace(&hal_addrspace, base, size / krnl::hal::mmu::page_size, is_user);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = krnl::hal::mmu::create_addrspace(&hal_addrspace, base, size / krnl::hal::mmu::page_size, is_user);
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
-    addrspace = new (NOTHROW) VMM_ADDRSPACE();
+    addrspace = new (NOTHROW) krnl::VMM_ADDRSPACE();
     if (addrspace == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     addrspace->hal_addrspace = hal_addrspace;
     addrspace->is_user = is_user;
-    res = create_object(&object, PHYS_PTR(0), addrspace, base, size, VMM_MAP_FLAG_NONE);
-    if (res != RESULT_OK) {
+    res = create_object(&object, krnl::PHYS_PTR(0), addrspace, base, size, krnl::VMM_MAP_FLAG_NONE);
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = add_avail_object(addrspace, object);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     *addrspace_out = addrspace;
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         delete_object(object);
         krnl::hal::mmu::delete_addrspace(hal_addrspace);
         delete addrspace;
     }
     return res;
 }
-void krnl::vmm::delete_addrspace(VMM_ADDRSPACE *addrspace) {
+void krnl::vmm::delete_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     if (addrspace == NULL) {
         return;
     }
@@ -138,23 +138,23 @@ void krnl::vmm::delete_addrspace(VMM_ADDRSPACE *addrspace) {
     delete addrspace;
 }
 
-void krnl::vmm::snapshot_current_to_addrspace(VMM_ADDRSPACE *addrspace) {
+void krnl::vmm::snapshot_current_to_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     krnl::hal::mmu::snapshot_current_to_addrspace(addrspace->hal_addrspace);
 }
-void krnl::vmm::load_from_addrspace(VMM_ADDRSPACE *addrspace) {
+void krnl::vmm::load_from_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     enter_critical_section();
     krnl::hal::mmu::load_from_addrspace(addrspace->hal_addrspace);
     s_current_user_addrspace = addrspace;
     leave_critical_section();
 }
-static void take_avail_object(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
+static void take_avail_object(VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     VMM_OBJECT *new_obj = new (NOTHROW) VMM_OBJECT;
     tb_assert(new_obj != NULL); /* TODO: Handle errors */
     *new_obj = *object;
     *out = new_obj;
     addrspace->avail_objects.remove_by_item(object);
 }
-static bool take_avail_object_with_min_size(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, long page_count) {
+static bool take_avail_object_with_min_size(VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, long page_count) {
     tb_assert(0 < page_count);
     for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
@@ -166,7 +166,7 @@ static bool take_avail_object_with_min_size(VMM_OBJECT **out, VMM_ADDRSPACE *add
     }
     return false;
 }
-static bool take_avail_object_including(VMM_OBJECT **out, VMM_ADDRSPACE *addrspace, uintptr_t start_addr, uintptr_t end_addr) {
+static bool take_avail_object_including(VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, uintptr_t start_addr, uintptr_t end_addr) {
     for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
         uintptr_t obj_start_addr = (uintptr_t)avail_obj->base;
@@ -178,7 +178,7 @@ static bool take_avail_object_including(VMM_OBJECT **out, VMM_ADDRSPACE *addrspa
     }
     return false;
 }
-static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
+static krnl::RESULT add_avail_object(krnl::VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     uintptr_t new_start = (uintptr_t)object->base;
     long new_size = (uintptr_t)object->size;
     tb_assert(0 < new_size);
@@ -198,7 +198,7 @@ static RESULT add_avail_object(VMM_ADDRSPACE *addrspace, VMM_OBJECT *object) {
     }
     return addrspace->avail_objects.insert(object, insert_pos);
 }
-static UNCOMMITTED_OBJECT *find_object_in_uncommitted(VMM_ADDRSPACE *addrspace, uintptr_t addr) {
+static UNCOMMITTED_OBJECT *find_object_in_uncommitted(krnl::VMM_ADDRSPACE *addrspace, uintptr_t addr) {
     uintptr_t page_base = tb::util::align_down(addr, krnl::hal::mmu::page_size);
     for (long i = 0; i < addrspace->uncommitted_objects.len(); i++) {
         UNCOMMITTED_OBJECT *uobj = &addrspace->uncommitted_objects[i];
@@ -213,22 +213,22 @@ static UNCOMMITTED_OBJECT *find_object_in_uncommitted(VMM_ADDRSPACE *addrspace, 
 
 /******************************************************************************/
 
-VMM_ADDRSPACE *krnl::vmm::kernel_addrspace(void) {
+krnl::VMM_ADDRSPACE *krnl::vmm::kernel_addrspace(void) {
     enter_critical_section();
     if (s_kernel_addrspace == NULL) {
         void *kernel_start = krnl::hal::mmu::kernel_vm_start();
         long kernel_size = (uintptr_t)krnl::hal::mmu::kernel_vm_end() - (uintptr_t)kernel_start + 1;
-        VMM_ADDRSPACE *as;
-        tb_assert(krnl::vmm::create_addrspace(&as, kernel_start, kernel_size, false) == RESULT_OK);
+        krnl::VMM_ADDRSPACE *as;
+        tb_assert(krnl::vmm::create_addrspace(&as, kernel_start, kernel_size, false) == krnl::RESULT_OK);
         s_kernel_addrspace = as;
     }
     leave_critical_section();
     return s_kernel_addrspace;
 }
-VMM_ADDRSPACE *krnl::vmm::current_user_addrspace(void) {
+krnl::VMM_ADDRSPACE *krnl::vmm::current_user_addrspace(void) {
     return s_current_user_addrspace;
 }
-void krnl::vmm::switch_to_user_addrspace(VMM_ADDRSPACE *addrspace) {
+void krnl::vmm::switch_to_user_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     enter_critical_section();
     if (s_current_user_addrspace != NULL) {
         krnl::hal::mmu::snapshot_current_to_addrspace(s_current_user_addrspace->hal_addrspace);
@@ -237,8 +237,8 @@ void krnl::vmm::switch_to_user_addrspace(VMM_ADDRSPACE *addrspace) {
     s_current_user_addrspace = addrspace;
     leave_critical_section();
 }
-VMM_ADDRSPACE *krnl::vmm::addrspace_of(void *ptr) {
-    VMM_ADDRSPACE *res;
+krnl::VMM_ADDRSPACE *krnl::vmm::addrspace_of(void *ptr) {
+    krnl::VMM_ADDRSPACE *res;
     enter_critical_section();
     if (((uintptr_t)krnl::hal::mmu::kernel_vm_start() <= (uintptr_t)ptr) && ((uintptr_t)ptr <= (uintptr_t)krnl::hal::mmu::kernel_vm_end())) {
         /* Kernel VM */
@@ -253,20 +253,20 @@ VMM_ADDRSPACE *krnl::vmm::addrspace_of(void *ptr) {
     leave_critical_section();
     return res;
 }
-void *krnl::vmm::ezmap(PHYS_PTR phys_base, long size) {
+void *krnl::vmm::ezmap(krnl::PHYS_PTR phys_base, long size) {
     VMM_OBJECT *object;
     void *ptr = krnl::vmm::map_unaligned(
         &object,
         krnl::vmm::kernel_addrspace(),
         phys_base,
         size,
-        VMM_MAP_FLAG_WRITE);
+        krnl::VMM_MAP_FLAG_WRITE);
     tb_assert(ptr != NULL);
     return ptr;
 }
-RESULT krnl::vmm::alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::alloc_object(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     tb_assert(0 < size);
     long page_count = tb::util::size_to_blocks(size, krnl::hal::mmu::page_size);
     long new_size = page_count * krnl::hal::mmu::page_size;
@@ -277,37 +277,37 @@ RESULT krnl::vmm::alloc_object(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace
     UNCOMMITTED_OBJECT *uobject = NULL;
 
     res = create_object(&new_object, phys_base, addrspace, NULL, 0, flags);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = create_uncommitted_object(&uobject, new_object, page_count);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     VMM_OBJECT *old_object;
     if (!take_avail_object_with_min_size(&old_object, addrspace, page_count)) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     new_object->base = old_object->base;
     new_object->size = new_size;
     // Try to shrink the existing object.
     res = shrink_at_object_start(old_object, new_size);
-    if (res == RESULT_OK && old_object->size != 0) {
+    if (res == krnl::RESULT_OK && old_object->size != 0) {
         // If we can(and resulting size is non-zero), add it back to list (otherwise we drop this object).
         add_avail_object(addrspace, old_object);
     }
     res = addrspace->uncommitted_objects.push(uobject);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = addrspace->allocated_objects.push(new_object);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         delete_object(new_object);
         delete_uncommited_object(uobject);
     } else {
@@ -316,9 +316,9 @@ out:
     leave_critical_section();
     return res;
 }
-RESULT krnl::vmm::alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::alloc_object_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     enter_critical_section();
-    RESULT res;
+    krnl::RESULT res;
     tb_assert(0 < size);
     long page_count = tb::util::size_to_blocks(size, krnl::hal::mmu::page_size);
     long new_size = page_count * krnl::hal::mmu::page_size;
@@ -333,20 +333,20 @@ RESULT krnl::vmm::alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrsp
     uintptr_t old_start = 0;
 
     res = create_object(&new_object, phys_base, addrspace, NULL, 0, flags);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = create_object(&r_object, phys_base, addrspace, NULL, 0, flags);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = create_uncommitted_object(&uobject, new_object, page_count);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     VMM_OBJECT *l_object;
     if (!take_avail_object_including(&l_object, addrspace, (uintptr_t)virt_base, end_addr)) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     old_end = (uintptr_t)l_object->base + l_object->size - 1;
@@ -358,7 +358,7 @@ RESULT krnl::vmm::alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrsp
     if (old_start < (uintptr_t)virt_base) {
         long left_end = (uintptr_t)virt_base - 1;
         res = set_object_end(l_object, (void *)left_end);
-        tb_assert(res == RESULT_OK);
+        tb_assert(res == krnl::RESULT_OK);
         add_avail_object(addrspace, l_object);
     }
     if (end_addr < old_end) {
@@ -366,20 +366,20 @@ RESULT krnl::vmm::alloc_object_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrsp
         r_object->base = (void *)right_start;
         r_object->flags = l_object->flags;
         res = set_object_end(r_object, (void *)old_end);
-        tb_assert(res == RESULT_OK);
+        tb_assert(res == krnl::RESULT_OK);
         add_avail_object(addrspace, r_object);
     }
     res = addrspace->uncommitted_objects.push(uobject);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = addrspace->allocated_objects.push(new_object);
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         delete_object(new_object);
         delete_object(r_object);
         delete_uncommited_object(uobject);
@@ -396,7 +396,7 @@ void krnl::vmm::free(VMM_OBJECT *object) {
     enter_critical_section();
     UNCOMMITTED_OBJECT *uobject = find_object_in_uncommitted(object->addrspace, (uintptr_t)object->base);
 
-    VMM_ADDRSPACE *old_addrspace = s_current_user_addrspace;
+    krnl::VMM_ADDRSPACE *old_addrspace = s_current_user_addrspace;
     bool switched_addrspace = false;
     long page_count = object->size / krnl::hal::mmu::page_size;
     for (long page_index = 0; page_index < page_count; page_index++) {
@@ -412,11 +412,11 @@ void krnl::vmm::free(VMM_OBJECT *object) {
         }
 
         void *ptr = (void *)((uintptr_t)object->base + (page_index * krnl::hal::mmu::page_size));
-        PHYS_PTR phys_ptr = 0;
-        RESULT res = krnl::hal::mmu::virtual_to_physical(&phys_ptr, ptr);
-        tb_assert(res == RESULT_OK);
+        krnl::PHYS_PTR phys_ptr = 0;
+        krnl::RESULT res = krnl::hal::mmu::virtual_to_physical(&phys_ptr, ptr);
+        tb_assert(res == krnl::RESULT_OK);
         res = krnl::hal::mmu::unmap(ptr, 1);
-        tb_assert(res == RESULT_OK);
+        tb_assert(res == krnl::RESULT_OK);
         if (is_vmm_no_phys(object->phys_base)) {
             ALLOCATED_PAGE_INFO info(phys_ptr, 1);
             krnl::pmm::free(&info);
@@ -435,60 +435,60 @@ void krnl::vmm::free(VMM_OBJECT *object) {
     delete_object(object);
     leave_critical_section();
 }
-RESULT krnl::vmm::alloc_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::alloc_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, void *virt_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return krnl::vmm::alloc_object_at(object_out, addrspace, virt_base, VMM_OBJECT_NO_PHYS, size, flags);
 }
-RESULT krnl::vmm::alloc(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::alloc(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, long size, krnl::VMM_MAP_FLAGS flags) {
     return krnl::vmm::alloc_object(object_out, addrspace, VMM_OBJECT_NO_PHYS, size, flags);
 }
-RESULT krnl::vmm::map(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::map(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return krnl::vmm::alloc_object(object_out, addrspace, phys_base, size, flags);
 }
-RESULT krnl::vmm::map_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::vmm::map_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return krnl::vmm::alloc_object_at(object_out, addrspace, virt_base, phys_base, size, flags);
 }
-void *krnl::vmm::map_unaligned(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+void *krnl::vmm::map_unaligned(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uintptr_t offset = (uintptr_t)phys_base.addr % krnl::hal::mmu::page_size;
-    PHYS_PTR page_base = phys_base.addr - offset;
+    krnl::PHYS_PTR page_base = phys_base.addr - offset;
     long actual_size = size + offset;
 
-    RESULT res = krnl::vmm::map(object_out, addrspace, page_base, actual_size, flags);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = krnl::vmm::map(object_out, addrspace, page_base, actual_size, flags);
+    if (res != krnl::RESULT_OK) {
         return NULL;
     }
     return (void *)((uintptr_t)(*object_out)->base + offset);
 }
-void *krnl::vmm::map_unaligned_at(VMM_OBJECT **object_out, VMM_ADDRSPACE *addrspace, void *virt_base, PHYS_PTR phys_base, long size, VMM_MAP_FLAGS flags) {
+void *krnl::vmm::map_unaligned_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *addrspace, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uintptr_t offset = (uintptr_t)phys_base.addr % krnl::hal::mmu::page_size;
-    PHYS_PTR page_base = phys_base.addr - offset;
+    krnl::PHYS_PTR page_base = phys_base.addr - offset;
     long actual_size = size + offset;
 
-    RESULT res = krnl::vmm::map_at(object_out, addrspace, virt_base, page_base, actual_size, flags);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = krnl::vmm::map_at(object_out, addrspace, virt_base, page_base, actual_size, flags);
+    if (res != krnl::RESULT_OK) {
         return NULL;
     }
     return (void *)((uintptr_t)(*object_out)->base + offset);
 }
 
-static void real_page_fault(HAL_TRAP_FRAME *frame) {
+static void real_page_fault(krnl::HAL_TRAP_FRAME *frame) {
     krnl::hal::stacktrace::for_trap_frame(frame);
-    krnl::system::panic("fatal memory access fault");
+    krnl::panic("fatal memory access fault");
 }
-static void page_not_present(HAL_TRAP_FRAME *frame, bool was_write, void *ptr) {
+static void page_not_present(krnl::HAL_TRAP_FRAME *frame, bool was_write, void *ptr) {
     tb_printf(
         "NON-PRESENT PAGE: attempted to %s on page at %#08lx\n",
         was_write ? "write" : "read",
         (unsigned long)ptr);
     real_page_fault(frame);
 }
-void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was_user, HAL_TRAP_FRAME *frame) {
-    PHYS_PTR translated_unused = 0;
+void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl::HAL_TRAP_FRAME *frame) {
+    krnl::PHYS_PTR translated_unused = 0;
     void *page_base = (void *)tb::util::align_down((uintptr_t)ptr, krnl::hal::mmu::page_size);
     // Is it valid address? ================================================
     if (krnl::hal::mmu::emulate(
             &translated_unused,
             ptr,
-            (was_write ? VMM_MAP_FLAG_WRITE : VMM_MAP_FLAG_NONE) | (was_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE)) == RESULT_OK) {
+            (was_write ? krnl::VMM_MAP_FLAG_WRITE : krnl::VMM_MAP_FLAG_NONE) | (was_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE)) == krnl::RESULT_OK) {
         // It's a valid access, but TLB was out of sync.
         krnl::hal::cpu::flush_tlb();
         return;
@@ -509,7 +509,7 @@ void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was
     }
 
     // See if it's an uncommitted object ===================================
-    VMM_ADDRSPACE *addrspace = krnl::vmm::addrspace_of(page_base);
+    krnl::VMM_ADDRSPACE *addrspace = krnl::vmm::addrspace_of(page_base);
     if (addrspace == NULL) {
         // We don't know what this address is.
         page_not_present(frame, was_write, ptr);
@@ -527,24 +527,24 @@ void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was
     tb_assert(is_page_uncommitted(uobject, page_index));
     mark_page_committed(uobject, page_index);
     long page_count = 1;
-    PHYS_PTR phys_ptr = 0;
+    krnl::PHYS_PTR phys_ptr = 0;
     if (!is_vmm_no_phys(uobject->object->phys_base)) {
         phys_ptr.addr = uobject->object->phys_base.addr + (page_index * krnl::hal::mmu::page_size);
     } else {
-        ALLOCATED_PAGE_INFO alloc_info(PHYS_PTR(0), 0);
-        RESULT res = krnl::pmm::malloc(&alloc_info, page_count);
-        tb_assert(res == RESULT_OK); /* TODO: Run the OOM killer */
+        ALLOCATED_PAGE_INFO alloc_info(krnl::PHYS_PTR(0), 0);
+        krnl::RESULT res = krnl::pmm::malloc(&alloc_info, page_count);
+        tb_assert(res == krnl::RESULT_OK); /* TODO: Run the OOM killer */
         phys_ptr = alloc_info.base;
     };
-    krnl::hal::mmu::map(page_base, phys_ptr, 1, uobject->object->flags | (uobject->object->addrspace->is_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE));
+    krnl::hal::mmu::map(page_base, phys_ptr, 1, uobject->object->flags | (uobject->object->addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
     bool has_uncommitted = has_uncommitted_pages(uobject);
     if (!has_uncommitted) {
-        VMM_ADDRSPACE *addrspace = uobject->object->addrspace;
+        krnl::VMM_ADDRSPACE *addrspace = uobject->object->addrspace;
         addrspace->uncommitted_objects.remove_by_item(uobject);
     }
 }
 void krnl::vmm::show(void) {
-    VMM_ADDRSPACE *kas = krnl::vmm::kernel_addrspace();
+    krnl::VMM_ADDRSPACE *kas = krnl::vmm::kernel_addrspace();
     tb_printf("# Virtual memory information (Kernel address space)\n");
     tb_printf("\n");
     tb_printf("1. Unallocated virtual memory regions\n");
@@ -576,7 +576,7 @@ void krnl::vmm::show(void) {
             (long)obj->base,
             obj->size / 1024,
             (obj->size / krnl::hal::mmu::page_size));
-        tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        tb_printf("%s", obj->flags & krnl::VMM_MAP_FLAG_WRITE ? "W" : "-");
         tb_printf("    |\n");
     }
     tb_printf("\n");
@@ -599,7 +599,7 @@ void krnl::vmm::show(void) {
             (obj->size / krnl::hal::mmu::page_size),
             uncommited_count,
             (uncommited_count * krnl::hal::mmu::page_size) / 1024);
-        tb_printf("%s", obj->flags & VMM_MAP_FLAG_WRITE ? "W" : "-");
+        tb_printf("%s", obj->flags & krnl::VMM_MAP_FLAG_WRITE ? "W" : "-");
         tb_printf("    |\n");
     }
     tb_printf("\n");

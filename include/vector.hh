@@ -23,10 +23,10 @@ struct VECTOR {
     VECTOR();
     VECTOR(void *data, long len);
     ~VECTOR();
-    RESULT insert(void *ptr, long insert_index, long item_size);
+    krnl::RESULT insert(void *ptr, long insert_index, long item_size);
     void remove_by_index(long index, long item_size);
     void remove_by_item(void *ptr, long item_size);
-    RESULT push(void *ptr, long item_size);
+    krnl::RESULT push(void *ptr, long item_size);
     void pop(long item_size);
 
 private:
@@ -86,13 +86,13 @@ struct VECTOR {
      * Inserts a copy of an item at the given index.
      * @param ptr Item to copy into the vector.
      * @param insert_idx Insertion index, from zero through `len()`.
-     * @return RESULT_OK on success; otherwise, an error code.
+     * @return krnl::RESULT_OK on success; otherwise, an error code.
      *
      * @note `ptr` must not point to an item stored in this vector. Insertion
      * may reallocate the backing storage or move existing items, invalidating
      * such a pointer before it is copied.
      */
-    RESULT insert(T *ptr, long insert_idx) {
+    krnl::RESULT insert(T *ptr, long insert_idx) {
         return this->inner.insert(ptr, insert_idx, sizeof(T));
     }
 
@@ -116,9 +116,9 @@ struct VECTOR {
     /**
      * Appends a copy of an item to the vector.
      * @param ptr Item to copy. It must not point into this vector's storage.
-     * @return RESULT_OK on success; otherwise, an error code.
+     * @return krnl::RESULT_OK on success; otherwise, an error code.
      */
-    RESULT push(T *ptr) {
+    krnl::RESULT push(T *ptr) {
         return this->inner.push(ptr, sizeof(T));
     }
 

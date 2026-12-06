@@ -5,35 +5,35 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <kernel/mem.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 typedef struct {
-    tb::VECTOR<TRAP_CALLBACK *> callbacks;
+    tb::VECTOR<krnl::TRAP_CALLBACK *> callbacks;
 } TRAP_ENTRY;
 
 static TRAP_ENTRY s_traps[YJKERNEL_ARCH_TRAP_COUNT];
 
-RESULT traps_register_handler(int trap_num, TRAP_CALLBACK *callback) {
+krnl::RESULT krnl::traps_register_handler(int trap_num, krnl::TRAP_CALLBACK *callback) {
     enter_critical_section();
     tb_assert(trap_num < YJKERNEL_ARCH_TRAP_COUNT);
     TRAP_ENTRY *entry = &s_traps[trap_num];
-    RESULT res = entry->callbacks.push(&callback);
+    krnl::RESULT res = entry->callbacks.push(&callback);
     leave_critical_section();
     return res;
 }
-extern "C" void traps_trap(int trap_num, HAL_TRAP_FRAME *frame) {
-    TRAP_CALLBACK **callbacks = &s_traps[trap_num].callbacks[0];
+extern "C" void krnl::traps_trap(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+    krnl::TRAP_CALLBACK **callbacks = &s_traps[trap_num].callbacks[0];
     for (long j = 0; j < s_traps[trap_num].callbacks.len(); j++) {
         if (callbacks[j] != NULL) {
             callbacks[j](trap_num, frame);
         }
     }
 }
-void traps_show(void) {
+void krnl::traps_show(void) {
     enter_critical_section();
     tb_printf("# Traps information\n");
     for (int i = 0; i < YJKERNEL_ARCH_TRAP_COUNT; i++) {

@@ -5,13 +5,13 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 typedef struct {
-    HANDLE_TYPE type;
+    krnl::HANDLE_TYPE type;
     void *data;
     uint32_t generation;
     bool allocated : 1;
@@ -23,16 +23,16 @@ typedef struct {
 #define HANDLE_GENERATION_MAX 0x7fffu
 #define HANDLE_SLOT_LIMIT 0xffffL
 
-static const HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
+static const krnl::HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
 static tb::VECTOR<HANDLE_SLOT> s_slots;
 
-static HANDLE make_handle(long slot_index, uint32_t generation) {
+static krnl::HANDLE make_handle(long slot_index, uint32_t generation) {
     uint32_t encoded_index = static_cast<uint32_t>(slot_index) + 1;
     uint32_t encoded_handle = (generation << HANDLE_INDEX_BITS) | encoded_index;
-    return static_cast<HANDLE>(encoded_handle);
+    return static_cast<krnl::HANDLE>(encoded_handle);
 }
 
-static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
+static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
     enter_critical_section();
     uint32_t encoded_handle = static_cast<uint32_t>(handle);
     uint32_t encoded_index = encoded_handle & HANDLE_INDEX_MASK;
@@ -52,7 +52,7 @@ static HANDLE_SLOT *get_slot_by_handle(HANDLE handle) {
     return slot;
 }
 
-RESULT krnl::handles::alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
+krnl::RESULT krnl::alloc(krnl::HANDLE *handle_out, krnl::HANDLE_TYPE type, void *data) {
     tb_assert(handle_out != NULL);
     enter_critical_section();
 
@@ -67,15 +67,15 @@ RESULT krnl::handles::alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     if (slot_index == -1) {
         if (HANDLE_SLOT_LIMIT <= s_slots.len()) {
             leave_critical_section();
-            return RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
 
         HANDLE_SLOT new_slot;
         tb::memory::set(&new_slot, 0, sizeof(new_slot));
         new_slot.type = EMPTY_OBJECT_TYPE;
         new_slot.generation = 1;
-        RESULT res = s_slots.push(&new_slot);
-        if (res != RESULT_OK) {
+        krnl::RESULT res = s_slots.push(&new_slot);
+        if (res != krnl::RESULT_OK) {
             leave_critical_section();
             return res;
         }
@@ -88,14 +88,14 @@ RESULT krnl::handles::alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data) {
     slot->allocated = true;
     *handle_out = make_handle(slot_index, slot->generation);
     leave_critical_section();
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-void krnl::handles::free(HANDLE handle) {
+void krnl::free(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
         leave_critical_section();
-        tb_printf("There is no such HANDLE %0lx", (long)handle);
+        tb_printf("There is no such krnl::HANDLE %0lx", (long)handle);
         return;
     }
     slot->allocated = false;
@@ -108,26 +108,26 @@ void krnl::handles::free(HANDLE handle) {
     }
     leave_critical_section();
 }
-HANDLE_TYPE krnl::handles::type_of(HANDLE handle) {
+krnl::HANDLE_TYPE krnl::type_of(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
-    HANDLE_TYPE type = slot == NULL ? NULL : slot->type;
+    krnl::HANDLE_TYPE type = slot == NULL ? NULL : slot->type;
     leave_critical_section();
     return type;
 }
-void *krnl::handles::get(HANDLE handle) {
+void *krnl::get(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     void *data = slot == NULL ? NULL : slot->data;
     leave_critical_section();
     return data;
 }
-void krnl::handles::show(void) {
+void krnl::handles_show(void) {
     enter_critical_section();
     tb_printf("# Handles information\n");
     for (long i = 0; i < s_slots.len(); i++) {
         HANDLE_SLOT const *slot = &s_slots[i];
-        HANDLE handle = slot->allocated ? make_handle(i, slot->generation) : 0;
+        krnl::HANDLE handle = slot->allocated ? make_handle(i, slot->generation) : 0;
         tb_printf(
             "[Slot %ld] Handle %08lx, Data %08lx, Type %s\n",
             i, (long)handle, (long)(uintptr_t)slot->data, slot->type);

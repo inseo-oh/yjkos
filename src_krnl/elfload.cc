@@ -17,13 +17,13 @@ extern "C" {
 typedef struct {
     uintptr_t start_page;
     uintptr_t end_page;
-    VMM_MAP_FLAGS flags;
+    krnl::VMM_MAP_FLAGS flags;
 } ALLOC_RANGE;
 
-RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace) {
+krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
-        return RESULT_ERR_INVALID_EXECUTABLE;
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
     }
 
     *entrypoint_out = (void *)elf_getEntryPoint(&elf);
@@ -36,7 +36,7 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
             continue;
         }
         if (p_memsz < p_filesz) {
-            return RESULT_ERR_INVALID_EXECUTABLE;
+            return krnl::RESULT_ERR_INVALID_EXECUTABLE;
         }
         needed_range_len++;
     }
@@ -58,7 +58,7 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
         delete[] merged_ranges;
         delete[] objects;
         delete[] map_flags;
-        return RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
 
     /* Collect PT_LOAD segments ***********************************************/
@@ -77,9 +77,9 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
         uintptr_t end_addr = p_vaddr + p_memsz;
         uintptr_t start_page = start_addr / krnl::hal::mmu::page_size;
         uintptr_t end_page = (end_addr / krnl::hal::mmu::page_size) + (end_addr % krnl::hal::mmu::page_size != 0);
-        VMM_MAP_FLAGS flags = VMM_MAP_FLAG_NONE;
+        krnl::VMM_MAP_FLAGS flags = krnl::VMM_MAP_FLAG_NONE;
         if (p_flags & PF_W) {
-            flags |= VMM_MAP_FLAG_WRITE;
+            flags |= krnl::VMM_MAP_FLAG_WRITE;
         }
         alloc_ranges[dest_idx].start_page = start_page;
         alloc_ranges[dest_idx].end_page = end_page;
@@ -118,7 +118,7 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
         uintptr_t start = memory_boundaries[i];
         uintptr_t end = memory_boundaries[i + 1];
 
-        VMM_MAP_FLAGS flags = VMM_MAP_FLAG_NONE;
+        krnl::VMM_MAP_FLAGS flags = krnl::VMM_MAP_FLAG_NONE;
         bool covered = false;
         for (long j = 0; j < needed_range_len; j++) {
             ALLOC_RANGE const *entry = &alloc_ranges[j];
@@ -149,28 +149,28 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
         ALLOC_RANGE const *entry = &merged_ranges[i];
         uintptr_t address = entry->start_page * krnl::hal::mmu::page_size;
         long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu::page_size;
-        RESULT res = krnl::vmm::alloc_at(
+        krnl::RESULT res = krnl::vmm::alloc_at(
             &objects[i],
             addrspace,
             (void *)address,
             alloc_size,
-            entry->flags | VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
+            entry->flags | krnl::VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
         );
         map_flags[i] = entry->flags;
-        tb_assert(res == RESULT_OK); /* TODO: Error handling */
+        tb_assert(res == krnl::RESULT_OK); /* TODO: Error handling */
     }
 
     /* Now we finally load program ********************************************/
     {
         enter_critical_section();
-        VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
+        krnl::VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
         krnl::vmm::switch_to_user_addrspace(addrspace);
         elf_loadFile(&elf, VIRTUAL);
         /* Protect pages as needed */
         for (long i = 0; i < merged_ranges_len; i++) {
             VMM_OBJECT *object = objects[i];
-            VMM_MAP_FLAGS flags = static_cast<VMM_MAP_FLAGS>(map_flags[i]);
-            krnl::hal::mmu::remap(object->base, object->size / krnl::hal::mmu::page_size, flags | (addrspace->is_user ? VMM_MAP_FLAG_USER : VMM_MAP_FLAG_NONE));
+            krnl::VMM_MAP_FLAGS flags = static_cast<krnl::VMM_MAP_FLAGS>(map_flags[i]);
+            krnl::hal::mmu::remap(object->base, object->size / krnl::hal::mmu::page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }
         if (old_addrspace != NULL) {
             krnl::vmm::switch_to_user_addrspace(old_addrspace);
@@ -185,5 +185,5 @@ RESULT krnl::elf::load(void **entrypoint_out, void const *program, long program_
     delete[] objects;
     delete[] map_flags;
 
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }

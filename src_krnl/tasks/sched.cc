@@ -5,13 +5,13 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/kernel.hh>
-#include <vector.hh>
 #include <kernel/mem.hh>
 #include <kernel/tasks.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
+#include <vector.hh>
 
 /*
  * Each queue has associated priority, and when selecting the next thread we
@@ -45,8 +45,8 @@ static PROCESS *s_kernel_process;
 static bool s_first_queue_logged;
 
 /* If insert_after is NULL, queue will be inserted at front. */
-static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
-    RESULT res;
+static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
+    krnl::RESULT res;
     enter_critical_section();
     long insert_idx = -1;
     for (long i = 0; i < s_queues.len(); i++) {
@@ -57,7 +57,7 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
     tb_assert(insert_after == NULL || insert_idx != -1);
     QUEUE *queue = new (NOTHROW) QUEUE();
     if (queue == NULL) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
     queue->priority = priority;
@@ -67,13 +67,13 @@ static RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority)
     } else {
         res = s_queues.insert(&queue, insert_idx);
     }
-    if (res != RESULT_OK) {
-        res = RESULT_ERR_NOT_ENOUGH_MEMORY;
+    if (res != krnl::RESULT_OK) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    res = RESULT_OK;
+    res = krnl::RESULT_OK;
 out:
-    if (res != RESULT_OK) {
+    if (res != krnl::RESULT_OK) {
         if (queue != NULL) {
             delete queue;
         }
@@ -83,7 +83,7 @@ out:
     leave_critical_section();
     return res;
 }
-static RESULT get_queue(QUEUE **queue_out, long priority) {
+static krnl::RESULT get_queue(QUEUE **queue_out, long priority) {
     enter_critical_section();
     QUEUE *insert_after = NULL;
     QUEUE *result_queue = NULL;
@@ -120,10 +120,10 @@ static RESULT get_queue(QUEUE **queue_out, long priority) {
             }
         }
     }
-    RESULT res;
+    krnl::RESULT res;
     if (result_queue != NULL) {
         *queue_out = result_queue;
-        res = RESULT_OK;
+        res = krnl::RESULT_OK;
     } else {
         res = alloc_queue(queue_out, insert_after, priority);
     }
@@ -258,8 +258,8 @@ void krnl::sched::wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source
     THREAD *old_thread = s_running_thread;
     tb_assert(next_thread != old_thread);
 
-    RESULT res = s_mutex_wait_threads.insert(&s_running_thread, 0);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = s_mutex_wait_threads.insert(&s_running_thread, 0);
+    tb_assert(res == krnl::RESULT_OK);
     s_running_thread = next_thread;
     krnl::thread::switch_to(old_thread, next_thread);
 
@@ -268,13 +268,13 @@ void krnl::sched::wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source
 void krnl::sched::queue(THREAD *thread) {
     enter_critical_section();
     QUEUE *queue = NULL;
-    RESULT res = get_queue(&queue, thread->process->priority);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = get_queue(&queue, thread->process->priority);
+    tb_assert(res == krnl::RESULT_OK);
     for (long i = 0; i < queue->threads.len(); i++) {
         tb_assert(queue->threads[i] != thread);
     }
     res = queue->threads.insert(&thread, 0);
-    tb_assert(res == RESULT_OK);
+    tb_assert(res == krnl::RESULT_OK);
     if (!s_first_queue_logged) {
         tb_printf("krnl::sched::queue: first thread inserted; restoring interrupts.\n");
         s_first_queue_logged = true;
@@ -311,10 +311,10 @@ void krnl::sched::init_initial_process(void) {
      * Init values for thread is not used, as those are only used for fresh new
      * threads, and boot thread is what we are running now.
      */
-    RESULT res = krnl::process::create(&s_kernel_process, false);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = krnl::process::create(&s_kernel_process, false);
+    tb_assert(res == krnl::RESULT_OK);
     res = krnl::thread::create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
-    tb_assert(res == RESULT_OK);
+    tb_assert(res == krnl::RESULT_OK);
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
@@ -391,8 +391,8 @@ void krnl::sched::show(void) {
 
     THREAD *running_thread = s_running_thread;
     tb::VECTOR<THREAD *> running_threads;
-    RESULT res = running_threads.push(&running_thread);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = running_threads.push(&running_thread);
+    tb_assert(res == krnl::RESULT_OK);
     show_process(running_thread->process, running_threads);
 
     tb_printf("\n");

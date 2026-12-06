@@ -46,13 +46,13 @@ void tb::heap::free_alloc(void *ptr) {
     leave_critical_section();
 }
 
-RESULT krnl::heap::expand(void) {
+krnl::RESULT krnl::expand(void) {
     enter_critical_section();
     long tb_heap_size = krnl::pmm::get_total_mem_size(); /* TODO: Limit to certain size */
     tb_printf("Expanding kernel heap by %ld bytes...\n", tb_heap_size);
     VMM_OBJECT *object;
-    RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, VMM_MAP_FLAG_WRITE);
-    if (res != RESULT_OK) {
+    krnl::RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
+    if (res != krnl::RESULT_OK) {
         tb_printf("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);
         leave_critical_section();
         return res;
@@ -61,9 +61,9 @@ RESULT krnl::heap::expand(void) {
     tb::heap::add_mem(&s_heap, object->base, tb_heap_size);
     tb_printf("Kernel heap initialization complete.\n");
     leave_critical_section();
-    return RESULT_OK;
+    return krnl::RESULT_OK;
 }
-void krnl::heap::show(void) {
+void krnl::heap_show(void) {
     tb_printf("# Kernel heap status\n");
     tb_printf("\n");
     tb_printf("Page size       : %ld bytes\n", s_heap.page_size);

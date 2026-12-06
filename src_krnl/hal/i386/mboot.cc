@@ -33,12 +33,12 @@ static char const *get_memory_type_name(int type) {
 }
 
 struct MEM_REGION {
-    PHYS_PTR base;
+    krnl::PHYS_PTR base;
     long len;      /* in bytes */
     uint32_t type; /* See MULTIBOOT_MEMORY_~ values */
 
-    MEM_REGION() : base(PHYS_PTR(0)), len(0), type(0) {}
-    MEM_REGION(PHYS_PTR base, long len, uint32_t type) : base(base), len(len), type(type) {}
+    MEM_REGION() : base(krnl::PHYS_PTR(0)), len(0), type(0) {}
+    MEM_REGION(krnl::PHYS_PTR base, long len, uint32_t type) : base(base), len(len), type(type) {}
 };
 
 static bool process_mmap_entry(MEM_REGION *entry_out, multiboot_memory_map_t const *entry_in) {
@@ -73,7 +73,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
     long res_entries_len = 0;
     for (int entry_idx = 0; mb_read_len < info->mmap_length; entry_idx++, next_mb_entry_addr += mb_entry_size, mb_read_len += mb_entry_size) {
         /* Read length first ***************************************************/
-        krnl::physmem::copy_in(&mb_entry_size, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
+        krnl::copy_in(&mb_entry_size, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
         mb_entry_size += sizeof(uint32_t);
         if (mb_entry_size < sizeof(multiboot_memory_map_t)) {
             tb_printf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
@@ -81,7 +81,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         }
         /* Then read full entry ***********************************************/
         multiboot_memory_map_t mb_entry;
-        krnl::physmem::copy_in(&mb_entry, (PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
+        krnl::copy_in(&mb_entry, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
 
         /* Skip zero-length entries *******************************************/
         if (mb_entry.len == 0) {
@@ -134,10 +134,10 @@ static void print_mmap(MEM_REGION const *entries, long entries_len) {
  ******************************************************************************/
 
 static void exclude_mem_region(MEM_REGION *before_out, MEM_REGION *after_out, MEM_REGION const *in, MEM_REGION const *exclude) {
-    PHYS_PTR in_start = in->base;
-    PHYS_PTR in_end = in_start.addr + in->len;
-    PHYS_PTR excl_start = exclude->base;
-    PHYS_PTR excl_end = excl_start.addr + exclude->len;
+    krnl::PHYS_PTR in_start = in->base;
+    krnl::PHYS_PTR in_end = in_start.addr + in->len;
+    krnl::PHYS_PTR excl_start = exclude->base;
+    krnl::PHYS_PTR excl_end = excl_start.addr + exclude->len;
     if ((in_end.addr <= excl_start.addr) || (excl_end.addr <= in_start.addr)) {
         before_out->base = in_start;
         before_out->len = in->len;
@@ -145,10 +145,10 @@ static void exclude_mem_region(MEM_REGION *before_out, MEM_REGION *after_out, ME
         tb::memory::set(after_out, 0, sizeof(*after_out));
         return;
     }
-    PHYS_PTR before_start = in_start;
-    PHYS_PTR before_end = excl_start;
-    PHYS_PTR after_start = excl_end;
-    PHYS_PTR after_end = in_end;
+    krnl::PHYS_PTR before_start = in_start;
+    krnl::PHYS_PTR before_end = excl_start;
+    krnl::PHYS_PTR after_start = excl_end;
+    krnl::PHYS_PTR after_end = in_end;
 
     MEM_REGION before(0, 0, 0), after(0, 0, 0);
     if (before_start.addr < before_end.addr) {
@@ -222,8 +222,8 @@ static void register_region(MEM_REGION const *in) {
     if (page_count == 0) {
         return;
     }
-    RESULT res = krnl::pmm::register_mem(region.base, page_count);
-    tb_assert(res == RESULT_OK);
+    krnl::RESULT res = krnl::pmm::register_mem(region.base, page_count);
+    tb_assert(res == krnl::RESULT_OK);
 }
 static void process_mmap(MEM_REGION const *entries, long entries_len) {
     MEM_REGION regions_to_exclude[] = {
@@ -251,9 +251,9 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
  * Parser entrypoint
  ******************************************************************************/
 
-void krnl::hal::i386::multiboot::parse(PHYS_PTR mb_info_addr) {
+void krnl::hal::i386::multiboot::parse(krnl::PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
-    krnl::physmem::copy_in(&info, mb_info_addr, sizeof(info));
+    krnl::copy_in(&info, mb_info_addr, sizeof(info));
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {
         MEM_REGION *mmap;
         long mmap_len;
