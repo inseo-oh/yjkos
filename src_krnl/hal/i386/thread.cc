@@ -10,13 +10,11 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-struct hal_thread {
+struct krnl::hal::thread_context {
     uint8_t esp0_stack[HAL_I386_ESP0_STACK_SIZE] __attribute__((aligned(16)));
     void *saved_esp;
     bool restore_with_iret;
 };
-
-static bool s_first_context_switch_logged;
 
 /*
  * This stack layout is specifically designed to allow sharing most of code
@@ -51,8 +49,8 @@ static void exit_callback(void) {
         ;
 }
 
-krnl::RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
-    HAL_THREAD *thread = new (NOTHROW) HAL_THREAD;
+krnl::RESULT krnl::hal::thread::create(krnl::hal::THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
+    krnl::hal::THREAD *thread = new (NOTHROW) krnl::hal::THREAD;
     if (thread == NULL) {
         return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
     }
@@ -88,13 +86,13 @@ krnl::RESULT krnl::hal::thread::create(HAL_THREAD **thread_out, uint32_t *init_s
     *thread_out = thread;
     return krnl::RESULT_OK;
 }
-void krnl::hal::thread::destroy(HAL_THREAD *self) {
+void krnl::hal::thread::destroy(krnl::hal::THREAD *self) {
     delete self;
 }
 
 extern "C" void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
-void krnl::hal::thread::switch_to(HAL_THREAD *from, HAL_THREAD *to) {
+void krnl::hal::thread::switch_to(krnl::hal::THREAD *from, krnl::hal::THREAD *to) {
     tb_assert(from);
     tb_assert(to);
     krnl::hal::i386::gdt::set_esp0(to->esp0_stack);
@@ -103,10 +101,6 @@ void krnl::hal::thread::switch_to(HAL_THREAD *from, HAL_THREAD *to) {
     bool restore_with_iret = to->restore_with_iret;
     if (restore_with_iret) {
         to->restore_with_iret = false;
-    }
-    if (!s_first_context_switch_logged) {
-        tb_printf("HAL thread switch: entering first context.\n");
-        s_first_context_switch_logged = true;
     }
     hal_i386_context_switch(from_saved_esp, to_saved_esp, restore_with_iret);
 }

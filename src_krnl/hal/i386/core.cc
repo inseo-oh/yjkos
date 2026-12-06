@@ -17,7 +17,7 @@
 
 /* Global state ***************************************************************/
 
-static HAL_SERIAL s_serial;
+static krnl::hal::SERIAL s_serial;
 
 /* Initialization *************************************************************/
 
@@ -95,31 +95,31 @@ int krnl::hal::console::read(void) {
 
 /* hal_io *********************************************************************/
 
-void krnl::hal::io::out8(HAL_PORT_ADDR port, uint8_t value) {
+void krnl::hal::io::out8(krnl::hal::PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io::out16(HAL_PORT_ADDR port, uint16_t value) {
+void krnl::hal::io::out16(krnl::hal::PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io::out32(HAL_PORT_ADDR port, uint32_t value) {
+void krnl::hal::io::out32(krnl::hal::PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
-uint8_t krnl::hal::io::in8(HAL_PORT_ADDR port) {
+uint8_t krnl::hal::io::in8(krnl::hal::PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
 }
-uint16_t krnl::hal::io::in16(HAL_PORT_ADDR port) {
+uint16_t krnl::hal::io::in16(krnl::hal::PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
 }
-uint32_t krnl::hal::io::in32(HAL_PORT_ADDR port) {
+uint32_t krnl::hal::io::in32(krnl::hal::PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;
 }
-void krnl::hal::io::in16_rep(HAL_PORT_ADDR port, void *buf, size_t len) {
+void krnl::hal::io::in16_rep(krnl::hal::PORT_ADDR port, void *buf, size_t len) {
     __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
 }
 
@@ -129,8 +129,8 @@ void krnl::hal::io::in16_rep(HAL_PORT_ADDR port, void *buf, size_t len) {
 void krnl::hal::system::reboot(void) {
     /* First we try 8042 KBC reset ********************************************/
 
-    const HAL_PORT_ADDR KBC_DATA = 0x60;
-    const HAL_PORT_ADDR KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
+    const krnl::hal::PORT_ADDR KBC_DATA = 0x60;
+    const krnl::hal::PORT_ADDR KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
 
     const unsigned KBC_OUTPUT_BUFFER_FULL = 1 << 0;
     const unsigned KBC_INPUT_BUFFER_FULL = 1 << 1;
@@ -155,14 +155,14 @@ void krnl::hal::system::reboot(void) {
 
 uint32_t krnl::hal::syscall::trap_number = 0xa1;
 
-void krnl::hal::syscall::unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::HAL_TRAP_FRAME const *frame) {
+void krnl::hal::syscall::unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame) {
     input_out->func = frame->eax;
     input_out->args[0] = frame->ebx;
     input_out->args[1] = frame->ecx;
     input_out->args[2] = frame->edx;
     input_out->args[3] = frame->edi;
 }
-void krnl::hal::syscall::prepare_return(krnl::HAL_TRAP_FRAME *frame_out, uint32_t result) {
+void krnl::hal::syscall::prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;
 }
 

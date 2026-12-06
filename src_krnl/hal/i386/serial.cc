@@ -79,46 +79,46 @@
 #define MCR_FLAG_OUT2 (1 << 3)
 #define MCR_FLAG_LOOPBACK (1 << 4)
 
-static uint16_t get_divisor(HAL_SERIAL const *self, long baud_rate) {
+static uint16_t get_divisor(krnl::hal::SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
-static void write_reg(HAL_SERIAL const *self, int reg_index, int value) {
+static void write_reg(krnl::hal::SERIAL const *self, int reg_index, int value) {
     krnl::hal::io::out8(self->base_addr + reg_index, value);
 }
-static int read_reg(HAL_SERIAL const *self, int reg_index) {
+static int read_reg(krnl::hal::SERIAL const *self, int reg_index) {
     return krnl::hal::io::in8(self->base_addr + reg_index);
 }
-static void set_dlab(HAL_SERIAL const *self) {
+static void set_dlab(krnl::hal::SERIAL const *self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
 }
-static void clear_dlab(HAL_SERIAL const *self) {
+static void clear_dlab(krnl::hal::SERIAL const *self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) & ~LCR_FLAG_DLAB);
 }
-static void write_ier(HAL_SERIAL const *self, int value) {
+static void write_ier(krnl::hal::SERIAL const *self, int value) {
     clear_dlab(self);
     write_reg(self, REG_IER, value);
 }
-static void write_dl(HAL_SERIAL const *self, long value) {
+static void write_dl(krnl::hal::SERIAL const *self, long value) {
     set_dlab(self);
     write_reg(self, REG_DLL, value & 0xff);
     write_reg(self, REG_DLH, (value >> 8) & 0xff);
 }
-static void write_data(HAL_SERIAL const *self, int value) {
+static void write_data(krnl::hal::SERIAL const *self, int value) {
     clear_dlab(self);
     write_reg(self, REG_DATA, value);
 }
-static int read_data(HAL_SERIAL const *self) {
+static int read_data(krnl::hal::SERIAL const *self) {
     clear_dlab(self);
     return read_reg(self, REG_DATA);
 }
-static int is_ready_to_send(HAL_SERIAL const *self) {
+static int is_ready_to_send(krnl::hal::SERIAL const *self) {
     return (read_reg(self, REG_LSR) & LSR_FLAG_TX_HOLDING_REG_EMPTY) != 0;
 }
-static void wait_lsr_ready_to_send(HAL_SERIAL const *self) {
+static void wait_lsr_ready_to_send(krnl::hal::SERIAL const *self) {
     while (!is_ready_to_send(self)) {
     }
 }
-static krnl::RESULT try_wait_lsr_ready_to_send_timeout(HAL_SERIAL const *self, int max_attempts) {
+static krnl::RESULT try_wait_lsr_ready_to_send_timeout(krnl::hal::SERIAL const *self, int max_attempts) {
     int i;
     for (i = 0; i < max_attempts; i++) {
         if (is_ready_to_send(self)) {
@@ -127,14 +127,14 @@ static krnl::RESULT try_wait_lsr_ready_to_send_timeout(HAL_SERIAL const *self, i
     }
     return krnl::RESULT_ERR_TIMEOUT;
 }
-static int is_ready_to_recv(HAL_SERIAL const *self) {
+static int is_ready_to_recv(krnl::hal::SERIAL const *self) {
     return (read_reg(self, REG_LSR) & LSR_FLAG_DATA_READY) != 0;
 }
-static void wait_lsr_ready_to_recv(HAL_SERIAL const *self) {
+static void wait_lsr_ready_to_recv(krnl::hal::SERIAL const *self) {
     while (!is_ready_to_recv(self)) {
     }
 }
-krnl::RESULT krnl::hal::serial::try_run_loopback_test(HAL_SERIAL const *self) {
+krnl::RESULT krnl::hal::serial::try_run_loopback_test(krnl::hal::SERIAL const *self) {
     int old_mcr;
     long waited_counter;
     krnl::RESULT result;
@@ -174,7 +174,7 @@ out:
     return result;
 }
 
-void krnl::hal::serial::init(HAL_SERIAL *self, long baud_rate) {
+void krnl::hal::serial::init(krnl::hal::SERIAL *self, long baud_rate) {
     long divisor;
 
     tb::memory::set(self, 0, sizeof(*self));
@@ -186,11 +186,11 @@ void krnl::hal::serial::init(HAL_SERIAL *self, long baud_rate) {
     write_dl(self, divisor);
     write_reg(self, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
 }
-void krnl::hal::serial::write_byte(HAL_SERIAL *self, int byte) {
+void krnl::hal::serial::write_byte(krnl::hal::SERIAL *self, int byte) {
     wait_lsr_ready_to_send(self);
     write_data(self, byte);
 }
-int krnl::hal::serial::read_byte(HAL_SERIAL *self) {
+int krnl::hal::serial::read_byte(krnl::hal::SERIAL *self) {
     wait_lsr_ready_to_recv(self);
     return read_data(self);
 }

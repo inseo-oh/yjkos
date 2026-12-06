@@ -44,8 +44,10 @@ typedef enum {
     RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002     /**< The command name or an operand is ambiguous. */
 } RESULT;
 
-/** Opaque hardware trap frame type. */
-typedef struct hal_trap_frame HAL_TRAP_FRAME;
+namespace hal {
+/** Opaque processor trap frame type. */
+typedef struct trap_frame TRAP_FRAME;
+} // namespace hal
 
 /* ELF loader *****************************************************************/
 /** Opaque virtual memory address space type. */
@@ -98,7 +100,7 @@ void syscall_init(void);
  * @param trap_num Trap number that occurred.
  * @param frame Trap frame for the trap.
  */
-typedef void(TRAP_CALLBACK)(int trap_num, HAL_TRAP_FRAME *frame);
+typedef void(TRAP_CALLBACK)(int trap_num, hal::TRAP_FRAME *frame);
 
 #ifdef YJKERNEL_SOURCE
 /**
@@ -113,7 +115,7 @@ RESULT traps_register_handler(int trap_num, TRAP_CALLBACK callback);
  * @param trap_num Trap number to dispatch.
  * @param frame Trap frame for the trap.
  */
-extern "C" void traps_trap(int trap_num, HAL_TRAP_FRAME *frame);
+extern "C" void traps_trap(int trap_num, hal::TRAP_FRAME *frame);
 /** Displays the registered trap handlers. */
 void traps_show(void);
 #endif

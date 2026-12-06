@@ -8,11 +8,12 @@
 #ifndef YJKERNEL_KERNEL_DIAGSH_H__
 #define YJKERNEL_KERNEL_DIAGSH_H__
 
-/** Starts diagnostic shell */
 namespace krnl {
 namespace dsh {
+
+/** Starts diagnostic shell */
 void run(void) __attribute__((noreturn));
-}
+} // namespace dsh
 } // namespace krnl
 
 #endif

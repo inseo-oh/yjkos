@@ -97,7 +97,7 @@ static bool get_uncommited_count(UNCOMMITTED_OBJECT const *uobject) {
 
 static krnl::RESULT add_avail_object(krnl::VMM_ADDRSPACE *addrspace, VMM_OBJECT *object);
 krnl::RESULT krnl::vmm::create_addrspace(krnl::VMM_ADDRSPACE **addrspace_out, void *base, long size, bool is_user) {
-    HAL_ADDRSPACE *hal_addrspace = NULL;
+    krnl::hal::ADDRSPACE *hal_addrspace = NULL;
     krnl::VMM_ADDRSPACE *addrspace = NULL;
     VMM_OBJECT *object = NULL;
     krnl::RESULT res = krnl::hal::mmu::create_addrspace(&hal_addrspace, base, size / krnl::hal::mmu::page_size, is_user);
@@ -133,7 +133,7 @@ void krnl::vmm::delete_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     if (addrspace == NULL) {
         return;
     }
-    HAL_ADDRSPACE *hal_addrspace = addrspace->hal_addrspace;
+    krnl::hal::ADDRSPACE *hal_addrspace = addrspace->hal_addrspace;
     krnl::hal::mmu::delete_addrspace(hal_addrspace);
     delete addrspace;
 }
@@ -470,18 +470,18 @@ void *krnl::vmm::map_unaligned_at(VMM_OBJECT **object_out, krnl::VMM_ADDRSPACE *
     return (void *)((uintptr_t)(*object_out)->base + offset);
 }
 
-static void real_page_fault(krnl::HAL_TRAP_FRAME *frame) {
+static void real_page_fault(krnl::hal::TRAP_FRAME *frame) {
     krnl::hal::stacktrace::for_trap_frame(frame);
     krnl::panic("fatal memory access fault");
 }
-static void page_not_present(krnl::HAL_TRAP_FRAME *frame, bool was_write, void *ptr) {
+static void page_not_present(krnl::hal::TRAP_FRAME *frame, bool was_write, void *ptr) {
     tb_printf(
         "NON-PRESENT PAGE: attempted to %s on page at %#08lx\n",
         was_write ? "write" : "read",
         (unsigned long)ptr);
     real_page_fault(frame);
 }
-void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl::HAL_TRAP_FRAME *frame) {
+void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl::hal::TRAP_FRAME *frame) {
     krnl::PHYS_PTR translated_unused = 0;
     void *page_base = (void *)tb::util::align_down((uintptr_t)ptr, krnl::hal::mmu::page_size);
     // Is it valid address? ================================================

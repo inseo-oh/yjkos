@@ -14,13 +14,14 @@ struct NOTHROW_T {};
 /** Nothrow allocation tag. */
 extern NOTHROW_T const NOTHROW;
 
-/** Platform-provided allocation hooks used by the global allocation operators. */
 namespace tb {
 namespace heap {
+
+/** Platform-provided allocation hooks used by the global allocation operators. */
 void *malloc(size_t size);
 /** Platform-provided deallocation hook used by the global deallocation operators. */
 void free_alloc(void *ptr);
-}
+} // namespace heap
 } // namespace tb
 
 /** Allocates memory without throwing. */

@@ -46,7 +46,6 @@ void krnl::kmain(void) {
     tb_assert(res == krnl::RESULT_OK);
     tb_printf("Queuing initial user thread...\n");
     krnl::sched::queue(user_thrd);
-    tb_printf("Initial user thread queued.\n");
 
     tb_printf("Welcome to YJKernel\n");
     krnl::dsh::run();

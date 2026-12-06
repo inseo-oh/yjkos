@@ -42,7 +42,6 @@ static QUEUE *s_current_queue; /* Non-owning reference */
 static THREAD *s_running_thread;
 static tb::VECTOR<THREAD *> s_mutex_wait_threads; /* Non-owning reference */
 static PROCESS *s_kernel_process;
-static bool s_first_queue_logged;
 
 /* If insert_after is NULL, queue will be inserted at front. */
 static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
@@ -275,10 +274,6 @@ void krnl::sched::queue(THREAD *thread) {
     }
     res = queue->threads.insert(&thread, 0);
     tb_assert(res == krnl::RESULT_OK);
-    if (!s_first_queue_logged) {
-        tb_printf("krnl::sched::queue: first thread inserted; restoring interrupts.\n");
-        s_first_queue_logged = true;
-    }
     leave_critical_section();
 }
 void krnl::sched::schedule(void) {

@@ -32,7 +32,7 @@ static void with_frame(uint32_t frame_addr) {
         frame_addr = frame.next;
     }
 }
-void krnl::hal::stacktrace::for_trap_frame(krnl::HAL_TRAP_FRAME const *frame) {
+void krnl::hal::stacktrace::for_trap_frame(krnl::hal::TRAP_FRAME const *frame) {
     tb_printf("pc: %#lx\n", (unsigned long)frame->eip);
     with_frame(frame->ebp);
 }

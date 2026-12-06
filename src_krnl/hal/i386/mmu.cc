@@ -318,18 +318,18 @@ void krnl::hal::i386::mmu::init(void) {
 
 /******************************************************************************/
 
-typedef struct hal_addrspace {
+struct krnl::hal::addrspace {
     ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
-    hal_addrspace() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
+    addrspace() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
     }
-} HAL_ADDRSPACE;
-static HAL_ADDRSPACE const *s_active_addrspace;
-krnl::RESULT krnl::hal::mmu::create_addrspace(HAL_ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
+};
+static krnl::hal::ADDRSPACE const *s_active_addrspace;
+krnl::RESULT krnl::hal::mmu::create_addrspace(krnl::hal::ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
     tb_assert(tb::util::is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     krnl::RESULT res;
-    HAL_ADDRSPACE *self = new (NOTHROW) HAL_ADDRSPACE;
+    krnl::hal::ADDRSPACE *self = new (NOTHROW) krnl::hal::ADDRSPACE;
     ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
     bool page_allocated = false;
     if (!self) {
@@ -364,7 +364,7 @@ fail:
 out:
     return res;
 }
-void krnl::hal::mmu::delete_addrspace(HAL_ADDRSPACE *self) {
+void krnl::hal::mmu::delete_addrspace(krnl::hal::ADDRSPACE *self) {
     if (self == NULL) {
         return;
     }
@@ -383,10 +383,10 @@ void krnl::hal::mmu::delete_addrspace(HAL_ADDRSPACE *self) {
     krnl::pmm::free(&self->pd_alloc);
     delete self;
 }
-void krnl::hal::mmu::snapshot_current_to_addrspace(HAL_ADDRSPACE *self) {
+void krnl::hal::mmu::snapshot_current_to_addrspace(krnl::hal::ADDRSPACE *self) {
     (void)self;
 }
-void krnl::hal::mmu::load_from_addrspace(HAL_ADDRSPACE const *self) {
+void krnl::hal::mmu::load_from_addrspace(krnl::hal::ADDRSPACE const *self) {
     krnl::hal::i386::cpu::load_cr3(self->pd_alloc.base.addr);
     s_active_addrspace = self;
 }

@@ -23,7 +23,7 @@ krnl::RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long in
     VMM_OBJECT *stack_object = NULL;
     THREAD *thread = NULL;
     void *stack_base = NULL;
-    HAL_THREAD *hal_thread = NULL;
+    krnl::hal::THREAD *hal_thread = NULL;
     if (0 < init_stack_size) {
         res = krnl::vmm::alloc(&stack_object, addrspace, init_stack_size, krnl::VMM_MAP_FLAG_WRITE);
         if (res != krnl::RESULT_OK) {

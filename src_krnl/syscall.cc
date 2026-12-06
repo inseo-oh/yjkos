@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-static void trap_handler(int trap_num, krnl::HAL_TRAP_FRAME *frame) {
+static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
     krnl::SYSCALL_INPUT input;
     krnl::VMM_ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
