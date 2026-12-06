@@ -4,6 +4,7 @@
  * See LICENSE for details.
  */
 #include <kernel/kernel.hh>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox.hh>
@@ -65,6 +66,7 @@ static void reset_text_buf(void) {
     delete[] s_text_buf;
     s_text_buf = new (NOTHROW) char[1];
     tb_assert(s_text_buf != NULL);
+    s_text_buf[0] = '\0';
 }
 
 static uint8_t attr_byte(void) {
@@ -78,7 +80,7 @@ static void set_char_byte(long offset, uint8_t value) {
     tb_assert(offset < SCREEN_MEMORY_SIZE);
     s_screen_memory[offset] = value;
 }
-static void flush(void) {
+static void do_flush(void) {
     long flush_len = tb::string::strlen(s_text_buf);
     long flush_end_cursor = s_flush_start_cursor + flush_len;
     tb_assert(flush_end_cursor == s_cursor);
@@ -141,7 +143,7 @@ static void write_char(char c) {
     bool auto_newline = false;
     switch (c) {
     case '\n': {
-        flush();
+        do_flush();
         if (s_was_auto_newline) {
             s_was_auto_newline = false;
             return;
@@ -155,7 +157,7 @@ static void write_char(char c) {
         break;
     }
     case '\r': {
-        flush();
+        do_flush();
         long old_y = get_cursor_y_pos();
         if (SCREEN_HEIGHT - 1 < old_y) {
             set_cursor_pos(0, SCREEN_HEIGHT - 1);
@@ -165,7 +167,7 @@ static void write_char(char c) {
         break;
     }
     case '\x08': {
-        flush();
+        do_flush();
         if (s_cursor > 0) {
             s_cursor -= 1;
             s_flush_start_cursor = s_cursor;
@@ -174,7 +176,7 @@ static void write_char(char c) {
     }
     default: {
         if (s_cursor >= SCREEN_WIDTH * SCREEN_HEIGHT) {
-            flush();
+            do_flush();
             scroll();
         }
         if (push_text_buf_char(c) == krnl::RESULT_OK) {
@@ -190,7 +192,7 @@ void u::term::flush(void) {
     if (s_screen_memory == NULL) {
         return;
     }
-    flush();
+    do_flush();
 }
 void u::term::init(void) {
     if (s_screen_memory != NULL) {
