@@ -40,7 +40,7 @@ struct QUEUE {
 
 /******************************************************************************/
 
-#define KERNEL_PROCESS_PRIORITY 20
+static const int kernel_process_priority = 20;
 
 static tb::VECTOR<QUEUE *> s_queues;
 static QUEUE *s_current_queue; /* Non-owning reference */
@@ -315,7 +315,7 @@ void krnl::sched::init_initial_process(void) {
     tb_assert(res == krnl::RESULT_OK);
     res = krnl::thread::create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
     tb_assert(res == krnl::RESULT_OK);
-    s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
+    s_running_thread->process->priority = kernel_process_priority;
 }
 
 static void show_process(PROCESS *process, tb::VECTOR<krnl::THREAD *> const &threads) {

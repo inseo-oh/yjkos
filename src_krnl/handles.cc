@@ -21,25 +21,25 @@ typedef struct {
     bool retired : 1;
 } HANDLE_SLOT;
 
-#define HANDLE_INDEX_BITS 16
-#define HANDLE_INDEX_MASK 0xffffu
-#define HANDLE_GENERATION_MAX 0x7fffu
-#define HANDLE_SLOT_LIMIT 0xffffL
+static const int handle_index_bits = 16;
+static const unsigned int handle_index_mask = 0xffffu;
+static const unsigned int handle_generation_max = 0x7fffu;
+static const long handle_slot_limit = 0xffffL;
 
 static const krnl::HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
 static tb::VECTOR<HANDLE_SLOT> s_slots;
 
 static krnl::HANDLE make_handle(long slot_index, uint32_t generation) {
     uint32_t encoded_index = static_cast<uint32_t>(slot_index) + 1;
-    uint32_t encoded_handle = (generation << HANDLE_INDEX_BITS) | encoded_index;
+    uint32_t encoded_handle = (generation << handle_index_bits) | encoded_index;
     return static_cast<krnl::HANDLE>(encoded_handle);
 }
 
 static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
     enter_critical_section();
     uint32_t encoded_handle = static_cast<uint32_t>(handle);
-    uint32_t encoded_index = encoded_handle & HANDLE_INDEX_MASK;
-    uint32_t generation = encoded_handle >> HANDLE_INDEX_BITS;
+    uint32_t encoded_index = encoded_handle & handle_index_mask;
+    uint32_t generation = encoded_handle >> handle_index_bits;
     if (handle <= 0 || encoded_index == 0 || generation == 0) {
         return NULL;
     }
@@ -68,7 +68,7 @@ krnl::RESULT krnl::handle_alloc(krnl::HANDLE *handle_out, krnl::HANDLE_TYPE type
     }
 
     if (slot_index == -1) {
-        if (HANDLE_SLOT_LIMIT <= s_slots.len()) {
+        if (handle_slot_limit <= s_slots.len()) {
             leave_critical_section();
             return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
@@ -104,7 +104,7 @@ void krnl::handle_free(krnl::HANDLE handle) {
     slot->allocated = false;
     slot->type = EMPTY_OBJECT_TYPE;
     slot->data = NULL;
-    if (slot->generation == HANDLE_GENERATION_MAX) {
+    if (slot->generation == handle_generation_max) {
         slot->retired = true;
     } else {
         slot->generation++;

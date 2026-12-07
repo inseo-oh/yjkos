@@ -20,19 +20,19 @@
 
 long krnl::hal::mmu_page_size = HAL_I386_MMU_PAGE_SIZE;
 
-#define ENTRY_BIT_MASK 0x3ff
+static const int entry_bit_mask = 0x3ff;
 
-#define OFFSET_BIT_OFFSET 0
-#define OFFSET_BIT_MASK 0xfff
+static const int offset_bit_offset = 0;
+static const int offset_bit_mask = 0xfff;
 
-#define PTE_BIT_OFFSET 12
-#define PTE_BIT_MASK (ENTRY_BIT_MASK << PTE_BIT_OFFSET)
+static const int pte_bit_offset = 12;
+static const int pte_bit_mask = (entry_bit_mask << pte_bit_offset);
 
-#define PDE_BIT_OFFSET 22
-#define PDE_BIT_MASK (ENTRY_BIT_MASK << PDE_BIT_OFFSET)
+static const int pde_bit_offset = 22;
+static const int pde_bit_mask = (entry_bit_mask << pde_bit_offset);
 
 static void *make_virtual_addr(uint32_t pde, uint32_t pte, uint32_t offset) {
-    return (void *)((pde << PDE_BIT_OFFSET) | (pte << PTE_BIT_OFFSET) | (offset << OFFSET_BIT_OFFSET));
+    return (void *)((pde << pde_bit_offset) | (pte << pte_bit_offset) | (offset << offset_bit_offset));
 }
 static uint32_t volatile *pagedir_pd_base(void) {
     return static_cast<uint32_t volatile *>(make_virtual_addr(HAL_I386_MMU_PAGEDIR_PDE, HAL_I386_MMU_PAGEDIR_PDE, 0));
@@ -64,7 +64,7 @@ static void *kernel_space_base(void) {
 void *krnl::hal::mmu_scratch_map_base(void) {
     return make_virtual_addr(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE, 0);
 }
-static void *kernel_image_addr_end = HAL_I386_KERNEL_VIRTUAL_ADDR_END;
+static void *kernel_image_addr_end = krnl::hal::kernel_virtual_addr_end;
 void *krnl::hal::mmu_kernel_vm_start(void) {
     return kernel_image_addr_end;
 }
@@ -75,10 +75,10 @@ void *krnl::hal::mmu_kernel_space_base(void) {
     return (void *)((uintptr_t)HAL_I386_MMU_KERNEL_PDE_START * (uintptr_t)HAL_I386_MMU_MAX_MEMORY_PER_PDE);
 }
 static int pde_index_of(void *ptr) {
-    return ((uint32_t)ptr & PDE_BIT_MASK) >> PDE_BIT_OFFSET;
+    return ((uint32_t)ptr & pde_bit_mask) >> pde_bit_offset;
 }
 static int pte_index_of(void *ptr) {
-    return ((uint32_t)ptr & PTE_BIT_MASK) >> PTE_BIT_OFFSET;
+    return ((uint32_t)ptr & pte_bit_mask) >> pte_bit_offset;
 }
 
 #define assert_addr_valid(_addr, _page_count)                                                                                      \

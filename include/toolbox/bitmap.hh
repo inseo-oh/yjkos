@@ -24,7 +24,7 @@ static inline long needed_word_count(long bits) {
  * Finds the first set bit at or after `start_pos`.
  * @param self Bitmap to search.
  * @param start_pos First bit position to examine.
- * @return Index of the first set bit, or BITMAP_NOT_FOUND if none is found.
+ * @return Index of the first set bit, or tb::bitmap_not_found if none is found.
  */
 long find_first_set_bit(BITMAP const *self, long start_pos);
 
@@ -32,7 +32,7 @@ long find_first_set_bit(BITMAP const *self, long start_pos);
  * Finds the last bit in the contiguous set-bit range beginning at `start_pos`.
  * @param self Bitmap to search.
  * @param start_pos First bit in the range.
- * @return Index of the last contiguous set bit, or BITMAP_NOT_FOUND if `start_pos` is not set.
+ * @return Index of the last contiguous set bit, or tb::bitmap_not_found if `start_pos` is not set.
  */
 long find_last_contiguous_bit(BITMAP const *self, long start_pos);
 
@@ -41,7 +41,7 @@ long find_last_contiguous_bit(BITMAP const *self, long start_pos);
  * @param self Bitmap to search.
  * @param start_pos First bit position to examine.
  * @param min_len Minimum number of contiguous set bits.
- * @return Starting index of the range, or BITMAP_NOT_FOUND if no range is found.
+ * @return Starting index of the range, or tb::bitmap_not_found if no range is found.
  */
 long find_set_bits(BITMAP const *self, long start_pos, long min_len);
 

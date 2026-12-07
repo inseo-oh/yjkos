@@ -45,7 +45,7 @@ enum {
     STACK_IDX_PAD2,          /* +52                                   */
     STACK_ITEM_COUNT
 };
-#define STACK_MIN_SIZE (STACK_ITEM_COUNT * sizeof(uint32_t))
+static const size_t stack_min_size = (STACK_ITEM_COUNT * sizeof(uint32_t));
 
 static void exit_callback(void) {
     while (1)

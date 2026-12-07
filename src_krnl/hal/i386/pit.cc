@@ -9,21 +9,21 @@
 #include <kernel/tasks/sched.hh>
 #include <stdint.h>
 
-#define PIT_CH0_DATA_PORT 0x40
-#define PIT_MODE_PORT 0x43
+static const int pit_ch0_data_port = 0x40;
+static const int pit_mode_port = 0x43;
 
-#define PIT_FREQ 1193182
+static const int pit_freq = 1193182;
 
-#define PIT_MODE_FLAG_SELECT_CH0 (0 << 6)     /* Channel select (Bit 7:6) */
-#define PIT_MODE_FLAG_ACCESS_LSB_MSB (3 << 4) /* Access mode (Bit 5:4) */
-#define PIT_MODE_FLAG_OP_RATEGEN (2 << 1)     /* Operation mode (Bit 3:1) */
-#define PIT_MODE_FLAG_BINMODE (0 << 1)        /* Binary/BCD mode (Bit 0) */
+static const int pit_mode_flag_select_ch0 = (0 << 6)     /* Channel select (Bit 7:6) */;
+static const int pit_mode_flag_access_lsb_msb = (3 << 4) /* Access mode (Bit 5:4) */;
+static const int pit_mode_flag_op_rategen = (2 << 1)     /* Operation mode (Bit 3:1) */;
+static const int pit_mode_flag_binmode = (0 << 1)        /* Binary/BCD mode (Bit 0) */;
 
-#define PIT_IRQ 0
-#define FREQ_MILLIS 1
+static const int pit_irq = 0;
+static const int freq_millis = 1;
 
 static uint16_t counter_value_from_hz(long hz) {
-    return (PIT_FREQ / hz);
+    return (pit_freq / hz);
 }
 
 static long hz_from_millis(long millis) {
@@ -35,7 +35,7 @@ static uint16_t counter_from_millis(long millis) {
 }
 
 static void short_internal_delay() {
-    krnl::hal::io_in8(PIT_MODE_PORT);
+    krnl::hal::io_in8(pit_mode_port);
 }
 
 static void irq_handler(int irq_num) {
@@ -46,15 +46,15 @@ static void irq_handler(int irq_num) {
 
 void krnl::hal::i386_pit_init() {
     enter_critical_section();
-    krnl::hal::i386_pic_mask_irq(PIT_IRQ);
-    uint16_t init_counter = counter_from_millis(FREQ_MILLIS);
+    krnl::hal::i386_pic_mask_irq(pit_irq);
+    uint16_t init_counter = counter_from_millis(freq_millis);
     krnl::hal::io_out8(
-        PIT_MODE_PORT,
-        PIT_MODE_FLAG_SELECT_CH0 | PIT_MODE_FLAG_ACCESS_LSB_MSB | PIT_MODE_FLAG_OP_RATEGEN | PIT_MODE_FLAG_BINMODE);
-    krnl::hal::io_out8(PIT_CH0_DATA_PORT, init_counter);
+        pit_mode_port,
+        pit_mode_flag_select_ch0 | pit_mode_flag_access_lsb_msb | pit_mode_flag_op_rategen | pit_mode_flag_binmode);
+    krnl::hal::io_out8(pit_ch0_data_port, init_counter);
     short_internal_delay();
-    krnl::hal::io_out8(PIT_CH0_DATA_PORT, init_counter >> 8);
-    krnl::hal::i386_pic_register_irq_handler(PIT_IRQ, irq_handler);
-    krnl::hal::i386_pic_unmask_irq(PIT_IRQ);
+    krnl::hal::io_out8(pit_ch0_data_port, init_counter >> 8);
+    krnl::hal::i386_pic_register_irq_handler(pit_irq, irq_handler);
+    krnl::hal::i386_pic_unmask_irq(pit_irq);
     leave_critical_section();
 }

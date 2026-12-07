@@ -60,26 +60,26 @@ typedef struct {
 } __attribute__((aligned(4))) SEGMENT_DESCRIPTOR;
 
 /* Access byte flags */
-#define SD_FLAG_ACCESS_A (1 << 0)                 /* (Normal SD) Accessed */
-#define SD_FLAG_ACCESS_RW (1 << 1)                /* (Normal SD) Readable(Code)/Writable(Data) bit */
-#define SD_FLAG_ACCESS_DC (1 << 2)                /* (Normal SD) Direction bit/Conforming bit - a bit hard to explain */
-#define SD_FLAG_ACCESS_E (1 << 3)                 /* (Normal SD) Executable? */
-#define SD_FLAG_ACCESS_TYPE_TSS16_AVL (0x1 << 0)  /* (System SD) Type = 16-bit TSS (Available) */
-#define SD_FLAG_ACCESS_TYPE_LDT (0x2 << 0)        /* (System SD) Type = LDT */
-#define SD_FLAG_ACCESS_TYPE_TSS16_BUSY (0x3 << 0) /* (System SD) Type = 16-bit TSS (Busy) */
-#define SD_FLAG_ACCESS_TYPE_TSS32_AVL (0x9 << 0)  /* (System SD) Type = 32-bit TSS (Available) */
-#define SD_FLAG_ACCESS_TYPE_TSS32_BUSY (0xb << 0) /* (System SD) Type = 32-bit TSS (Busy) */
-#define SD_FLAG_ACCESS_S (1 << 4)                 /* (Both) Clear = System segment descriptor, Set = Normal */
-#define SD_FLAG_ACCESS_DPL0 (0 << 5)              /* (Both) DPL=0 */
-#define SD_FLAG_ACCESS_DPL1 (1 << 5)              /* (Both) DPL=1 */
-#define SD_FLAG_ACCESS_DPL2 (2 << 5)              /* (Both) DPL=2 */
-#define SD_FLAG_ACCESS_DPL3 (3 << 5)              /* (Both) DPL=3 */
-#define SD_FLAG_ACCESS_P (1 << 7)                 /* (Both) Present? */
+static const int sd_flag_access_a = (1 << 0)                 /* (Normal SD) Accessed */;
+static const int sd_flag_access_rw = (1 << 1)                /* (Normal SD) Readable(Code)/Writable(Data) bit */;
+static const int sd_flag_access_dc = (1 << 2)                /* (Normal SD) Direction bit/Conforming bit - a bit hard to explain */;
+static const int sd_flag_access_e = (1 << 3)                 /* (Normal SD) Executable? */;
+static const int sd_flag_access_type_tss16_avl = (0x1 << 0)  /* (System SD) Type = 16-bit tss (Available) */;
+static const int sd_flag_access_type_ldt = (0x2 << 0)        /* (System SD) Type = LDT */;
+static const int sd_flag_access_type_tss16_busy = (0x3 << 0) /* (System SD) Type = 16-bit tss (Busy) */;
+static const int sd_flag_access_type_tss32_avl = (0x9 << 0)  /* (System SD) Type = 32-bit tss (Available) */;
+static const int sd_flag_access_type_tss32_busy = (0xb << 0) /* (System SD) Type = 32-bit tss (Busy) */;
+static const int sd_flag_access_s = (1 << 4)                 /* (Both) Clear = System segment descriptor, Set = Normal */;
+static const int sd_flag_access_dpl0 = (0 << 5)              /* (Both) DPL=0 */;
+static const int sd_flag_access_dpl1 = (1 << 5)              /* (Both) DPL=1 */;
+static const int sd_flag_access_dpl2 = (2 << 5)              /* (Both) DPL=2 */;
+static const int sd_flag_access_dpl3 = (3 << 5)              /* (Both) DPL=3 */;
+static const int sd_flag_access_p = (1 << 7)                 /* (Both) Present? */;
 
 /* Flag byte flags */
-#define SD_FLAG_L (1 << 1)  /* Long-mode(64-bit) */
-#define SD_FLAG_DB (1 << 2) /* Size flag - 0=16-bit/64-bit, 1=32-bit */
-#define SD_FLAG_G (1 << 3)  /* Granularity flag - 0=1-byte blocks, 1=4K-byte blocks */
+static const int sd_flag_l = (1 << 1)  /* Long-mode(64-bit) */;
+static const int sd_flag_db = (1 << 2) /* Size flag - 0=16-bit/64-bit, 1=32-bit */;
+static const int sd_flag_g = (1 << 3)  /* Granularity flag - 0=1-byte blocks, 1=4K-byte blocks */;
 
 static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
     SEGMENT_DESCRIPTOR res;
@@ -104,39 +104,39 @@ typedef struct {
     SEGMENT_DESCRIPTOR tss;
 } GLOBAL_DESCRIPTOR_TABLE;
 
-#define KERNEL_CS offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code)
-#define KERNEL_DS offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data)
-#define USER_CS (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_code) | 3)
-#define USER_DS (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_data) | 3)
-#define TSS offsetof(GLOBAL_DESCRIPTOR_TABLE, tss)
+static const size_t kernel_cs = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code);
+static const size_t kernel_ds = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data);
+static const size_t user_cs = (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_code) | 3);
+static const size_t user_ds = (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_data) | 3);
+static const size_t tss_selector = offsetof(GLOBAL_DESCRIPTOR_TABLE, tss);
 
 static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt, TASK_STATE_SEGMENT *tss_base) {
     tb::memory::set(gdt, 0, sizeof(*gdt));
     gdt->kernel_code = make_segment_descriptor(
         0,
         0xfffff,
-        SD_FLAG_G | SD_FLAG_DB,
-        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
+        sd_flag_g | sd_flag_db,
+        sd_flag_access_p | sd_flag_access_s | sd_flag_access_rw | sd_flag_access_dpl0 | sd_flag_access_e | sd_flag_access_a);
     gdt->kernel_data = make_segment_descriptor(
         0,
         0xfffff,
-        SD_FLAG_G | SD_FLAG_DB,
-        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_A);
+        sd_flag_g | sd_flag_db,
+        sd_flag_access_p | sd_flag_access_s | sd_flag_access_rw | sd_flag_access_dpl0 | sd_flag_access_a);
     gdt->user_code = make_segment_descriptor(
         0,
         0xfffff,
-        SD_FLAG_G | SD_FLAG_DB,
-        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
+        sd_flag_g | sd_flag_db,
+        sd_flag_access_p | sd_flag_access_s | sd_flag_access_rw | sd_flag_access_dpl3 | sd_flag_access_e | sd_flag_access_a);
     gdt->user_data = make_segment_descriptor(
         0,
         0xfffff,
-        SD_FLAG_G | SD_FLAG_DB,
-        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_A);
+        sd_flag_g | sd_flag_db,
+        sd_flag_access_p | sd_flag_access_s | sd_flag_access_rw | sd_flag_access_dpl3 | sd_flag_access_a);
     gdt->tss = make_segment_descriptor(
         (uint32_t)tss_base,
         sizeof(TASK_STATE_SEGMENT) - 1,
-        SD_FLAG_DB, /* TSS size is expressed as bytes, so we don't use G flag */
-        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_TYPE_TSS32_AVL);
+        sd_flag_db, /* tss size is expressed as bytes, so we don't use G flag */
+        sd_flag_access_p | sd_flag_access_dpl0 | sd_flag_access_type_tss32_avl);
 }
 
 /* GDTR ***********************************************************************/
@@ -155,10 +155,10 @@ static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
 
 /* Segment selectors **********************************************************/
 
-extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_cs = KERNEL_CS;
-extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_ds = KERNEL_DS;
-extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_cs = USER_CS;
-extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_ds = USER_DS;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_cs = kernel_cs;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_ds = kernel_ds;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_cs = user_cs;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_ds = user_ds;
 
 /* Initialization *************************************************************/
 
@@ -179,9 +179,9 @@ void krnl::hal::i386_gdt_set_esp0(uint8_t *esp0_stack) {
     s_tss.esp0 = (uint32_t)stack_top;
 }
 void krnl::hal::i386_gdt_reload_selectors(void) {
-    uint32_t cs = KERNEL_CS;
-    uint32_t ds = KERNEL_DS;
-    uint16_t tss = TSS;
+    uint32_t cs = kernel_cs;
+    uint32_t ds = kernel_ds;
+    uint16_t tss = tss_selector;
 
     __asm__ volatile(
         "  lea 1f, %%eax\n"

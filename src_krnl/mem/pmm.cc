@@ -135,7 +135,7 @@ static krnl::RESULT pool_prepare_malloc(
         long bit_start, bit_end;
         bit_indices_range_for_level(&bit_start, &bit_end, found_level);
         long found_at = tb::bitmap::find_set_bits(&self->bitmap, bit_start, 1);
-        if (found_at != BITMAP_NOT_FOUND && found_at <= bit_end) {
+        if (found_at != tb::bitmap_not_found && found_at <= bit_end) {
             /* Found block */
             found_block_index = found_at - bit_start;
             break;

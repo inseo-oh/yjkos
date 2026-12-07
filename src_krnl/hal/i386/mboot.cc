@@ -233,7 +233,7 @@ static void register_region(MEM_REGION const *in) {
 static void process_mmap(MEM_REGION const *entries, long entries_len) {
     MEM_REGION regions_to_exclude[] = {
         MEM_REGION(0, 0x10000, 0),
-        MEM_REGION((uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_BEGIN, (long)((uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END - (uint32_t)HAL_I386__KERNEL_PHYSICAL_ADDR_BEGIN), 0),
+        MEM_REGION((uint32_t)krnl::hal::physical_addr_begin, (long)((uint32_t)krnl::hal::physical_addr_end - (uint32_t)krnl::hal::physical_addr_begin), 0),
     };
     for (long i = 0; i < entries_len; i++) {
         MEM_REGION const *entry = &entries[i];

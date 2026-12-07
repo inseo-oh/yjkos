@@ -13,7 +13,7 @@
 #include <user/system.hh>
 #include <user/term.hh>
 
-#define SYSCALL_TRAP_NUMBER 0xa1
+static const int syscall_trap_number = 0xa1;
 
 static uint32_t syscall4(uint32_t syscall_num, uint32_t arg1, uint32_t arg2, uint32_t arg3, uint32_t arg4) {
     __asm__ volatile(
@@ -23,7 +23,7 @@ static uint32_t syscall4(uint32_t syscall_num, uint32_t arg1, uint32_t arg2, uin
           "c"(arg2),
           "d"(arg3),
           "D"(arg4),
-          "i"(SYSCALL_TRAP_NUMBER)
+          "i"(syscall_trap_number)
         : "memory");
 
     return syscall_num;
@@ -42,10 +42,10 @@ static uint32_t syscall0(uint32_t syscall_num) {
 }
 
 uint32_t u::syscall::ticktime_load(void) {
-    return syscall0(SYSCALL_GET_TICKTIME);
+    return syscall0(krnl::syscall::get_ticktime);
 }
 uint32_t u::syscall::pic_poll_irq(uint32_t irq_mask) {
-    return syscall1(SYSCALL_PIC_POLL_IRQ, irq_mask);
+    return syscall1(krnl::syscall::pic_poll_irq, irq_mask);
 }
 
 /*******************************************************************************
@@ -54,7 +54,7 @@ uint32_t u::syscall::pic_poll_irq(uint32_t irq_mask) {
 
 /* for tb_printf */
 void _putchar(char ch) {
-    syscall1(SYSCALL_WRITE_CHAR, ch);
+    syscall1(krnl::syscall::write_char, ch);
 
     /* Ad-hoc */
     char str[2] = {ch, 0};
@@ -66,7 +66,7 @@ void _putchar(char ch) {
  ******************************************************************************/
 
 krnl::RESULT u::syscall::vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
-    uint32_t result = syscall3(SYSCALL_VMM_ALLOC_OBJECT, phys_base.addr, size, flags);
+    uint32_t result = syscall3(krnl::syscall::vmm_alloc_object, phys_base.addr, size, flags);
     if (0xc0000000 <= result) {
         return static_cast<krnl::RESULT>(result);
     }
@@ -74,7 +74,7 @@ krnl::RESULT u::syscall::vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_ba
     return krnl::RESULT_OK;
 }
 krnl::RESULT u::syscall::vmm_alloc_object_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
-    uint32_t result = syscall4(SYSCALL_VMM_ALLOC_OBJECT_AT, (uintptr_t)virt_base, phys_base.addr, size, flags);
+    uint32_t result = syscall4(krnl::syscall::vmm_alloc_object_at, (uintptr_t)virt_base, phys_base.addr, size, flags);
     if (0xc0000000 <= result) {
         return static_cast<krnl::RESULT>(result);
     }
@@ -82,7 +82,7 @@ krnl::RESULT u::syscall::vmm_alloc_object_at(void **ptr_out, void *virt_base, kr
     return krnl::RESULT_OK;
 }
 void u::syscall::vmm_free(void *ptr) {
-    syscall1(SYSCALL_VMM_FREE, (uintptr_t)ptr);
+    syscall1(krnl::syscall::vmm_free, (uintptr_t)ptr);
 }
 krnl::RESULT u::syscall::vmm_alloc_at(void **ptr_out, void *virt_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object_at(ptr_out, virt_base, krnl::VMM_OBJECT_NO_PHYS, size, flags);
@@ -124,20 +124,20 @@ void *u::syscall::vmm_map_unaligned_at(void **ptr_out, void *virt_base, krnl::PH
  ******************************************************************************/
 
 void u::syscall::io_out8(uint16_t port, uint8_t value) {
-    syscall2(SYSCALL_IO_OUT8, port, value);
+    syscall2(krnl::syscall::io_out8, port, value);
 }
 void u::syscall::io_out16(uint16_t port, uint16_t value) {
-    syscall2(SYSCALL_IO_OUT16, port, value);
+    syscall2(krnl::syscall::io_out16, port, value);
 }
 void u::syscall::io_out32(uint16_t port, uint32_t value) {
-    syscall2(SYSCALL_IO_OUT32, port, value);
+    syscall2(krnl::syscall::io_out32, port, value);
 }
 uint8_t u::syscall::io_in8(uint16_t port) {
-    return (uint8_t)syscall1(SYSCALL_IO_IN8, port);
+    return (uint8_t)syscall1(krnl::syscall::io_in8, port);
 }
 uint16_t u::syscall::io_in16(uint16_t port) {
-    return (uint16_t)syscall1(SYSCALL_IO_IN16, port);
+    return (uint16_t)syscall1(krnl::syscall::io_in16, port);
 }
 uint32_t u::syscall::io_in32(uint16_t port) {
-    return syscall1(SYSCALL_IO_IN32, port);
+    return syscall1(krnl::syscall::io_in32, port);
 }

@@ -72,14 +72,14 @@ typedef struct {
 /** Integer type used to store bitmap bits. */
 typedef size_t BITMAP_WORD;
 /** Number of bits in a BITMAP_WORD. */
-#define BITS_PER_WORD (sizeof(tb::BITMAP_WORD) * 8)
+static const size_t bits_per_word = sizeof(BITMAP_WORD) * 8;
 
 /**
  * Returns the number of words needed to store `_bits` bitmap bits.
  * @param _bits Number of bits to store.
  * @warning `_bits` may be evaluated more than once. Do not use an expression with side effects.
  */
-#define tb_bitmap_needed_word_count_(_bits) tb_size_to_blocks_((_bits), BITS_PER_WORD)
+#define tb_bitmap_needed_word_count_(_bits) tb_size_to_blocks_((_bits), tb::bits_per_word)
 
 /** Bitmap backed by a caller-provided, fixed-capacity word array. */
 typedef struct {
@@ -88,7 +88,7 @@ typedef struct {
 } BITMAP;
 
 /** Returned by bitmap search functions when no matching bit is found. */
-#define BITMAP_NOT_FOUND -1
+static const long bitmap_not_found = -1;
 
 /* list ***********************************************************************/
 

@@ -188,7 +188,7 @@ static void enable_a20(void) {
     print(" \r[DONE]\n");
 }
 
-#define SERIAL_BAUD_RATE 115200
+static const int serial_baud_rate = 115200;
 static SERIAL s_serial;
 
 static void print(char const *string) {
@@ -207,9 +207,9 @@ static void print_loading_indicator(void) {
     loading_char_idx %= sizeof(loading_chars) / sizeof(*loading_chars);
 }
 
-#define KERNEL_FILE_NAME "YJKERNELSYS" /* YJKERNEL.SYS */
+static const char kernel_file_name[] = "YJKERNELSYS" /* YJKERNEL.SYS */;
 extern "C" void boot1_main(void) {
-    serial_init(&s_serial, SERIAL_BAUD_RATE);
+    serial_init(&s_serial, serial_baud_rate);
     print("\033[0m\033[?7h"); /* Reset attributes, and enable line-wrapping (Either QEMU or GRUB seems to disable this) */
     print("\nYJK Operating System second-stage boot-loader\n");
     print("Copyright (c) 2026, Oh Inseo\n\n");
@@ -219,7 +219,7 @@ extern "C" void boot1_main(void) {
     FAT_DIRENT *kernel_file_ent = NULL;
     for (int i = 0; i < 16; i++) {
         print_loading_indicator();
-        if (bytes_equal((uint8_t const *)boot_root_dir[i].file_name, (uint8_t const *)KERNEL_FILE_NAME, sizeof(boot_root_dir[i].file_name))) {
+        if (bytes_equal((uint8_t const *)boot_root_dir[i].file_name, (uint8_t const *)kernel_file_name, sizeof(boot_root_dir[i].file_name))) {
             kernel_file_ent = &boot_root_dir[i];
             break;
         }

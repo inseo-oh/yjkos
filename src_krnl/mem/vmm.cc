@@ -89,7 +89,7 @@ static void mark_page_committed(krnl::UNCOMMITTED_OBJECT *uobject, long page_ind
     tb::bitmap::clear_bit(&uobject->bitmap, page_index);
 }
 static bool has_uncommitted_pages(krnl::UNCOMMITTED_OBJECT const *uobject) {
-    return tb::bitmap::find_first_set_bit(&uobject->bitmap, 0) != BITMAP_NOT_FOUND;
+    return tb::bitmap::find_first_set_bit(&uobject->bitmap, 0) != tb::bitmap_not_found;
 }
 static bool get_uncommited_count(krnl::UNCOMMITTED_OBJECT const *uobject) {
     long count = 0;
