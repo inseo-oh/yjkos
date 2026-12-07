@@ -98,11 +98,11 @@ namespace krnl {
  * The kernel uses one address space, and each user process has its own.
  */
 struct vmm_addrspace {
-    krnl::hal::ADDRSPACE *hal_addrspace;                /**< Hardware-specific address space state. */
-    tb::VECTOR<VMM_OBJECT> avail_objects;               /**< List of available virtual memory ranges. */
-    tb::VECTOR<VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
-    tb::VECTOR<UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
-    bool is_user;                                       /**< Whether this address space is for user mode. */
+    krnl::hal::ADDRSPACE *hal_addrspace;                  /**< Hardware-specific address space state. */
+    tb::VECTOR<::VMM_OBJECT> avail_objects;               /**< List of available virtual memory ranges. */
+    tb::VECTOR<::VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
+    tb::VECTOR<::UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
+    bool is_user;                                         /**< Whether this address space is for user mode. */
 
     vmm_addrspace()
         : hal_addrspace(NULL), avail_objects(), allocated_objects(), uncommitted_objects(), is_user(false) {}
