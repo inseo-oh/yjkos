@@ -45,7 +45,7 @@ krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program
     ALLOC_RANGE *alloc_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
     uintptr_t *memory_boundaries = new (NOTHROW) uintptr_t[needed_range_len * 2];
     ALLOC_RANGE *merged_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
-    VMM_OBJECT **objects = new (NOTHROW) VMM_OBJECT *[needed_range_len];
+    krnl::VMM_OBJECT **objects = new (NOTHROW) krnl::VMM_OBJECT *[needed_range_len];
     uint32_t *map_flags = new (NOTHROW) uint32_t[needed_range_len];
 
     if (alloc_ranges == NULL ||
@@ -168,7 +168,7 @@ krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program
         elf_loadFile(&elf, VIRTUAL);
         /* Protect pages as needed */
         for (long i = 0; i < merged_ranges_len; i++) {
-            VMM_OBJECT *object = objects[i];
+            krnl::VMM_OBJECT *object = objects[i];
             krnl::VMM_MAP_FLAGS flags = static_cast<krnl::VMM_MAP_FLAGS>(map_flags[i]);
             krnl::hal::mmu::remap(object->base, object->size / krnl::hal::mmu::page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }

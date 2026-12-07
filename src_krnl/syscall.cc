@@ -33,7 +33,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         uint32_t size = input.args[1];
         uint32_t flags = input.args[2];
         /* TODO: Validate arguments (especially size <= LONG_MAX) */
-        VMM_OBJECT *object = NULL;
+        krnl::VMM_OBJECT *object = NULL;
         krnl::RESULT res = krnl::vmm::alloc_object(&object, addrspace, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         if (res != krnl::RESULT_OK) {
             goto vm_alloc_out;
@@ -59,7 +59,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         uint32_t size = input.args[2];
         uint32_t flags = input.args[3];
         /* TODO: Validate arguments (especially size <= LONG_MAX) */
-        VMM_OBJECT *object = NULL;
+        krnl::VMM_OBJECT *object = NULL;
         krnl::RESULT res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         if (res != krnl::RESULT_OK) {
             goto vm_alloc_at_out;
@@ -81,9 +81,9 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      **************************************************************************/
     case SYSCALL_VMM_FREE: {
         void *ptr = (void *)input.args[0];
-        VMM_OBJECT *found_object = NULL;
+        krnl::VMM_OBJECT *found_object = NULL;
         for (long i = 0; i < addrspace->allocated_objects.len(); i++) {
-            VMM_OBJECT *object = &addrspace->allocated_objects[i];
+            krnl::VMM_OBJECT *object = &addrspace->allocated_objects[i];
             if (object->base == ptr) {
                 found_object = object;
                 break;

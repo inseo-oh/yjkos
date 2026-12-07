@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-static TB_HEAP s_heap;
+static tb::HEAP s_heap;
 
 static uint8_t s_initial_heap[1024 * 1024 * 2];
 static bool s_initialized = false;
@@ -49,7 +49,7 @@ void tb::heap::free_alloc(void *ptr) {
 krnl::RESULT krnl::expand(void) {
     enter_critical_section();
     long tb_heap_size = krnl::pmm::get_total_mem_size(); /* TODO: Limit to certain size */
-    VMM_OBJECT *object;
+    krnl::VMM_OBJECT *object;
     krnl::RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {
         tb_printf("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);

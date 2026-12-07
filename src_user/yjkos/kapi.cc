@@ -83,10 +83,10 @@ void u::syscall::vmm_free(void *ptr) {
     syscall1(SYSCALL_VMM_FREE, (uintptr_t)ptr);
 }
 krnl::RESULT u::syscall::vmm_alloc_at(void **ptr_out, void *virt_base, long size, krnl::VMM_MAP_FLAGS flags) {
-    return u::syscall::vmm_alloc_object_at(ptr_out, virt_base, VMM_OBJECT_NO_PHYS, size, flags);
+    return u::syscall::vmm_alloc_object_at(ptr_out, virt_base, krnl::VMM_OBJECT_NO_PHYS, size, flags);
 }
 krnl::RESULT u::syscall::vmm_alloc(void **ptr_out, long size, krnl::VMM_MAP_FLAGS flags) {
-    return u::syscall::vmm_alloc_object(ptr_out, VMM_OBJECT_NO_PHYS, size, flags);
+    return u::syscall::vmm_alloc_object(ptr_out, krnl::VMM_OBJECT_NO_PHYS, size, flags);
 }
 krnl::RESULT u::syscall::vmm_map(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_object(ptr_out, phys_base, size, flags);

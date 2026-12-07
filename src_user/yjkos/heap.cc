@@ -6,7 +6,7 @@
 #include <toolbox.hh>
 #include <user/yjkos.hh>
 
-static TB_HEAP s_heap;
+static tb::HEAP s_heap;
 static bool s_initialized = false;
 
 static void init(void) {

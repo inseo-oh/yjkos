@@ -26,7 +26,7 @@ static inline void atomic_store_bool(volatile bool *ptr, bool value) {
         : "memory");
 }
 
-bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
+bool __mutex_try_lock(MUTEX *self, tb::SOURCE_LOCATION loc) {
     enter_critical_section();
     if (atomic_exchange_bool(&self->locked, true)) {
         leave_critical_section();
@@ -37,7 +37,7 @@ bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
     return true;
 }
 
-void __mutex_lock(MUTEX *self, TB_SOURCE_LOCATION loc) {
+void __mutex_lock(MUTEX *self, tb::SOURCE_LOCATION loc) {
     enter_critical_section();
     if (!__mutex_try_lock(self, loc)) {
         krnl::sched::wait_mutex(self, &loc);

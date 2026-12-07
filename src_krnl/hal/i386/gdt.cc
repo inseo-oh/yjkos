@@ -39,7 +39,7 @@ typedef struct {
     uint16_t ldtr, _reserved10;
     uint16_t _reserved11, iopb;
     uint16_t ssp;
-    TB_BITMAP_WORD io_bitmap[tb_bitmap_needed_word_count_(65536)];
+    tb::BITMAP_WORD io_bitmap[tb_bitmap_needed_word_count_(65536)];
 } TASK_STATE_SEGMENT;
 
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
@@ -155,7 +155,7 @@ static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
 const uint16_t krnl::hal::i386::gdt::kernel_cs = KERNEL_CS;
 const uint16_t krnl::hal::i386::gdt::kernel_ds = KERNEL_DS;
 const uint16_t krnl::hal::i386::gdt::user_cs = USER_CS;
-const uint16_t hal_i386_gdt_user_ds = USER_DS;
+extern "C" const uint16_t krnl::hal::i386::hal_i386_gdt_user_ds = USER_DS;
 
 /* Initialization *************************************************************/
 

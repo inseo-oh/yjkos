@@ -20,8 +20,8 @@
  * @note Initialize the mutex to zero before use.
  */
 typedef struct {
-    bool locked;                    /**< Whether the mutex is locked. */
-    TB_SOURCE_LOCATION lock_source; /**< Source location that most recently acquired the mutex. */
+    bool locked;                     /**< Whether the mutex is locked. */
+    tb::SOURCE_LOCATION lock_source; /**< Source location that most recently acquired the mutex. */
 } MUTEX;
 
 /**
@@ -30,14 +30,14 @@ typedef struct {
  * @param loc Source location of the lock attempt.
  * @return true if this call acquired the mutex; false if it was already locked.
  */
-bool __mutex_try_lock(MUTEX *self, TB_SOURCE_LOCATION loc);
+bool __mutex_try_lock(MUTEX *self, tb::SOURCE_LOCATION loc);
 
 /**
  * Acquires a mutex, suspending the current thread until the mutex is available.
  * @param self Mutex to acquire.
  * @param loc Source location of the lock attempt.
  */
-void __mutex_lock(MUTEX *self, TB_SOURCE_LOCATION loc);
+void __mutex_lock(MUTEX *self, tb::SOURCE_LOCATION loc);
 
 /**
  * Releases a mutex.
@@ -67,6 +67,7 @@ typedef struct {
 } PROCESS;
 
 namespace krnl {
+
 namespace process {
 
 /**
@@ -88,22 +89,21 @@ PROCESS *ref(PROCESS *self);
  * @param self Process to release. A NULL pointer is ignored.
  */
 void unref(PROCESS *self);
+
 } // namespace process
-} // namespace krnl
 
 /* thread *********************************************************************/
 
 /** Represents a schedulable thread and its kernel-managed state. */
 typedef struct {
-    krnl::hal::THREAD *hal_thread;                 /**< Hardware-specific thread state. */
-    PROCESS *process;                              /**< Non-owning reference to the associated process. */
-    MUTEX *waiting_mutex;                          /**< Non-owning reference to the mutex this thread is waiting to acquire. */
-    TB_SOURCE_LOCATION waiting_mutex_requested_by; /**< Source location of the pending mutex lock request. */
-    VMM_OBJECT *stack_object;                      /**< Virtual memory object used for the thread stack, or NULL. */
-    bool shutdown;                                 /**< Whether the scheduler should shut down this thread. */
+    krnl::hal::THREAD *hal_thread;                  /**< Hardware-specific thread state. */
+    PROCESS *process;                               /**< Non-owning reference to the associated process. */
+    MUTEX *waiting_mutex;                           /**< Non-owning reference to the mutex this thread is waiting to acquire. */
+    tb::SOURCE_LOCATION waiting_mutex_requested_by; /**< Source location of the pending mutex lock request. */
+    VMM_OBJECT *stack_object;                       /**< Virtual memory object used for the thread stack, or NULL. */
+    bool shutdown;                                  /**< Whether the scheduler should shut down this thread. */
 } THREAD;
 
-namespace krnl {
 namespace thread {
 
 /**
@@ -131,11 +131,10 @@ void destroy(THREAD *self);
  * @param to Thread to switch to.
  */
 void switch_to(THREAD *from, THREAD *to);
+
 } // namespace thread
-} // namespace krnl
 
 /* sched **********************************************************************/
-namespace krnl {
 namespace sched {
 
 /**
@@ -143,7 +142,7 @@ namespace sched {
  * @param mutex Mutex the current thread is waiting to acquire.
  * @param lock_source Source location of the lock request.
  */
-void wait_mutex(MUTEX *mutex, TB_SOURCE_LOCATION const *lock_source);
+void wait_mutex(MUTEX *mutex, tb::SOURCE_LOCATION const *lock_source);
 
 /**
  * Adds a thread to the scheduler queue for its process priority.
@@ -157,7 +156,9 @@ void schedule(void);
 void init_initial_process(void);
 /** Displays scheduler queues, processes, and threads. */
 void show(void);
+
 } // namespace sched
+
 } // namespace krnl
 
 #endif

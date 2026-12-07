@@ -74,7 +74,7 @@ krnl::RESULT krnl::hal::thread::create(krnl::hal::THREAD **thread_out, uint32_t 
     stack_bottom[STACK_IDX_ESI] = 0;
     stack_bottom[STACK_IDX_EBX] = 0;
     stack_bottom[STACK_IDX_EBP] = 0;
-    stack_bottom[STACK_IDX_IRET_SS] = is_user ? hal_i386_gdt_user_ds : krnl::hal::i386::gdt::kernel_ds;
+    stack_bottom[STACK_IDX_IRET_SS] = is_user ? krnl::hal::i386::hal_i386_gdt_user_ds : krnl::hal::i386::gdt::kernel_ds;
     stack_bottom[STACK_IDX_IRET_ESP] = (uint32_t)stack_top;
     stack_bottom[STACK_IDX_EFLAGS] = HAL_I386_EFLAGS_IF;
     stack_bottom[STACK_IDX_IRET_CS] = is_user ? krnl::hal::i386::gdt::user_cs : krnl::hal::i386::gdt::kernel_cs;

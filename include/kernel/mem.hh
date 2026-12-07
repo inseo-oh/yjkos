@@ -13,6 +13,8 @@
 #include <toolbox.hh>
 #include <vector.hh>
 
+namespace krnl {
+
 /* pmm ************************************************************************/
 
 /** Describes a physical memory allocation. */
@@ -29,7 +31,6 @@ struct ALLOCATED_PAGE_INFO {
 };
 
 #ifdef YJKERNEL_SOURCE
-namespace krnl {
 namespace pmm {
 
 /**
@@ -62,8 +63,8 @@ long get_total_mem_size(void);
 
 /** Displays physical memory pool information. */
 void show(void);
+
 } // namespace pmm
-} // namespace krnl
 #endif
 
 /* vmm ************************************************************************/
@@ -88,10 +89,8 @@ struct VMM_OBJECT {
  */
 typedef struct {
     VMM_OBJECT *object; /**< Non-owning reference to the virtual memory object. */
-    TB_BITMAP bitmap;   /**< Bitmap with set bits for uncommitted pages. */
+    tb::BITMAP bitmap;  /**< Bitmap with set bits for uncommitted pages. */
 } UNCOMMITTED_OBJECT;
-
-namespace krnl {
 
 /**
  * Holds the virtual memory state for an address space.
@@ -107,10 +106,8 @@ struct vmm_addrspace {
     vmm_addrspace()
         : hal_addrspace(NULL), avail_objects(), allocated_objects(), uncommitted_objects(), is_user(false) {}
 };
-} // namespace krnl
 
 #ifdef YJKERNEL_SOURCE
-namespace krnl {
 namespace vmm {
 
 /**
@@ -298,9 +295,13 @@ void page_fault(void *ptr, bool was_present, bool was_write, bool was_user, krnl
 
 /** Displays virtual memory information. */
 void show(void);
-} // namespace vmm
-} // namespace krnl
 
+} // namespace vmm
+
+} // namespace krnl
+#else
+
+} // namespace krnl
 #endif
 
 #endif

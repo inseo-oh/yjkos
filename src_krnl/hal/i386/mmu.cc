@@ -82,7 +82,7 @@ static int pte_index_of(void *ptr) {
 
 static krnl::RESULT create_page_directory(int pde_index) {
     krnl::RESULT result;
-    ALLOCATED_PAGE_INFO info(0, 0);
+    krnl::ALLOCATED_PAGE_INFO info(0, 0);
     result = krnl::pmm::malloc(&info, 1);
     if (result != krnl::RESULT_OK) {
         return result;
@@ -319,7 +319,7 @@ void krnl::hal::i386::mmu::init(void) {
 /******************************************************************************/
 
 struct krnl::hal::addrspace {
-    ALLOCATED_PAGE_INFO pd_alloc;
+    krnl::ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
     addrspace() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
     }
@@ -330,7 +330,7 @@ krnl::RESULT krnl::hal::mmu::create_addrspace(krnl::hal::ADDRSPACE **addrspace_o
     tb_assert(0 < page_count);
     krnl::RESULT res;
     krnl::hal::ADDRSPACE *self = new (NOTHROW) krnl::hal::ADDRSPACE;
-    ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
+    krnl::ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
     bool page_allocated = false;
     if (!self) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -375,7 +375,7 @@ void krnl::hal::mmu::delete_addrspace(krnl::hal::ADDRSPACE *self) {
         for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
             uint32_t pde = pde_list[pde_off];
             if (pde & HAL_I386_MMU_PDE_FLAG_P) {
-                ALLOCATED_PAGE_INFO page_table(krnl::PHYS_PTR(pde & ~0xfffu), 1);
+                krnl::ALLOCATED_PAGE_INFO page_table(krnl::PHYS_PTR(pde & ~0xfffu), 1);
                 krnl::pmm::free(&page_table);
             }
         }

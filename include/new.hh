@@ -15,29 +15,74 @@ struct NOTHROW_T {};
 extern NOTHROW_T const NOTHROW;
 
 namespace tb {
+
 namespace heap {
 
-/** Platform-provided allocation hooks used by the global allocation operators. */
+/**
+ * Allocates storage for the global allocation operators.
+ * @param size Number of bytes to allocate.
+ * @return Pointer to the storage, or NULL if allocation fails.
+ */
 void *malloc(size_t size);
-/** Platform-provided deallocation hook used by the global deallocation operators. */
+
+/**
+ * Releases storage allocated by `malloc`.
+ * @param ptr Storage to release; NULL is ignored.
+ */
 void free_alloc(void *ptr);
+
 } // namespace heap
+
 } // namespace tb
 
-/** Allocates memory without throwing. */
+/**
+ * Allocates an object without throwing.
+ * @param size Number of bytes to allocate.
+ * @param tag Nothrow allocation tag.
+ * @return Pointer to storage, or NULL if allocation fails.
+ */
 void *operator new(size_t size, NOTHROW_T const &tag) throw();
-/** Allocates an array without throwing. */
+
+/**
+ * Allocates an array without throwing.
+ * @param size Number of bytes to allocate.
+ * @param tag Nothrow allocation tag.
+ * @return Pointer to storage, or NULL if allocation fails.
+ */
 void *operator new[](size_t size, NOTHROW_T const &tag) throw();
-/** Frees memory allocated by the nothrow allocation function. */
+
+/**
+ * Frees storage allocated by the nothrow object allocation function.
+ * @param ptr Storage to release.
+ */
 void operator delete(void *ptr) throw();
-/** Frees memory allocated by the nothrow array allocation function. */
+
+/**
+ * Frees storage allocated by the nothrow array allocation function.
+ * @param ptr Storage to release.
+ */
 void operator delete[](void *ptr) throw();
-/** Matching deallocation for a failed nothrow object construction. */
+
+/**
+ * Matching deallocation for a failed nothrow object construction.
+ * @param ptr Storage to release.
+ * @param tag Nothrow allocation tag.
+ */
 void operator delete(void *ptr, NOTHROW_T const &tag) throw();
-/** Matching deallocation for a failed nothrow array construction. */
+
+/**
+ * Matching deallocation for a failed nothrow array construction.
+ * @param ptr Storage to release.
+ * @param tag Nothrow allocation tag.
+ */
 void operator delete[](void *ptr, NOTHROW_T const &tag) throw();
 
-/** Returns caller-provided storage unchanged. */
+/**
+ * Returns caller-provided storage unchanged for placement construction.
+ * @param size Ignored; required by the allocation operator signature.
+ * @param storage Caller-provided storage.
+ * @return `storage`.
+ */
 inline void *operator new(size_t size, void *storage) throw() {
     (void)size;
     return storage;

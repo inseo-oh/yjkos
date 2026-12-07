@@ -13,42 +13,42 @@ static uint8_t const POISON_VALUES[] = {
     0xd7, 0x67, 0xaa, 0x5a};
 
 typedef struct {
-    TB_LIST_NODE_HEADER list_node_header;
-    TB_MAX_ALIGN *block_pool;
-    TB_BITMAP block_bitmap;
+    tb::LIST_NODE_HEADER list_node_header;
+    tb::MAX_ALIGN *block_pool;
+    tb::BITMAP block_bitmap;
     long block_count;
     long used_block_count;
     long page_count;
-    __extension__ TB_MAX_ALIGN data[0];
+    __extension__ tb::MAX_ALIGN data[0];
 } POOL_HEADER;
 
 typedef struct {
-    TB_LIST_NODE_HEADER list_node_header;
+    tb::LIST_NODE_HEADER list_node_header;
     POOL_HEADER *pool;
     long block_count;
     long size;
-    __extension__ TB_MAX_ALIGN data[0];
+    __extension__ tb::MAX_ALIGN data[0];
 } ALLOC_HEADER;
 
 struct heap {
     long page_size;
     long block_size;
     long free_block_count;
-    TB_LIST heap_pool_list; /* POOL_HEADER items */
-    TB_LIST alloc_list;     /* ALLOC_HEADER items */
+    tb::LIST heap_pool_list; /* POOL_HEADER items */
+    tb::LIST alloc_list;     /* ALLOC_HEADER items */
 };
 
 static long actual_alloc_size(long size) {
     return size + sizeof(ALLOC_HEADER) + sizeof(POISON_VALUES);
 }
 static ALLOC_HEADER *alloc_header_of(void *ptr) {
-    if ((ptr == NULL) || (!tb::util::is_aligned((uintptr_t)ptr, TB_ALIGNOF(TB_MAX_ALIGN))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
+    if ((ptr == NULL) || (!tb::util::is_aligned((uintptr_t)ptr, TB_ALIGNOF(tb::MAX_ALIGN))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
         return NULL;
     }
     return (ALLOC_HEADER *)(void *)((char *)ptr - offsetof(ALLOC_HEADER, data));
 }
 
-static void check_heap_overflow(TB_HEAP *self) {
+static void check_heap_overflow(tb::HEAP *self) {
     bool die = false;
     for (ALLOC_HEADER *alloc = static_cast<ALLOC_HEADER *>(self->alloc_list.front); alloc != NULL; alloc = static_cast<ALLOC_HEADER *>(alloc->list_node_header.next)) {
         bool corrupted = false;
@@ -70,10 +70,10 @@ static void check_heap_overflow(TB_HEAP *self) {
         }
     }
 }
-static long byte_count_for_block_count(TB_HEAP *self, long block_count) {
+static long byte_count_for_block_count(tb::HEAP *self, long block_count) {
     return (self->block_size * block_count) - (sizeof(ALLOC_HEADER) + sizeof(POISON_VALUES));
 }
-static void *alloc_from_pool(TB_HEAP *self, POOL_HEADER *pool, long size) {
+static void *alloc_from_pool(tb::HEAP *self, POOL_HEADER *pool, long size) {
     uintptr_t alloc_off = 0;
     if (size == 0) {
         return NULL;
@@ -96,7 +96,7 @@ static void *alloc_from_pool(TB_HEAP *self, POOL_HEADER *pool, long size) {
         tb_assert(!tb::bitmap::is_bit_set(&pool->block_bitmap, block_index + i));
     }
     alloc_off = block_index * self->block_size;
-    tb_assert(tb::util::is_aligned(alloc_off, TB_ALIGNOF(TB_MAX_ALIGN)));
+    tb_assert(tb::util::is_aligned(alloc_off, TB_ALIGNOF(tb::MAX_ALIGN)));
     alloc = (ALLOC_HEADER *)((char *)pool->block_pool + alloc_off);
     pool->used_block_count += block_count;
 out:
@@ -117,7 +117,7 @@ out:
     tb::list::insert_back(&self->alloc_list, &alloc->list_node_header);
     return alloc->data;
 }
-void tb::heap::add_mem(TB_HEAP *self, void *mem, long mem_size) {
+void tb::heap::add_mem(tb::HEAP *self, void *mem, long mem_size) {
     long max_block_count = tb::util::size_to_blocks(mem_size, self->block_size);
 
     long words_len = tb::bitmap::needed_word_count(max_block_count);
@@ -139,7 +139,7 @@ void tb::heap::add_mem(TB_HEAP *self, void *mem, long mem_size) {
     words_len = tb::bitmap::needed_word_count(total_block_count);
     bitmap_size = words_len * sizeof(uint32_t);
     /* Don't forget to align! *************************************************/
-    bitmap_size += (TB_ALIGNOF(TB_MAX_ALIGN) - (bitmap_size % TB_ALIGNOF(TB_MAX_ALIGN)));
+    bitmap_size += (TB_ALIGNOF(tb::MAX_ALIGN) - (bitmap_size % TB_ALIGNOF(tb::MAX_ALIGN)));
 
     long total_size = total_block_count * self->block_size;
     long max_pool_size = total_size - bitmap_size - sizeof(POOL_HEADER);
@@ -147,11 +147,11 @@ void tb::heap::add_mem(TB_HEAP *self, void *mem, long mem_size) {
 
     /* Initialize the pool.****************************************************/
     char *pool_start = ((char *)pool->data) + bitmap_size;
-    tb_assert(((uintptr_t)pool_start % TB_ALIGNOF(TB_MAX_ALIGN)) == 0);
+    tb_assert(((uintptr_t)pool_start % TB_ALIGNOF(tb::MAX_ALIGN)) == 0);
     pool->page_count = page_count;
     pool->block_bitmap.words_len = words_len;
     pool->block_bitmap.words = (uint32_t *)pool->data;
-    pool->block_pool = (TB_MAX_ALIGN *)pool_start;
+    pool->block_pool = (tb::MAX_ALIGN *)pool_start;
     pool->block_count = pool_block_count;
     pool->used_block_count = 0;
     tb::memory::set(pool->block_bitmap.words, 0, pool->block_bitmap.words_len * sizeof(*pool->block_bitmap.words));
@@ -160,7 +160,7 @@ void tb::heap::add_mem(TB_HEAP *self, void *mem, long mem_size) {
     self->free_block_count += pool->block_count;
     tb::list::insert_back(&self->heap_pool_list, &pool->list_node_header);
 }
-void *tb::heap::alloc(TB_HEAP *self, long size) {
+void *tb::heap::alloc(tb::HEAP *self, long size) {
     check_heap_overflow(self);
     long actual_size = actual_alloc_size(size);
     long actual_block_count = tb::util::size_to_blocks(actual_size, self->block_size);
@@ -186,7 +186,7 @@ void *tb::heap::alloc(TB_HEAP *self, long size) {
     check_heap_overflow(self);
     return result;
 }
-void tb::heap::free(TB_HEAP *self, void *ptr) {
+void tb::heap::free(tb::HEAP *self, void *ptr) {
     if (ptr == NULL) {
         return;
     }
@@ -213,7 +213,7 @@ void tb::heap::free(TB_HEAP *self, void *ptr) {
     check_heap_overflow(self);
     return;
 }
-void *tb::heap::realloc(TB_HEAP *self, void *ptr, long new_size) {
+void *tb::heap::realloc(tb::HEAP *self, void *ptr, long new_size) {
     if (ptr == NULL) {
         return tb::heap::alloc(self, new_size);
     }

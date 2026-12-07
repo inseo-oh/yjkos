@@ -20,7 +20,7 @@ krnl::RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long in
     krnl::VMM_ADDRSPACE *addrspace = process->addrspace;
     bool is_user = addrspace->is_user;
     tb_assert(!is_user || (is_user && 0 < init_stack_size));
-    VMM_OBJECT *stack_object = NULL;
+    krnl::VMM_OBJECT *stack_object = NULL;
     THREAD *thread = NULL;
     void *stack_base = NULL;
     krnl::hal::THREAD *hal_thread = NULL;

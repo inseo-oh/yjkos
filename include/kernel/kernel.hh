@@ -45,8 +45,15 @@ typedef enum {
 } RESULT;
 
 namespace hal {
+
+namespace i386 {
+
+struct trap_frame;
+
+}
 /** Opaque processor trap frame type. */
-typedef struct trap_frame TRAP_FRAME;
+typedef i386::trap_frame TRAP_FRAME;
+
 } // namespace hal
 
 /* ELF loader *****************************************************************/

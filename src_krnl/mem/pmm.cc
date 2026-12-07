@@ -92,11 +92,11 @@ static long bit_index_for_page_pool_block(long level, long block) {
 }
 
 struct PAGE_POOL {
-    TB_BITMAP bitmap;
+    tb::BITMAP bitmap;
     krnl::PHYS_PTR base;
     long page_count;
 
-    PAGE_POOL(TB_BITMAP bitmap, krnl::PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
+    PAGE_POOL(tb::BITMAP bitmap, krnl::PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
 };
 
 static long to_nearest_block_size(long page_count) {
@@ -147,7 +147,7 @@ static krnl::RESULT pool_prepare_malloc(
     *found_block_index_out = found_block_index;
     return krnl::RESULT_OK;
 }
-static krnl::RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
+static krnl::RESULT pool_malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
     long block_size;
     long wanted_level;
     long found_level;
@@ -178,7 +178,7 @@ static krnl::RESULT pool_malloc(ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self,
     alloc_out->page_count = block_size;
     return krnl::RESULT_OK;
 }
-static void pool_free(PAGE_POOL *self, ALLOCATED_PAGE_INFO const *info) {
+static void pool_free(PAGE_POOL *self, krnl::ALLOCATED_PAGE_INFO const *info) {
     tb_assert(info->page_count > 0);
     tb_assert(info->page_count <= self->page_count);
     long offset = info->base.addr - self->base.addr;
@@ -236,7 +236,7 @@ krnl::RESULT krnl::pmm::register_mem(krnl::PHYS_PTR base, long page_count) {
     krnl::PHYS_PTR curr_base = base;
     long remaining_page_count = page_count;
     while (remaining_page_count != 0) {
-        TB_BITMAP bitmap;
+        tb::BITMAP bitmap;
         krnl::RESULT res;
         long pool_size;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
@@ -263,7 +263,7 @@ krnl::RESULT krnl::pmm::register_mem(krnl::PHYS_PTR base, long page_count) {
     leave_critical_section();
     return krnl::RESULT_OK;
 }
-krnl::RESULT krnl::pmm::malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
+krnl::RESULT krnl::pmm::malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
     enter_critical_section();
     tb_assert(page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
@@ -275,7 +275,7 @@ krnl::RESULT krnl::pmm::malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count) 
     leave_critical_section();
     return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
-void krnl::pmm::free(ALLOCATED_PAGE_INFO const *alloc) {
+void krnl::pmm::free(krnl::ALLOCATED_PAGE_INFO const *alloc) {
     enter_critical_section();
     tb_assert(alloc->base.addr != 0);
     tb_assert(alloc->page_count != 0);

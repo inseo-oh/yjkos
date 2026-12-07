@@ -68,11 +68,14 @@
 #include <kernel/kernel.hh>
 #include <stdint.h>
 
+namespace krnl {
+
+namespace hal {
+
+namespace i386 {
+
 /* hal_i386_gdt ***************************************************************/
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace gdt {
 
 /** Initializes the global descriptor table and task-state segment. */
@@ -95,51 +98,36 @@ extern const uint16_t kernel_cs;
 extern const uint16_t kernel_ds;
 /** User code segment selector. */
 extern const uint16_t user_cs;
+
 } // namespace gdt
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 /** User data segment selector. */
-extern const uint16_t hal_i386_gdt_user_ds;
+extern "C" const uint16_t hal_i386_gdt_user_ds;
 
 /* hal_i386_idt ***************************************************************/
 
 /** Size of the kernel stack used for privilege transitions, in bytes. */
 #define HAL_I386_ESP0_STACK_SIZE 4096
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace idt {
 
 /** Initializes the interrupt descriptor table. */
 void init(void);
 /** Loads the interrupt descriptor table. */
 void load(void);
+
 } // namespace idt
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* hal_i386_mmu ***************************************************************/
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace mmu {
 
 /** Initializes the i386 memory-management unit. */
 void init(void);
+
 } // namespace mmu
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* hal_i386_multiboot *********************************************************/
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace multiboot {
 
 /**
@@ -147,10 +135,8 @@ namespace multiboot {
  * @param mb_info_addr Physical address of the Multiboot information structure.
  */
 void parse(krnl::PHYS_PTR mb_info_addr);
+
 } // namespace multiboot
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* hal_i386_pic ***************************************************************/
 
@@ -160,9 +146,6 @@ void parse(krnl::PHYS_PTR mb_info_addr);
  */
 typedef void(HAL_I386_IRQ_HANDLER)(int irq_num);
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace pic {
 
 /**
@@ -200,30 +183,21 @@ void init(void);
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
 krnl::RESULT register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
+
 } // namespace pic
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* hal_i386_pit ***************************************************************/
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace pit {
 
 /** Initializes the programmable interval timer. */
 void init();
+
 } // namespace pit
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* hal_i386_trap **************************************************************/
 
 /** @cond INTERNAL */
-namespace krnl {
-namespace hal {
 
 /** Register state saved when a 32-bit x86 trap occurs. */
 struct trap_frame {
@@ -249,27 +223,17 @@ struct trap_frame {
     uint32_t esp_usermode; /**< User-mode stack pointer, when saved. */
     uint32_t ss_usermode;  /**< User-mode stack segment selector, when saved. */
 } __attribute__((aligned(4)));
-} // namespace hal
-} // namespace krnl
 /** @endcond */
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace trap {
 
 /** Registers the i386 trap handlers. */
 void init(void);
+
 } // namespace trap
-} // namespace i386
-} // namespace hal
-} // namespace krnl
 
 /* Misc ************************************************************************/
 
-namespace krnl {
-namespace hal {
-namespace i386 {
 namespace cpu {
 
 /** @return Current EFLAGS register value. */
@@ -286,9 +250,13 @@ uint32_t read_cr2(void);
  * @param cr3 New CR3 value.
  */
 void load_cr3(uint32_t cr3);
+
 } // namespace cpu
+
 } // namespace i386
+
 } // namespace hal
+
 } // namespace krnl
 
 #endif

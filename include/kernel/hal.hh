@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 namespace krnl {
+
 namespace hal {
 
 /** I/O port address. */
@@ -45,6 +46,7 @@ void write(int chr);
  * @return Character read from the console.
  */
 int read(void);
+
 } // namespace console
 
 /* hal_io *********************************************************************/
@@ -100,6 +102,7 @@ uint32_t in32(PORT_ADDR port);
  * @param len Number of 16-bit values to read.
  */
 void in16_rep(PORT_ADDR port, void *buf, size_t len);
+
 } // namespace io
 
 /* hal_mmu ********************************************************************/
@@ -174,9 +177,6 @@ krnl::RESULT unmap(void *virt_base, long page_count);
  * @param phys_base Physical base address.
  */
 void scratch_map(krnl::PHYS_PTR phys_base);
-} // namespace mmu
-
-namespace mmu {
 
 /**
  * Creates a new address space.
@@ -205,6 +205,7 @@ void snapshot_current_to_addrspace(ADDRSPACE *self);
  * @param self Address space that contains the page tables to load.
  */
 void load_from_addrspace(ADDRSPACE const *self);
+
 } // namespace mmu
 
 /* krnl::hal::system::reboot *****************************************************************/
@@ -213,6 +214,7 @@ namespace system {
 
 /** Reboots the computer. */
 void reboot(void);
+
 } // namespace system
 
 /* hal_serial *****************************************************************/
@@ -246,14 +248,19 @@ void write_byte(SERIAL *self, int byte);
  * @return Byte read from the serial port.
  */
 int read_byte(SERIAL *self);
+
 } // namespace serial
 
 /* hal_trap *******************************************************************/
 
 namespace trap {
 
-/** Displays a trap frame for diagnostics. */
+/**
+ * Displays a trap frame for diagnostics.
+ * @param frame Trap frame to display.
+ */
 void dump_frame(krnl::hal::TRAP_FRAME const *frame);
+
 } // namespace trap
 
 /* hal_stacktrace **************************************************************/
@@ -268,6 +275,7 @@ void for_trap_frame(krnl::hal::TRAP_FRAME const *frame);
 
 /** Displays a stack trace using the current stack pointer. */
 void for_current(void);
+
 } // namespace stacktrace
 
 /* hal_syscall ****************************************************************/
@@ -290,6 +298,7 @@ void unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *f
  * @param result Result code to write.
  */
 void prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result);
+
 } // namespace syscall
 
 /* thread *********************************************************************/
@@ -321,6 +330,7 @@ void destroy(THREAD *self);
  * @param to Thread to switch to.
  */
 void switch_to(THREAD *from, THREAD *to);
+
 } // namespace thread
 
 /* Misc ***********************************************************************/
@@ -338,8 +348,11 @@ void hlt(void);
 
 /** Invalidates entire TLB. */
 void flush_tlb(void);
+
 } // namespace cpu
+
 } // namespace hal
+
 } // namespace krnl
 
 /** Enters critical section by disabling interrupts. Must be paired with leave_critical_section(). */

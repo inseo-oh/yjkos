@@ -14,16 +14,55 @@
 #ifndef __cplusplus
 #include <stdbool.h>
 #include <stddef.h>
+/**
+ * C-compatible byte copy; the source and destination ranges must not overlap.
+ * @param dest Destination byte range.
+ * @param src Source byte range.
+ * @param n Number of bytes to copy.
+ */
 void tb_memcpy(void *dest, const void *src, size_t n);
+/**
+ * C-compatible byte fill; writes `n` copies of `c` converted to `char`.
+ * @param s Byte range to fill.
+ * @param c Value to write.
+ * @param n Number of bytes to fill.
+ */
 void tb_memset(void *s, int c, size_t n);
+/**
+ * C-compatible byte comparison.
+ * @param s1 First byte range.
+ * @param s2 Second byte range.
+ * @param n Number of bytes to compare.
+ * @return Zero when the ranges match; otherwise, the first byte difference.
+ */
 int tb_memcmp(char const *s1, char const *s2, size_t n);
+/**
+ * C-compatible string length, excluding the terminating null byte.
+ * @param s Null-terminated string.
+ * @return Number of characters before the terminating null byte.
+ */
 size_t tb_strlen(char const *s);
+/**
+ * C-compatible null-terminated string comparison.
+ * @param s1 First string.
+ * @param s2 Second string.
+ * @return Zero when equal; otherwise, the first character difference.
+ */
 int tb_strcmp(char const *s1, char const *s2);
+/**
+ * C-compatible comparison of up to `n` characters of two strings.
+ * @param s1 First string.
+ * @param s2 Second string.
+ * @param n Maximum number of characters to compare.
+ * @return Zero when the compared portions match; otherwise, the first difference.
+ */
 int tb_strncmp(char const *s1, char const *s2, size_t n);
 #else
 #include <printf-4.2.1/printf.h>
 #include <stdbool.h>
 #include <stddef.h>
+
+namespace tb {
 
 /** Restricts a pointer parameter to non-overlapping memory. */
 #define TB_RESTRICT __restrict__
@@ -35,7 +74,7 @@ int tb_strncmp(char const *s1, char const *s2, size_t n);
 #define tb_printf printf_
 
 /** Union type aligned to 16 bytes for maximally aligned heap storage. */
-union TB_MAX_ALIGN {
+union MAX_ALIGN {
     char dummy; /**< Storage used to give the union a size. */
 }
 #ifndef DOXYGEN
@@ -46,11 +85,11 @@ __attribute__((aligned(16)))
 /* assert *********************************************************************/
 
 /** @cond INTERNAL */
-namespace tb {
 namespace assertion {
+
 void fail(char const *expr, char const *file, int line);
+
 }
-} // namespace tb
 /** @endcond */
 /**
  * Stops execution if `expr` evaluates to false.
@@ -90,7 +129,13 @@ void fail(char const *expr, char const *file, int line);
  */
 #define tb_size_to_blocks_(_size, _block_size) (tb_align_up_((_size), (_block_size))) / (_block_size)
 
-namespace tb {
+/** File, function, and line information for a source location. */
+typedef struct {
+    char const *file_name; /**< Name of the source file. */
+    char const *func_name; /**< Name of the function. */
+    int line;              /**< Line number in the source file. */
+} SOURCE_LOCATION;
+
 namespace util {
 
 /**
@@ -129,15 +174,21 @@ static inline long align_up(size_t value, size_t align) {
 static inline long size_to_blocks(size_t size, size_t block_size) {
     return tb_size_to_blocks_(size, block_size);
 }
+
+/** Creates a source location from the specified file, function, and line. */
+static inline SOURCE_LOCATION source_location(char const *file_name, char const *func_name, int line) {
+    SOURCE_LOCATION loc = {file_name, func_name, line};
+    return loc;
+}
+
 } // namespace util
-} // namespace tb
 
 /* bitmap *********************************************************************/
 
 /** Integer type used to store bitmap bits. */
-typedef size_t TB_BITMAP_WORD;
-/** Number of bits in a TB_BITMAP_WORD. */
-#define BITS_PER_WORD (sizeof(TB_BITMAP_WORD) * 8)
+typedef size_t BITMAP_WORD;
+/** Number of bits in a BITMAP_WORD. */
+#define BITS_PER_WORD (sizeof(tb::BITMAP_WORD) * 8)
 
 /**
  * Returns the number of words needed to store `_bits` bitmap bits.
@@ -146,7 +197,15 @@ typedef size_t TB_BITMAP_WORD;
  */
 #define tb_bitmap_needed_word_count_(_bits) tb_size_to_blocks_((_bits), BITS_PER_WORD)
 
-namespace tb {
+/** Bitmap backed by a caller-provided, fixed-capacity word array. */
+typedef struct {
+    BITMAP_WORD *words; /**< Word array that stores the bits. */
+    long words_len;     /**< Number of words in `words`. */
+} BITMAP;
+
+/** Returned by bitmap search functions when no matching bit is found. */
+#define BITMAP_NOT_FOUND -1
+
 namespace bitmap {
 
 /**
@@ -157,20 +216,6 @@ namespace bitmap {
 static inline long needed_word_count(long bits) {
     return tb_bitmap_needed_word_count_(bits);
 }
-} // namespace bitmap
-} // namespace tb
-
-/** Bitmap backed by a caller-provided, fixed-capacity word array. */
-typedef struct {
-    TB_BITMAP_WORD *words; /**< Word array that stores the bits. */
-    long words_len;        /**< Number of words in `words`. */
-} TB_BITMAP;
-
-/** Returned by bitmap search functions when no matching bit is found. */
-#define BITMAP_NOT_FOUND -1
-
-namespace tb {
-namespace bitmap {
 
 /**
  * Finds the first set bit at or after `start_pos`.
@@ -178,7 +223,7 @@ namespace bitmap {
  * @param start_pos First bit position to examine.
  * @return Index of the first set bit, or BITMAP_NOT_FOUND if none is found.
  */
-long find_first_set_bit(TB_BITMAP const *self, long start_pos);
+long find_first_set_bit(BITMAP const *self, long start_pos);
 
 /**
  * Finds the last bit in the contiguous set-bit range beginning at `start_pos`.
@@ -186,7 +231,7 @@ long find_first_set_bit(TB_BITMAP const *self, long start_pos);
  * @param start_pos First bit in the range.
  * @return Index of the last contiguous set bit, or BITMAP_NOT_FOUND if `start_pos` is not set.
  */
-long find_last_contiguous_bit(TB_BITMAP const *self, long start_pos);
+long find_last_contiguous_bit(BITMAP const *self, long start_pos);
 
 /**
  * Finds the first contiguous set-bit range of at least `min_len` bits.
@@ -195,7 +240,7 @@ long find_last_contiguous_bit(TB_BITMAP const *self, long start_pos);
  * @param min_len Minimum number of contiguous set bits.
  * @return Starting index of the range, or BITMAP_NOT_FOUND if no range is found.
  */
-long find_set_bits(TB_BITMAP const *self, long start_pos, long min_len);
+long find_set_bits(BITMAP const *self, long start_pos, long min_len);
 
 /**
  * Returns whether all `len` bits starting at `offset` are set.
@@ -204,7 +249,7 @@ long find_set_bits(TB_BITMAP const *self, long start_pos, long min_len);
  * @param len Number of bits to examine.
  * @return true if all bits are set; otherwise, false. A zero-length range returns false.
  */
-bool are_bits_set(TB_BITMAP const *self, long offset, long len);
+bool are_bits_set(BITMAP const *self, long offset, long len);
 
 /**
  * Sets `len` bits starting at `offset`. Bits beyond the bitmap are ignored.
@@ -212,7 +257,7 @@ bool are_bits_set(TB_BITMAP const *self, long offset, long len);
  * @param offset Starting bit position.
  * @param len Number of bits to set.
  */
-void set_bits(TB_BITMAP *self, long offset, long len);
+void set_bits(BITMAP *self, long offset, long len);
 
 /**
  * Clears `len` bits starting at `offset`. Bits beyond the bitmap are ignored.
@@ -220,21 +265,21 @@ void set_bits(TB_BITMAP *self, long offset, long len);
  * @param offset Starting bit position.
  * @param len Number of bits to clear.
  */
-void clear_bits(TB_BITMAP *self, long offset, long len);
+void clear_bits(BITMAP *self, long offset, long len);
 
 /**
  * Sets the bit at `offset`. Out-of-range offsets are ignored.
  * @param self Bitmap to update.
  * @param offset Bit position to set.
  */
-void set_bit(TB_BITMAP *self, long offset);
+void set_bit(BITMAP *self, long offset);
 
 /**
  * Clears the bit at `offset`. Out-of-range offsets are ignored.
  * @param self Bitmap to update.
  * @param offset Bit position to clear.
  */
-void clear_bit(TB_BITMAP *self, long offset);
+void clear_bit(BITMAP *self, long offset);
 
 /**
  * Returns whether the bit at `offset` is set. Returns false if `offset` is out of range.
@@ -242,13 +287,12 @@ void clear_bit(TB_BITMAP *self, long offset);
  * @param offset Bit position to examine.
  * @return true if the bit is set; otherwise, false.
  */
-bool is_bit_set(TB_BITMAP const *self, long offset);
+bool is_bit_set(BITMAP const *self, long offset);
+
 } // namespace bitmap
-} // namespace tb
 
 /* human_size *****************************************************************/
 
-namespace tb {
 namespace human_size {
 
 /**
@@ -260,27 +304,26 @@ namespace human_size {
  * @note Units are B, K, M, and G; values are scaled by powers of 1024.
  */
 void to_readable_len(long *len_out, char const **unit_out, long in_len);
+
 } // namespace human_size
-} // namespace tb
 
 /* list ***********************************************************************/
 
 /**
- * Link fields embedded in a node stored in a TB_LIST.
+ * Link fields embedded in a node stored in a LIST.
  * This must be the first member of the containing node structure.
  */
-typedef struct tb_list_node_header {
+typedef struct list_node_header {
     void *prev; /**< Previous node, or NULL if this is the first node. */
     void *next; /**< Next node, or NULL if this is the last node. */
-} TB_LIST_NODE_HEADER;
+} LIST_NODE_HEADER;
 
-/** Doubly linked list of nodes that begin with a TB_LIST_NODE_HEADER. */
+/** Doubly linked list of nodes that begin with a LIST_NODE_HEADER. */
 typedef struct {
     void *front; /**< First node, or NULL if the list is empty. */
     void *back;  /**< Last node, or NULL if the list is empty. */
-} TB_LIST;
+} LIST;
 
-namespace tb {
 namespace list {
 
 /**
@@ -288,14 +331,14 @@ namespace list {
  * @param self List to update.
  * @param node Node to insert. It must not already belong to a list.
  */
-void insert_front(TB_LIST *self, TB_LIST_NODE_HEADER *node);
+void insert_front(LIST *self, LIST_NODE_HEADER *node);
 
 /**
  * Inserts `node` at the back of the list.
  * @param self List to update.
  * @param node Node to insert. It must not already belong to a list.
  */
-void insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node);
+void insert_back(LIST *self, LIST_NODE_HEADER *node);
 
 /**
  * Inserts `node` after `after`.
@@ -303,7 +346,7 @@ void insert_back(TB_LIST *self, TB_LIST_NODE_HEADER *node);
  * @param after Existing node after which to insert `node`.
  * @param node Node to insert. It must not already belong to a list.
  */
-void insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NODE_HEADER *node);
+void insert_after(LIST *self, LIST_NODE_HEADER *after, LIST_NODE_HEADER *node);
 
 /**
  * Inserts `node` before `before`.
@@ -311,29 +354,28 @@ void insert_after(TB_LIST *self, TB_LIST_NODE_HEADER *after, TB_LIST_NODE_HEADER
  * @param before Existing node before which to insert `node`.
  * @param node Node to insert. It must not already belong to a list.
  */
-void insert_before(TB_LIST *self, TB_LIST_NODE_HEADER *before, TB_LIST_NODE_HEADER *node);
+void insert_before(LIST *self, LIST_NODE_HEADER *before, LIST_NODE_HEADER *node);
 
 /**
  * Removes `node` from the list and clears its link fields.
  * @param self List to update.
  * @param node Node to remove. It must belong to `self`.
  */
-void remove(TB_LIST *self, TB_LIST_NODE_HEADER *node);
+void remove(LIST *self, LIST_NODE_HEADER *node);
+
 } // namespace list
-} // namespace tb
 
 /* heap ***********************************************************************/
 
 /** Heap state. Zero-initialize it, then set `page_size` and `block_size` before adding memory. */
 typedef struct {
-    long page_size;         /**< Page size in bytes. */
-    long block_size;        /**< Allocation block size, in bytes. */
-    long free_block_count;  /**< Number of free allocation blocks. */
-    TB_LIST heap_pool_list; /**< Memory regions managed by the heap. */
-    TB_LIST alloc_list;     /**< Active heap allocations. */
-} TB_HEAP;
+    long page_size;        /**< Page size in bytes. */
+    long block_size;       /**< Allocation block size, in bytes. */
+    long free_block_count; /**< Number of free allocation blocks. */
+    LIST heap_pool_list;   /**< Memory regions managed by the heap. */
+    LIST alloc_list;       /**< Active heap allocations. */
+} HEAP;
 
-namespace tb {
 namespace heap {
 
 /**
@@ -342,7 +384,7 @@ namespace heap {
  * @param mem Start address of the memory region.
  * @param mem_size Size of the memory region in bytes.
  */
-void add_mem(TB_HEAP *self, void *mem, long mem_size);
+void add_mem(HEAP *self, void *mem, long mem_size);
 
 /**
  * Allocates a zero-initialized block from a heap.
@@ -350,14 +392,14 @@ void add_mem(TB_HEAP *self, void *mem, long mem_size);
  * @param size Number of bytes to allocate.
  * @return Pointer to the block, or NULL if `size` is zero or allocation fails.
  */
-void *alloc(TB_HEAP *self, long size);
+void *alloc(HEAP *self, long size);
 
 /**
  * Frees a block allocated from a heap. A NULL pointer is ignored.
  * @param self Heap that owns the block.
  * @param ptr Block to free.
  */
-void free(TB_HEAP *self, void *ptr);
+void free(HEAP *self, void *ptr);
 
 /**
  * Changes the size of a heap allocation.
@@ -368,43 +410,17 @@ void free(TB_HEAP *self, void *ptr);
  *       On failure, the original block remains allocated and unchanged.
  * @return Pointer to the resized block, or NULL if allocation fails.
  */
-void *realloc(TB_HEAP *self, void *ptr, long new_size);
+void *realloc(HEAP *self, void *ptr, long new_size);
+
 } // namespace heap
-} // namespace tb
 
 /* source_location ************************************************************/
 
-/** File, function, and line information for a source location. */
-typedef struct {
-    char const *file_name; /**< Name of the source file. */
-    char const *func_name; /**< Name of the function. */
-    int line;              /**< Line number in the source file. */
-} TB_SOURCE_LOCATION;
-
-/** @cond INTERNAL */
-namespace tb {
-namespace util {
-
-/**
- * Creates a source location from the specified file, function, and line.
- * @param file_name Source file name.
- * @param func_name Function name.
- * @param line Source line number.
- * @return Source location containing the specified values.
- */
-static inline TB_SOURCE_LOCATION source_location(char const *file_name, char const *func_name, int line) {
-    TB_SOURCE_LOCATION loc = {file_name, func_name, line};
-    return loc;
-}
-} // namespace util
-} // namespace tb
-/** @endcond */
-/** Creates a TB_SOURCE_LOCATION for the current call site. */
+/** Creates a SOURCE_LOCATION for the current call site. */
 #define tb_source_location() tb::util::source_location(__FILE__, __func__, __LINE__)
 
 /* string *********************************************************************/
 
-namespace tb {
 namespace string {
 
 /**
@@ -446,10 +462,16 @@ char *strchr(char const *s, int c);
  * @return Pointer to the matching character, or NULL if it is not found.
  */
 char *strrchr(char const *s, int c);
-} // namespace string
-} // namespace tb
 
-namespace tb {
+/**
+ * Allocates and returns a copy of a null-terminated string.
+ * @param s String to copy. It must be null-terminated.
+ * @return Pointer to the copy, or NULL if allocation fails. Release it with `delete[]`.
+ */
+char *strdup(char const *s);
+
+} // namespace string
+
 namespace memory {
 
 /**
@@ -484,19 +506,9 @@ void copy32(void *TB_RESTRICT s1, const void *TB_RESTRICT s2, size_t n);
  * @return Zero if the regions match; otherwise, the difference at the first mismatch.
  */
 int compare(char const *s1, char const *s2, size_t n);
+
 } // namespace memory
-} // namespace tb
 
-namespace tb {
-namespace string {
-
-/**
- * Allocates and returns a copy of a null-terminated string.
- * @param s String to copy. It must be null-terminated.
- * @return Pointer to the copy, or NULL if allocation fails. Release it with `delete[]`.
- */
-char *strdup(char const *s);
-} // namespace string
 } // namespace tb
 
 #endif /* __cplusplus */

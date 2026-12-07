@@ -13,16 +13,16 @@
 #include <stdint.h>
 
 namespace u {
+
 namespace system {
 
 /** @return Userspace page size in bytes. */
 uint64_t page_size(void);
+
 } // namespace system
-} // namespace u
 
 /* kapi ************************************************************************/
 
-namespace u {
 namespace syscall {
 
 /**
@@ -171,12 +171,11 @@ uint16_t io_in16(uint16_t port);
  * @return Value read from the port.
  */
 uint32_t io_in32(uint16_t port);
+
 } // namespace syscall
-} // namespace u
 
 /* term ***********************************************************************/
 
-namespace u {
 namespace term {
 
 /** Initializes the userspace text terminal. Repeated calls have no effect. */
@@ -190,7 +189,9 @@ void write(char const *str);
 
 /** Displays any buffered terminal output. */
 void flush(void);
+
 } // namespace term
+
 } // namespace u
 
 #endif
