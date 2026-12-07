@@ -6,6 +6,7 @@
 #ifndef YJKOS_TOOLBOX_BITMAP_HH__
 #define YJKOS_TOOLBOX_BITMAP_HH__
 #include <toolbox/base.hh>
+#include <toolbox/util.hh>
 
 namespace tb {
 
@@ -17,7 +18,7 @@ namespace bitmap {
  * @return Number of words required.
  */
 static inline long needed_word_count(long bits) {
-    return tb_bitmap_needed_word_count_(bits);
+    return tb::util::size_to_blocks(bits, tb::bits_per_word);
 }
 
 /**

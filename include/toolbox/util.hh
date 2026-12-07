@@ -18,7 +18,7 @@ namespace util {
  * @return Nonzero if `value` is aligned; otherwise, zero.
  */
 static inline long is_aligned(size_t value, size_t align) {
-    return tb_is_aligned_(value, align);
+    return (value & (align - 1)) == 0;
 }
 /**
  * Rounds `value` down to the nearest multiple of `align`.
@@ -27,7 +27,7 @@ static inline long is_aligned(size_t value, size_t align) {
  * @return Rounded-down value.
  */
 static inline long align_down(size_t value, size_t align) {
-    return tb_align_down_(value, align);
+    return value - (value & (align - 1));
 }
 /**
  * Rounds `value` up to the nearest multiple of `align`.
@@ -36,7 +36,7 @@ static inline long align_down(size_t value, size_t align) {
  * @return Rounded-up value.
  */
 static inline long align_up(size_t value, size_t align) {
-    return tb_align_up_(value, align);
+    return align_down(value + (align - 1), align);
 }
 /**
  * Returns the number of blocks needed to hold `size` bytes.
@@ -45,7 +45,7 @@ static inline long align_up(size_t value, size_t align) {
  * @return Number of blocks, rounded up to the next whole block.
  */
 static inline long size_to_blocks(size_t size, size_t block_size) {
-    return tb_size_to_blocks_(size, block_size);
+    return align_up(size, block_size) / block_size;
 }
 
 /** Creates a source location from the specified file, function, and line. */

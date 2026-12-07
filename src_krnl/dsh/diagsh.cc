@@ -208,7 +208,9 @@ static bool is_empty_trimmed(const char *str) {
 
 static char *s_command_buf;
 
-#define command_name_completion() command_name_completion__(s_commands, sizeof(s_commands) / sizeof(*s_commands))
+static inline COMMAND_NAME_COMPLETION command_name_completion() {
+    return command_name_completion__(s_commands, sizeof(s_commands) / sizeof(*s_commands));
+}
 
 static krnl::RESULT push_command_buf_char(char c) {
     enter_critical_section();

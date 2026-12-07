@@ -11,8 +11,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define user_mode_addr_start() ((void *)0x80000000)
-#define user_mode_addr_end() krnl::hal::mmu_kernel_space_base()
+static inline void *user_mode_addr_start() {
+    return (void *)0x80000000;
+}
+
+static inline void *user_mode_addr_end() {
+    return krnl::hal::mmu_kernel_space_base();
+}
 
 krnl::RESULT krnl::process::create(PROCESS **process_out, bool is_user) {
     krnl::RESULT res;

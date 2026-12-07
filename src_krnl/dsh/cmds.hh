@@ -7,6 +7,7 @@
 /** @file */
 #ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
 #define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
+#include <stddef.h>
 #include <kernel/diagsh.hh>
 #include <kernel/result.hh>
 #include <vector.hh>
@@ -100,7 +101,10 @@ krnl::RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWO
  * @param _compl_out Output parameter that receives the completion interface.
  * @param _keywords Array of keyword values and descriptions.
  */
-#define keyword_parameter(_compl_out, _keywords) diagshell_keyword_parameter__((_compl_out), (_keywords), sizeof(_keywords) / sizeof(*(_keywords)))
+template <size_t N>
+static inline krnl::RESULT keyword_parameter(COMPLETABLE_HEADER **compl_out, KEYWORD const (&keywords)[N]) {
+    return diagshell_keyword_parameter__(compl_out, keywords, N);
+}
 
 /** Diagnostic shell command that reboots the system. */
 extern COMMAND diagshell_reboot;

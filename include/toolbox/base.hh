@@ -31,34 +31,7 @@ __attribute__((aligned(16)))
 
 /* misc math ******************************************************************/
 
-/**
- * Tests whether `_value` is aligned to `_align`.
- * @param _value Value to test.
- * @param _align Alignment, which must be a power of two.
- * @warning Arguments may be evaluated more than once. Do not use expressions with side effects.
- */
-#define tb_is_aligned_(_value, _align) (((_value) & ((_align) - 1)) == 0)
-/**
- * Rounds `_value` down to the nearest multiple of `_align`.
- * @param _value Value to round down.
- * @param _align Alignment, which must be a power of two.
- * @warning Arguments may be evaluated more than once. Do not use expressions with side effects.
- */
-#define tb_align_down_(_value, _align) ((_value) - ((_value) & ((_align) - 1)))
-/**
- * Rounds `_value` up to the nearest multiple of `_align`.
- * @param _value Value to round up.
- * @param _align Alignment, which must be a power of two.
- * @warning Arguments may be evaluated more than once. Do not use expressions with side effects.
- */
-#define tb_align_up_(_value, _align) tb_align_down_((_value) + ((_align) - 1), (_align))
-/**
- * Returns the number of `_block_size`-sized blocks needed to hold `_size` bytes.
- * @param _size Number of bytes.
- * @param _block_size Size of each block in bytes. It must be a power of two.
- * @warning Arguments may be evaluated more than once. Do not use expressions with side effects.
- */
-#define tb_size_to_blocks_(_size, _block_size) (tb_align_up_((_size), (_block_size))) / (_block_size)
+/* Arithmetic helpers are provided as inline functions in toolbox/util.hh. */
 
 /** File, function, and line information for a source location. */
 typedef struct {
@@ -73,13 +46,6 @@ typedef struct {
 typedef size_t BITMAP_WORD;
 /** Number of bits in a BITMAP_WORD. */
 static const size_t bits_per_word = sizeof(BITMAP_WORD) * 8;
-
-/**
- * Returns the number of words needed to store `_bits` bitmap bits.
- * @param _bits Number of bits to store.
- * @warning `_bits` may be evaluated more than once. Do not use an expression with side effects.
- */
-#define tb_bitmap_needed_word_count_(_bits) tb_size_to_blocks_((_bits), tb::bits_per_word)
 
 /** Bitmap backed by a caller-provided, fixed-capacity word array. */
 typedef struct {

@@ -81,10 +81,11 @@ static int pte_index_of(void *ptr) {
     return ((uint32_t)ptr & pte_bit_mask) >> pte_bit_offset;
 }
 
-#define assert_addr_valid(_addr, _page_count)                                                                                      \
-    tb_assert(0 < (_page_count));                                                                                                  \
-    tb_assert(!krnl_mul_will_overflow((size_t)(_page_count), HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
-    tb_assert(!krnl_add_will_overflow(_addr, (size_t)(_page_count) * HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
+static inline void assert_addr_valid(uint32_t addr, size_t page_count) {
+    tb_assert(0 < page_count);
+    tb_assert(!krnl::mul_will_overflow(page_count, HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size");
+    tb_assert(!krnl::add_will_overflow(addr, page_count * HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
+}
 
 static krnl::RESULT create_page_directory(int pde_index) {
     krnl::RESULT result;

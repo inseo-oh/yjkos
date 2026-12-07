@@ -42,7 +42,7 @@ typedef struct {
     uint16_t ldtr, _reserved10;
     uint16_t _reserved11, iopb;
     uint16_t ssp;
-    tb::BITMAP_WORD io_bitmap[tb_bitmap_needed_word_count_(65536)];
+    tb::BITMAP_WORD io_bitmap[(65536 + tb::bits_per_word - 1) / tb::bits_per_word];
 } TASK_STATE_SEGMENT;
 
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {

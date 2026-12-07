@@ -5,10 +5,20 @@
  */
 #ifndef INCLUDE_KERNEL_UTIL_HH__
 #define INCLUDE_KERNEL_UTIL_HH__
+#include <stddef.h>
+
+namespace krnl {
 
 /** Checks whether adding two nonnegative values exceeds a maximum. */
-#define krnl_add_will_overflow(_x, _y, _max_value) ((_max_value) - (_y) < (_x))
+static inline bool add_will_overflow(size_t x, size_t y, size_t max_value) {
+    return max_value - y < x;
+}
+
 /** Checks whether multiplying nonnegative values exceeds a maximum. */
-#define krnl_mul_will_overflow(_x, _y, _max_value) ((_max_value) / (_y) < (_x))
+static inline bool mul_will_overflow(size_t x, size_t y, size_t max_value) {
+    return max_value / y < x;
+}
+
+} // namespace krnl
 
 #endif
