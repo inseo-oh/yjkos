@@ -23,6 +23,13 @@ namespace syscall {
 uint32_t ticktime_load(void);
 
 /**
+ * Returns and clears pending PIC IRQs selected by `irq_mask`.
+ * @param irq_mask Bit N selects IRQ line N, for IRQ lines 0 through 15.
+ * @return Bits set for selected IRQ lines that were pending.
+ */
+uint32_t pic_poll_irq(uint32_t irq_mask);
+
+/**
  * Allocates a virtual memory object backed by physical memory.
  * Pages are mapped when first accessed.
  * @param ptr_out Output parameter that receives the object's base address.

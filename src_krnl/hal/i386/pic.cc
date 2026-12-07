@@ -104,7 +104,7 @@ static void irq_trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::hal::i386_pic_send_eoi(irq_num);
     }
     IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
-    s_irq_state |= 1 << trap_num;
+    s_irq_state |= 1U << irq_num;
     if (irq_ctx->handlers.len() != 0) {
         for (long i = 0; i < irq_ctx->handlers.len(); i++) {
             irq_ctx->handlers[i](irq_num);

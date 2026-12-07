@@ -161,6 +161,15 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
+
+    /***************************************************************************
+     * SYSCALL_PIC_POLL_IRQ(irq_mask)
+     **************************************************************************/
+    case SYSCALL_PIC_POLL_IRQ: {
+        uint32_t res = krnl::hal::pic_poll_irq(input.args[0]);
+        krnl::hal::syscall_prepare_return(frame, res);
+        break;
+    }
     }
 }
 

@@ -31,6 +31,8 @@
 #define SYSCALL_IO_IN32 0x09
 /** Reads the system time in milliseconds. */
 #define SYSCALL_GET_TICKTIME 0x0a
+/** Returns and clears pending PIC IRQs selected by a bitmask. */
+#define SYSCALL_PIC_POLL_IRQ 0x0b
 
 namespace krnl {
 

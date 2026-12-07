@@ -44,6 +44,9 @@ static uint32_t syscall0(uint32_t syscall_num) {
 uint32_t u::syscall::ticktime_load(void) {
     return syscall0(SYSCALL_GET_TICKTIME);
 }
+uint32_t u::syscall::pic_poll_irq(uint32_t irq_mask) {
+    return syscall1(SYSCALL_PIC_POLL_IRQ, irq_mask);
+}
 
 /*******************************************************************************
  * Printing
