@@ -31,7 +31,7 @@ krnl::RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long in
         }
         stack_base = stack_object->base;
     }
-    res = krnl::hal::thread::create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, init_mainfunc, init_data, process->addrspace->is_user);
+    res = krnl::hal::thread_create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, init_mainfunc, init_data, process->addrspace->is_user);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
@@ -48,7 +48,7 @@ krnl::RESULT krnl::thread::create(THREAD **thread_out, PROCESS *process, long in
 out:
     if (res != krnl::RESULT_OK) {
         krnl::vmm::free(stack_object);
-        krnl::hal::thread::destroy(hal_thread);
+        krnl::hal::thread_destroy(hal_thread);
         delete thread;
         thread = NULL;
     } else {
@@ -62,7 +62,7 @@ void krnl::thread::destroy(THREAD *self) {
     }
     enter_critical_section();
     krnl::vmm::free(self->stack_object);
-    krnl::hal::thread::destroy(self->hal_thread);
+    krnl::hal::thread_destroy(self->hal_thread);
     delete self;
     leave_critical_section();
 }
@@ -71,6 +71,6 @@ void krnl::thread::switch_to(THREAD *from, THREAD *to) {
     if (krnl::vmm::current_user_addrspace() != to->process->addrspace) {
         krnl::vmm::switch_to_user_addrspace(to->process->addrspace);
     }
-    krnl::hal::thread::switch_to(from->hal_thread, to->hal_thread);
+    krnl::hal::thread_switch_to(from->hal_thread, to->hal_thread);
     leave_critical_section();
 }

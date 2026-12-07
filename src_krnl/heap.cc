@@ -14,7 +14,7 @@ static bool s_initialized = false;
 static void init(void) {
     enter_critical_section();
     tb_assert(!s_initialized);
-    s_heap.page_size = krnl::hal::mmu::page_size;
+    s_heap.page_size = krnl::hal::mmu_page_size;
     s_heap.block_size = 64;
     tb::heap::add_mem(&s_heap, s_initial_heap, sizeof(s_initial_heap));
     s_initialized = true;
@@ -48,8 +48,8 @@ void tb::heap::free_alloc(void *ptr) {
 
 krnl::RESULT krnl::expand(void) {
     enter_critical_section();
-    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu::kernel_vm_start();
-    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu::kernel_vm_end();
+    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu_kernel_vm_start();
+    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu_kernel_vm_end();
     long max_heap_size = kernel_vm_end - kernel_vm_start + 1;
     long tb_heap_size = krnl::pmm::get_total_mem_size();
     if (max_heap_size < tb_heap_size) {

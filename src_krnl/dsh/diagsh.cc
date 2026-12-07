@@ -461,7 +461,7 @@ static krnl::RESULT prompt(void) {
     krnl::RESULT res;
     tb_printf("diag> %s", s_command_buf);
     while (1) {
-        int c = krnl::hal::console::read();
+        int c = krnl::hal::console_read();
         switch (c) {
         case '\r':
             tb_printf("\n");

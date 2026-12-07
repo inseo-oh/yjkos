@@ -75,8 +75,8 @@ krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program
         tb_assert(p_filesz <= p_memsz);
         uintptr_t start_addr = p_vaddr;
         uintptr_t end_addr = p_vaddr + p_memsz;
-        uintptr_t start_page = start_addr / krnl::hal::mmu::page_size;
-        uintptr_t end_page = (end_addr / krnl::hal::mmu::page_size) + (end_addr % krnl::hal::mmu::page_size != 0);
+        uintptr_t start_page = start_addr / krnl::hal::mmu_page_size;
+        uintptr_t end_page = (end_addr / krnl::hal::mmu_page_size) + (end_addr % krnl::hal::mmu_page_size != 0);
         krnl::VMM_MAP_FLAGS flags = krnl::VMM_MAP_FLAG_NONE;
         if (p_flags & PF_W) {
             flags |= krnl::VMM_MAP_FLAG_WRITE;
@@ -147,8 +147,8 @@ krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program
     /* Allocate VM objects *****************************************************/
     for (long i = 0; i < merged_ranges_len; i++) {
         ALLOC_RANGE const *entry = &merged_ranges[i];
-        uintptr_t address = entry->start_page * krnl::hal::mmu::page_size;
-        long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu::page_size;
+        uintptr_t address = entry->start_page * krnl::hal::mmu_page_size;
+        long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu_page_size;
         krnl::RESULT res = krnl::vmm::alloc_at(
             &objects[i],
             addrspace,
@@ -170,7 +170,7 @@ krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program
         for (long i = 0; i < merged_ranges_len; i++) {
             krnl::VMM_OBJECT *object = objects[i];
             krnl::VMM_MAP_FLAGS flags = static_cast<krnl::VMM_MAP_FLAGS>(map_flags[i]);
-            krnl::hal::mmu::remap(object->base, object->size / krnl::hal::mmu::page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
+            krnl::hal::mmu_remap(object->base, object->size / krnl::hal::mmu_page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }
         if (old_addrspace != NULL) {
             krnl::vmm::switch_to_user_addrspace(old_addrspace);

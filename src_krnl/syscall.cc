@@ -15,7 +15,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
     krnl::SYSCALL_INPUT input;
     krnl::VMM_ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
-    krnl::hal::syscall::unpack_input(&input, frame);
+    krnl::hal::syscall_unpack_input(&input, frame);
     switch (input.func) {
 
     /***************************************************************************
@@ -40,13 +40,13 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         }
     vm_alloc_out:
         if (res == krnl::RESULT_OK) {
-            krnl::hal::syscall::prepare_return(frame, (uint32_t)object->base);
+            krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
         }
         if (object != NULL) {
             krnl::vmm::free(object);
         }
-        krnl::hal::syscall::prepare_return(frame, res);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
 
@@ -66,13 +66,13 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         }
     vm_alloc_at_out:
         if (res == krnl::RESULT_OK) {
-            krnl::hal::syscall::prepare_return(frame, (uint32_t)object->base);
+            krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
         }
         if (object != NULL) {
             krnl::vmm::free(object);
         }
-        krnl::hal::syscall::prepare_return(frame, res);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
 
@@ -101,7 +101,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_OUT8(port, data)
      **************************************************************************/
     case SYSCALL_IO_OUT8: {
-        krnl::hal::io::out8(input.args[0], input.args[1]);
+        krnl::hal::io_out8(input.args[0], input.args[1]);
         break;
     }
 
@@ -109,7 +109,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_OUT16(port, data)
      **************************************************************************/
     case SYSCALL_IO_OUT16: {
-        krnl::hal::io::out16(input.args[0], input.args[1]);
+        krnl::hal::io_out16(input.args[0], input.args[1]);
         break;
     }
 
@@ -117,7 +117,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_OUT32(port, data)
      **************************************************************************/
     case SYSCALL_IO_OUT32: {
-        krnl::hal::io::out32(input.args[0], input.args[1]);
+        krnl::hal::io_out32(input.args[0], input.args[1]);
         break;
     }
 
@@ -125,8 +125,8 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_IN8(port, data)
      **************************************************************************/
     case SYSCALL_IO_IN8: {
-        uint8_t res = krnl::hal::io::in8(input.args[0]);
-        krnl::hal::syscall::prepare_return(frame, res);
+        uint8_t res = krnl::hal::io_in8(input.args[0]);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
 
@@ -134,8 +134,8 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_IN16(port, data)
      **************************************************************************/
     case SYSCALL_IO_IN16: {
-        uint16_t res = krnl::hal::io::in16(input.args[0]);
-        krnl::hal::syscall::prepare_return(frame, res);
+        uint16_t res = krnl::hal::io_in16(input.args[0]);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
 
@@ -143,8 +143,8 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_IO_IN32(port, data)
      **************************************************************************/
     case SYSCALL_IO_IN32: {
-        uint32_t res = krnl::hal::io::in32(input.args[0]);
-        krnl::hal::syscall::prepare_return(frame, res);
+        uint32_t res = krnl::hal::io_in32(input.args[0]);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
 
@@ -153,12 +153,12 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      **************************************************************************/
     case SYSCALL_GET_TICKTIME: {
         uint32_t res = krnl::load(); /* TODO: Deal with 64-bit number */
-        krnl::hal::syscall::prepare_return(frame, res);
+        krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
     }
 }
 
 void krnl::syscall_init(void) {
-    krnl::traps_register_handler(krnl::hal::syscall::trap_number, trap_handler);
+    krnl::traps_register_handler(krnl::hal::syscall_trap_number, trap_handler);
 }

@@ -17,7 +17,7 @@ extern "C" const unsigned char _binary_yjkos_sys_end[];
 
 /* for tb_printf */
 void _putchar(char character) {
-    krnl::hal::console::write(character);
+    krnl::hal::console_write(character);
 }
 
 void krnl::kmain(void) {
@@ -91,21 +91,21 @@ void krnl::increment(void) {
 
 /* krnl::halt_cpu() **********************************************************************/
 void krnl::halt_cpu(void) {
-    krnl::hal::cpu::cli();
+    krnl::hal::cpu_cli();
     while (1) {
-        krnl::hal::cpu::hlt();
+        krnl::hal::cpu_hlt();
     }
 }
 
 /* krnl::panic() ********************************************************************/
 
 void krnl::panic(char const *msg) {
-    krnl::hal::cpu::cli();
+    krnl::hal::cpu_cli();
     tb_printf("\n");
     tb_printf("\n");
     tb_printf("whoops - system krnl::panic!()ed\n");
     tb_printf("> %s\n", msg);
-    krnl::hal::stacktrace::for_current();
+    krnl::hal::stacktrace_for_current();
     tb_printf("\n");
     tb_printf("System halted. Please restart the system.\n");
     tb_printf("\n");
@@ -115,51 +115,51 @@ void krnl::panic(char const *msg) {
 /* pstring ********************************************************************/
 void krnl::copy_in(void *dest, krnl::PHYS_PTR src, long len) {
     enter_critical_section();
-    krnl::PHYS_PTR src_page = tb::util::align_down(src.addr, krnl::hal::mmu::page_size);
+    krnl::PHYS_PTR src_page = tb::util::align_down(src.addr, krnl::hal::mmu_page_size);
     long offset = src.addr - src_page.addr;
     uint8_t *dest_byte = static_cast<uint8_t *>(dest);
     long copy_len;
-    for (long i = 0; i < len; dest_byte += copy_len, src_page.addr += krnl::hal::mmu::page_size, i += copy_len, offset = 0) {
+    for (long i = 0; i < len; dest_byte += copy_len, src_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
         copy_len = len - i;
-        long max_len = krnl::hal::mmu::page_size - offset;
+        long max_len = krnl::hal::mmu_page_size - offset;
         if (max_len < copy_len) {
             copy_len = max_len;
         }
-        krnl::hal::mmu::scratch_map(src_page);
-        tb::memory::copy(dest_byte, (char *)krnl::hal::mmu::scratch_map_base() + offset, copy_len);
+        krnl::hal::mmu_scratch_map(src_page);
+        tb::memory::copy(dest_byte, (char *)krnl::hal::mmu_scratch_map_base() + offset, copy_len);
     }
     leave_critical_section();
 }
 void krnl::copy_out(krnl::PHYS_PTR dest, void const *src, long len) {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu::page_size);
+    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
     long offset = dest.addr - dest_page.addr;
     uint8_t const *src_byte = static_cast<uint8_t const *>(src);
     long copy_len;
-    for (long i = 0; i < len; src_byte += copy_len, dest_page.addr += krnl::hal::mmu::page_size, i += copy_len, offset = 0) {
-        long max_len = krnl::hal::mmu::page_size - offset;
+    for (long i = 0; i < len; src_byte += copy_len, dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
+        long max_len = krnl::hal::mmu_page_size - offset;
         copy_len = len - i;
         if (max_len < copy_len) {
             copy_len = max_len;
         }
-        krnl::hal::mmu::scratch_map(dest_page);
-        tb::memory::copy((char *)krnl::hal::mmu::scratch_map_base() + offset, src_byte, copy_len);
+        krnl::hal::mmu_scratch_map(dest_page);
+        tb::memory::copy((char *)krnl::hal::mmu_scratch_map_base() + offset, src_byte, copy_len);
     }
     leave_critical_section();
 }
 void krnl::set(krnl::PHYS_PTR dest, int byte, long len) {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu::page_size);
+    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
     long offset = dest.addr - dest_page.addr;
     long copy_len;
-    for (long i = 0; i < len; dest_page.addr += krnl::hal::mmu::page_size, i += copy_len, offset = 0) {
-        long max_len = krnl::hal::mmu::page_size - offset;
+    for (long i = 0; i < len; dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
+        long max_len = krnl::hal::mmu_page_size - offset;
         copy_len = len - i;
         if (max_len < copy_len) {
             copy_len = max_len;
         }
-        krnl::hal::mmu::scratch_map(dest_page);
-        tb::memory::set((char *)krnl::hal::mmu::scratch_map_base() + offset, byte, copy_len);
+        krnl::hal::mmu_scratch_map(dest_page);
+        tb::memory::set((char *)krnl::hal::mmu_scratch_map_base() + offset, byte, copy_len);
     }
     leave_critical_section();
 }

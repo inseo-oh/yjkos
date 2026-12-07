@@ -73,34 +73,28 @@ namespace krnl {
 
 namespace hal {
 
-namespace i386 {
-
 /* hal_i386_gdt ***************************************************************/
 
-namespace gdt {
-
 /** Initializes the global descriptor table and task-state segment. */
-void init(void);
+void i386_gdt_init(void);
 /** Loads the global descriptor table. */
-void load(void);
+void i386_gdt_load(void);
 
 /**
  * Sets the kernel stack used when the processor enters from user mode.
  * @param esp0_stack Base address of a 16-byte-aligned kernel stack.
  */
-void set_esp0(uint8_t *esp0_stack);
+void i386_gdt_set_esp0(uint8_t *esp0_stack);
 
 /** Reloads the code, data, and task-state segment selectors. */
-void reload_selectors(void);
+void i386_gdt_reload_selectors(void);
 
 /** Kernel code segment selector. */
-extern const uint16_t kernel_cs;
+extern "C" const uint16_t hal_i386_gdt_kernel_cs;
 /** Kernel data segment selector. */
-extern const uint16_t kernel_ds;
+extern "C" const uint16_t hal_i386_gdt_kernel_ds;
 /** User code segment selector. */
-extern const uint16_t user_cs;
-
-} // namespace gdt
+extern "C" const uint16_t hal_i386_gdt_user_cs;
 /** User data segment selector. */
 extern "C" const uint16_t hal_i386_gdt_user_ds;
 
@@ -109,35 +103,23 @@ extern "C" const uint16_t hal_i386_gdt_user_ds;
 /** Size of the kernel stack used for privilege transitions, in bytes. */
 #define HAL_I386_ESP0_STACK_SIZE 4096
 
-namespace idt {
-
 /** Initializes the interrupt descriptor table. */
-void init(void);
+void i386_idt_init(void);
 /** Loads the interrupt descriptor table. */
-void load(void);
-
-} // namespace idt
+void i386_idt_load(void);
 
 /* hal_i386_mmu ***************************************************************/
 
-namespace mmu {
-
 /** Initializes the i386 memory-management unit. */
-void init(void);
-
-} // namespace mmu
+void i386_mmu_init(void);
 
 /* hal_i386_multiboot *********************************************************/
-
-namespace multiboot {
 
 /**
  * Parses bootloader information and registers the available physical memory.
  * @param mb_info_addr Physical address of the Multiboot information structure.
  */
-void parse(krnl::PHYS_PTR mb_info_addr);
-
-} // namespace multiboot
+void i386_multiboot_parse(krnl::PHYS_PTR mb_info_addr);
 
 /* hal_i386_pic ***************************************************************/
 
@@ -147,35 +129,33 @@ void parse(krnl::PHYS_PTR mb_info_addr);
  */
 typedef void(HAL_I386_IRQ_HANDLER)(int irq_num);
 
-namespace pic {
-
 /**
  * Sends an end-of-interrupt signal for an IRQ.
  * @param irq IRQ line that has been serviced.
  */
-void send_eoi(int irq);
+void i386_pic_send_eoi(int irq);
 
 /**
  * Checks whether an IRQ is masked.
  * @param irq IRQ line to check, from 0 through 15.
  * @return true if the IRQ is masked; otherwise, false.
  */
-bool is_irq_masked(int irq);
+bool i386_pic_is_irq_masked(int irq);
 
 /**
  * Masks an IRQ so the PIC does not deliver it.
  * @param irq IRQ line to mask, from 0 through 15.
  */
-void mask_irq(int irq);
+void i386_pic_mask_irq(int irq);
 
 /**
  * Unmasks an IRQ so the PIC can deliver it.
  * @param irq IRQ line to unmask, from 0 through 15.
  */
-void unmask_irq(int irq);
+void i386_pic_unmask_irq(int irq);
 
 /** Initializes the master and slave programmable interrupt controllers. */
-void init(void);
+void i386_pic_init(void);
 
 /**
  * Registers a handler for an IRQ.
@@ -183,18 +163,12 @@ void init(void);
  * @param handler Function to call when the IRQ occurs.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
-
-} // namespace pic
+krnl::RESULT i386_pic_register_irq_handler(int irq_num, HAL_I386_IRQ_HANDLER *handler);
 
 /* hal_i386_pit ***************************************************************/
 
-namespace pit {
-
 /** Initializes the programmable interval timer. */
-void init();
-
-} // namespace pit
+void i386_pit_init();
 
 /* hal_i386_trap **************************************************************/
 
@@ -226,35 +200,25 @@ struct trap_frame {
 } __attribute__((aligned(4)));
 /** @endcond */
 
-namespace trap {
-
 /** Registers the i386 trap handlers. */
-void init(void);
-
-} // namespace trap
+void i386_trap_init(void);
 
 /* Misc ************************************************************************/
 
-namespace cpu {
-
 /** @return Current EFLAGS register value. */
-uint32_t get_eflags(void);
+uint32_t i386_cpu_get_eflags(void);
 
 /** @return Current CR0 register value. */
-uint32_t read_cr0(void);
+uint32_t i386_cpu_read_cr0(void);
 
 /** @return Current CR2 register value, which contains the faulting linear address after a page fault. */
-uint32_t read_cr2(void);
+uint32_t i386_cpu_read_cr2(void);
 
 /**
  * Loads new value to CR3 register.
  * @param cr3 New CR3 value.
  */
-void load_cr3(uint32_t cr3);
-
-} // namespace cpu
-
-} // namespace i386
+void i386_cpu_load_cr3(uint32_t cr3);
 
 } // namespace hal
 

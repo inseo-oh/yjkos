@@ -49,7 +49,7 @@ static void exit_callback(void) {
         ;
 }
 
-krnl::RESULT krnl::hal::thread::create(krnl::hal::THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
+krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
     krnl::hal::THREAD *thread = new (NOTHROW) krnl::hal::THREAD;
     if (thread == NULL) {
         return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -74,10 +74,10 @@ krnl::RESULT krnl::hal::thread::create(krnl::hal::THREAD **thread_out, uint32_t 
     stack_bottom[STACK_IDX_ESI] = 0;
     stack_bottom[STACK_IDX_EBX] = 0;
     stack_bottom[STACK_IDX_EBP] = 0;
-    stack_bottom[STACK_IDX_IRET_SS] = is_user ? krnl::hal::i386::hal_i386_gdt_user_ds : krnl::hal::i386::gdt::kernel_ds;
+    stack_bottom[STACK_IDX_IRET_SS] = is_user ? krnl::hal::hal_i386_gdt_user_ds : krnl::hal::hal_i386_gdt_kernel_ds;
     stack_bottom[STACK_IDX_IRET_ESP] = (uint32_t)stack_top;
     stack_bottom[STACK_IDX_EFLAGS] = HAL_I386_EFLAGS_IF;
-    stack_bottom[STACK_IDX_IRET_CS] = is_user ? krnl::hal::i386::gdt::user_cs : krnl::hal::i386::gdt::kernel_cs;
+    stack_bottom[STACK_IDX_IRET_CS] = is_user ? krnl::hal::hal_i386_gdt_user_cs : krnl::hal::hal_i386_gdt_kernel_cs;
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
     stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
@@ -86,16 +86,16 @@ krnl::RESULT krnl::hal::thread::create(krnl::hal::THREAD **thread_out, uint32_t 
     *thread_out = thread;
     return krnl::RESULT_OK;
 }
-void krnl::hal::thread::destroy(krnl::hal::THREAD *self) {
+void krnl::hal::thread_destroy(krnl::hal::THREAD *self) {
     delete self;
 }
 
 extern "C" void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
-void krnl::hal::thread::switch_to(krnl::hal::THREAD *from, krnl::hal::THREAD *to) {
+void krnl::hal::thread_switch_to(krnl::hal::THREAD *from, krnl::hal::THREAD *to) {
     tb_assert(from);
     tb_assert(to);
-    krnl::hal::i386::gdt::set_esp0(to->esp0_stack);
+    krnl::hal::i386_gdt_set_esp0(to->esp0_stack);
     void **from_saved_esp = &from->saved_esp;
     void *to_saved_esp = to->saved_esp;
     bool restore_with_iret = to->restore_with_iret;

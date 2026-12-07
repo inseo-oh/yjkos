@@ -35,7 +35,7 @@ static uint16_t counter_from_millis(long millis) {
 }
 
 static void short_internal_delay() {
-    krnl::hal::io::in8(PIT_MODE_PORT);
+    krnl::hal::io_in8(PIT_MODE_PORT);
 }
 
 static void irq_handler(int irq_num) {
@@ -44,17 +44,17 @@ static void irq_handler(int irq_num) {
     krnl::sched::schedule();
 }
 
-void krnl::hal::i386::pit::init() {
+void krnl::hal::i386_pit_init() {
     enter_critical_section();
-    krnl::hal::i386::pic::mask_irq(PIT_IRQ);
+    krnl::hal::i386_pic_mask_irq(PIT_IRQ);
     uint16_t init_counter = counter_from_millis(FREQ_MILLIS);
-    krnl::hal::io::out8(
+    krnl::hal::io_out8(
         PIT_MODE_PORT,
         PIT_MODE_FLAG_SELECT_CH0 | PIT_MODE_FLAG_ACCESS_LSB_MSB | PIT_MODE_FLAG_OP_RATEGEN | PIT_MODE_FLAG_BINMODE);
-    krnl::hal::io::out8(PIT_CH0_DATA_PORT, init_counter);
+    krnl::hal::io_out8(PIT_CH0_DATA_PORT, init_counter);
     short_internal_delay();
-    krnl::hal::io::out8(PIT_CH0_DATA_PORT, init_counter >> 8);
-    krnl::hal::i386::pic::register_irq_handler(PIT_IRQ, irq_handler);
-    krnl::hal::i386::pic::unmask_irq(PIT_IRQ);
+    krnl::hal::io_out8(PIT_CH0_DATA_PORT, init_counter >> 8);
+    krnl::hal::i386_pic_register_irq_handler(PIT_IRQ, irq_handler);
+    krnl::hal::i386_pic_unmask_irq(PIT_IRQ);
     leave_critical_section();
 }

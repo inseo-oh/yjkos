@@ -251,7 +251,7 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
  * Parser entrypoint
  ******************************************************************************/
 
-void krnl::hal::i386::multiboot::parse(krnl::PHYS_PTR mb_info_addr) {
+void krnl::hal::i386_multiboot_parse(krnl::PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
     krnl::copy_in(&info, mb_info_addr, sizeof(info));
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {

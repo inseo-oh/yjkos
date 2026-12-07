@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include <toolbox.hh>
 
-long krnl::hal::mmu::page_size = HAL_I386_MMU_PAGE_SIZE;
+long krnl::hal::mmu_page_size = HAL_I386_MMU_PAGE_SIZE;
 
 #define ENTRY_BIT_MASK 0x3ff
 
@@ -55,17 +55,17 @@ static void write_pte(int pde_index, int pte_index, uint32_t value) {
 static void *kernel_space_base(void) {
     return make_virtual_addr(HAL_I386_MMU_KERNEL_PDE_START, 0, 0);
 }
-void *krnl::hal::mmu::scratch_map_base(void) {
+void *krnl::hal::mmu_scratch_map_base(void) {
     return make_virtual_addr(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE, 0);
 }
 static void *kernel_image_addr_end = HAL_I386_KERNEL_VIRTUAL_ADDR_END;
-void *krnl::hal::mmu::kernel_vm_start(void) {
+void *krnl::hal::mmu_kernel_vm_start(void) {
     return kernel_image_addr_end;
 }
-void *krnl::hal::mmu::kernel_vm_end(void) {
-    return (void *)((uint32_t)krnl::hal::mmu::scratch_map_base() - 1);
+void *krnl::hal::mmu_kernel_vm_end(void) {
+    return (void *)((uint32_t)krnl::hal::mmu_scratch_map_base() - 1);
 }
-void *krnl::hal::mmu::kernel_space_base(void) {
+void *krnl::hal::mmu_kernel_space_base(void) {
     return (void *)((uintptr_t)HAL_I386_MMU_KERNEL_PDE_START * (uintptr_t)HAL_I386_MMU_MAX_MEMORY_PER_PDE);
 }
 static int pde_index_of(void *ptr) {
@@ -92,7 +92,7 @@ static krnl::RESULT create_page_directory(int pde_index) {
         write_pte(pde_index, i, 0);
     }
     /* Flush TLB just to be safe */
-    krnl::hal::cpu::flush_tlb();
+    krnl::hal::cpu_flush_tlb();
     return krnl::RESULT_OK;
 }
 static void map_single_page(void *virt_ptr, krnl::PHYS_PTR phys_ptr, krnl::VMM_MAP_FLAGS flags) {
@@ -123,7 +123,7 @@ static void map_single_page(void *virt_ptr, krnl::PHYS_PTR phys_ptr, krnl::VMM_M
     }
     write_pte(pde_index, pte_index, pte_val);
     if (should_flush) {
-        krnl::hal::cpu::flush_tlb();
+        krnl::hal::cpu_flush_tlb();
     }
 }
 static krnl::RESULT check_presence(void *virt_ptr) {
@@ -163,10 +163,10 @@ static void remap_single_page(void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
     }
     write_pte(pde_index, pte_index, pte_val);
     if (should_flush) {
-        krnl::hal::cpu::flush_tlb();
+        krnl::hal::cpu_flush_tlb();
     }
 }
-krnl::RESULT krnl::hal::mmu::emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::hal::mmu_emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
     int pde = pde_index_of(virt_ptr);
     int pte = pte_index_of(virt_ptr);
     uint32_t pd_entry = read_pde(pde);
@@ -192,7 +192,7 @@ krnl::RESULT krnl::hal::mmu::emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, kr
     ptr_out->addr = ((pt_entry & ~0xfff) + ((uint32_t)virt_ptr & 0xfff));
     return krnl::RESULT_OK;
 }
-krnl::RESULT krnl::hal::mmu::virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr) {
+krnl::RESULT krnl::hal::mmu_virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr) {
     int pde = pde_index_of(virt_ptr);
     int pte = pte_index_of(virt_ptr);
     uint32_t pd_entry = read_pde(pde);
@@ -206,11 +206,11 @@ krnl::RESULT krnl::hal::mmu::virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *
     ptr_out->addr = ((pt_entry & ~0xfff) + ((uint32_t)virt_ptr & 0xfff));
     return krnl::RESULT_OK;
 }
-krnl::RESULT krnl::hal::mmu::map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::hal::mmu_map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
     krnl::RESULT res;
     bool pd_created = false;
 
-    tb_assert(!krnl::hal::cpu::is_irq_enabled());
+    tb_assert(!krnl::hal::cpu_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     assert_addr_valid(phys_base.addr, page_count);
     tb_assert(tb::util::is_aligned(phys_base.addr, HAL_I386_MMU_PAGE_SIZE));
@@ -241,10 +241,10 @@ out:
     }
     return res;
 }
-krnl::RESULT krnl::hal::mmu::remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
+krnl::RESULT krnl::hal::mmu_remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags) {
     krnl::RESULT res;
 
-    tb_assert(!krnl::hal::cpu::is_irq_enabled());
+    tb_assert(!krnl::hal::cpu_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
@@ -261,10 +261,10 @@ krnl::RESULT krnl::hal::mmu::remap(void *virt_base, long page_count, krnl::VMM_M
 out:
     return res;
 }
-krnl::RESULT krnl::hal::mmu::unmap(void *virt_base, long page_count) {
+krnl::RESULT krnl::hal::mmu_unmap(void *virt_base, long page_count) {
     krnl::RESULT res;
 
-    tb_assert(!krnl::hal::cpu::is_irq_enabled());
+    tb_assert(!krnl::hal::cpu_is_irq_enabled());
     assert_addr_valid((uint32_t)virt_base, page_count);
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
@@ -279,13 +279,13 @@ krnl::RESULT krnl::hal::mmu::unmap(void *virt_base, long page_count) {
         long pte_index = pte_index_of(virt_ptr);
         write_pte(pde_index, pte_index, 0);
     }
-    krnl::hal::cpu::flush_tlb();
+    krnl::hal::cpu_flush_tlb();
     res = krnl::RESULT_OK;
 out:
     return res;
 }
-void krnl::hal::mmu::scratch_map(krnl::PHYS_PTR phys_base) {
-    tb_assert(!krnl::hal::cpu::is_irq_enabled());
+void krnl::hal::mmu_scratch_map(krnl::PHYS_PTR phys_base) {
+    tb_assert(!krnl::hal::cpu_is_irq_enabled());
     assert_addr_valid(phys_base.addr, 1);
     tb_assert(tb::util::is_aligned(phys_base.addr, HAL_I386_MMU_PAGE_SIZE));
     uint32_t old_pte = read_pte(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE);
@@ -301,23 +301,23 @@ void krnl::hal::mmu::scratch_map(krnl::PHYS_PTR phys_base) {
     uint32_t pte_value = phys_base.addr | HAL_I386_MMU_PTE_FLAG_P | HAL_I386_MMU_PTE_FLAG_RW;
     write_pte(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE, pte_value);
     if (should_flush) {
-        krnl::hal::cpu::flush_tlb();
+        krnl::hal::cpu_flush_tlb();
     }
 }
 
 extern int hal_i386_stack_bottom_trap;
 
-void krnl::hal::i386::mmu::init(void) {
+void krnl::hal::i386_mmu_init(void) {
     /* Setup "stack bottom trap", which basically forces system to triple-fault immediately when kernel runs out of stack memory. */
-    krnl::hal::mmu::unmap(&hal_i386_stack_bottom_trap, 1);
+    krnl::hal::mmu_unmap(&hal_i386_stack_bottom_trap, 1);
     /* Unmap the part of the kernel VM region covered by bootstrap page tables. */
-    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu::kernel_vm_start();
-    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu::kernel_vm_end();
+    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu_kernel_vm_start();
+    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu_kernel_vm_end();
     uintptr_t bootstrap_vm_end =
         (uintptr_t)(HAL_I386_MMU_KERNEL_PDE_START + HAL_I386_MMU_KERNEL_BOOTSTRAP_PDE_COUNT) * HAL_I386_MMU_MAX_MEMORY_PER_PDE - 1;
     if (kernel_vm_start <= kernel_vm_end && kernel_vm_start <= bootstrap_vm_end) {
         uintptr_t unmap_end = kernel_vm_end < bootstrap_vm_end ? kernel_vm_end : bootstrap_vm_end;
-        krnl::hal::mmu::unmap(
+        krnl::hal::mmu_unmap(
             (void *)kernel_vm_start,
             (unmap_end - kernel_vm_start + 1) / HAL_I386_MMU_PAGE_SIZE);
     }
@@ -332,7 +332,7 @@ struct krnl::hal::addrspace {
     }
 };
 static krnl::hal::ADDRSPACE const *s_active_addrspace;
-krnl::RESULT krnl::hal::mmu::create_addrspace(krnl::hal::ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
+krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
     tb_assert(tb::util::is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     krnl::RESULT res;
@@ -371,7 +371,7 @@ fail:
 out:
     return res;
 }
-void krnl::hal::mmu::delete_addrspace(krnl::hal::ADDRSPACE *self) {
+void krnl::hal::mmu_delete_addrspace(krnl::hal::ADDRSPACE *self) {
     if (self == NULL) {
         return;
     }
@@ -390,10 +390,10 @@ void krnl::hal::mmu::delete_addrspace(krnl::hal::ADDRSPACE *self) {
     krnl::pmm::free(&self->pd_alloc);
     delete self;
 }
-void krnl::hal::mmu::snapshot_current_to_addrspace(krnl::hal::ADDRSPACE *self) {
+void krnl::hal::mmu_snapshot_current_to_addrspace(krnl::hal::ADDRSPACE *self) {
     (void)self;
 }
-void krnl::hal::mmu::load_from_addrspace(krnl::hal::ADDRSPACE const *self) {
-    krnl::hal::i386::cpu::load_cr3(self->pd_alloc.base.addr);
+void krnl::hal::mmu_load_from_addrspace(krnl::hal::ADDRSPACE const *self) {
+    krnl::hal::i386_cpu_load_cr3(self->pd_alloc.base.addr);
     s_active_addrspace = self;
 }

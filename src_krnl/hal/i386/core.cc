@@ -50,83 +50,83 @@ static void run_constructors(void) {
 
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, krnl::PHYS_PTR mb_info_addr) {
     run_constructors();
-    krnl::hal::serial::init(&s_serial, SERIAL_BAUD_RATE);
+    krnl::hal::serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
-    krnl::hal::i386::mmu::init();
-    krnl::hal::i386::gdt::init();
-    krnl::hal::i386::idt::init();
+    krnl::hal::i386_mmu_init();
+    krnl::hal::i386_gdt_init();
+    krnl::hal::i386_idt_init();
     /* TODO: Init traps */
-    krnl::hal::i386::gdt::load();
-    krnl::hal::i386::gdt::reload_selectors();
-    krnl::hal::i386::idt::load();
-    krnl::hal::i386::trap::init();
+    krnl::hal::i386_gdt_load();
+    krnl::hal::i386_gdt_reload_selectors();
+    krnl::hal::i386_idt_load();
+    krnl::hal::i386_trap_init();
     if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
         tb_printf("Using custom bootloader.\n");
         uintptr_t high_mem_start = 0x100000;
         uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
         uintptr_t kernel_paddr_end = (uintptr_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END;
         if (high_mem_end > kernel_paddr_end) {
-            long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu::page_size;
+            long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
             tb_printf("Registering physical memory: [%08lX, %08lX) (%ld pages)...\n",
                       (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
             krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
             tb_printf("Physical memory registration %s.\n", res == krnl::RESULT_OK ? "complete" : "failed");
         }
     } else {
-        krnl::hal::i386::multiboot::parse(mb_info_addr);
+        krnl::hal::i386_multiboot_parse(mb_info_addr);
     }
     tb_printf("Initializing PIC...\n");
-    krnl::hal::i386::pic::init();
+    krnl::hal::i386_pic_init();
     tb_printf("Initializing PIT...\n");
-    krnl::hal::i386::pit::init();
-    krnl::hal::cpu::sti();
+    krnl::hal::i386_pit_init();
+    krnl::hal::cpu_sti();
     tb_printf("Entering kernel main...\n");
     krnl::kmain();
 }
 
 /* hal_console ****************************************************************/
 
-void krnl::hal::console::write(int chr) {
-    krnl::hal::serial::write_byte(&s_serial, chr);
+void krnl::hal::console_write(int chr) {
+    krnl::hal::serial_write_byte(&s_serial, chr);
 }
-int krnl::hal::console::read(void) {
-    return krnl::hal::serial::read_byte(&s_serial);
+int krnl::hal::console_read(void) {
+    return krnl::hal::serial_read_byte(&s_serial);
 }
 
 /* hal_io *********************************************************************/
 
-void krnl::hal::io::out8(krnl::hal::PORT_ADDR port, uint8_t value) {
+void krnl::hal::io_out8(krnl::hal::PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io::out16(krnl::hal::PORT_ADDR port, uint16_t value) {
+void krnl::hal::io_out16(krnl::hal::PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io::out32(krnl::hal::PORT_ADDR port, uint32_t value) {
+void krnl::hal::io_out32(krnl::hal::PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
-uint8_t krnl::hal::io::in8(krnl::hal::PORT_ADDR port) {
+uint8_t krnl::hal::io_in8(krnl::hal::PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
 }
-uint16_t krnl::hal::io::in16(krnl::hal::PORT_ADDR port) {
+uint16_t krnl::hal::io_in16(krnl::hal::PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
 }
-uint32_t krnl::hal::io::in32(krnl::hal::PORT_ADDR port) {
+uint32_t krnl::hal::io_in32(krnl::hal::PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;
 }
-void krnl::hal::io::in16_rep(krnl::hal::PORT_ADDR port, void *buf, size_t len) {
+void krnl::hal::io_in16_rep(krnl::hal::PORT_ADDR port, void *buf, size_t len) {
     __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
 }
 
-/* krnl::hal::system::reboot *****************************************************************/
+/* krnl::hal::system_reboot *****************************************************************/
 
 /* https://wiki.osdev.org/Reboot */
-void krnl::hal::system::reboot(void) {
+void krnl::hal::system_reboot(void) {
     /* First we try 8042 KBC reset ********************************************/
 
     const krnl::hal::PORT_ADDR KBC_DATA = 0x60;
@@ -136,16 +136,16 @@ void krnl::hal::system::reboot(void) {
     const unsigned KBC_INPUT_BUFFER_FULL = 1 << 1;
     const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
 
-    krnl::hal::cpu::cli();
+    krnl::hal::cpu_cli();
     while (1) {
-        if (krnl::hal::io::in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
-            krnl::hal::io::in8(KBC_DATA);
+        if (krnl::hal::io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+            krnl::hal::io_in8(KBC_DATA);
         }
-        if (!(krnl::hal::io::in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(krnl::hal::io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
             break;
         }
     }
-    krnl::hal::io::out8(KBC_CTRL, KBC_RESET_SYSTEM);
+    krnl::hal::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
 
     /* Halt CPU if it didn't work *********************************************/
     krnl::halt_cpu();
@@ -153,55 +153,55 @@ void krnl::hal::system::reboot(void) {
 
 /* hal_syscall ****************************************************************/
 
-uint32_t krnl::hal::syscall::trap_number = 0xa1;
+uint32_t krnl::hal::syscall_trap_number = 0xa1;
 
-void krnl::hal::syscall::unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame) {
+void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame) {
     input_out->func = frame->eax;
     input_out->args[0] = frame->ebx;
     input_out->args[1] = frame->ecx;
     input_out->args[2] = frame->edx;
     input_out->args[3] = frame->edi;
 }
-void krnl::hal::syscall::prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result) {
+void krnl::hal::syscall_prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;
 }
 
 /* Misc ***********************************************************************/
 
-void krnl::hal::cpu::cli(void) {
+void krnl::hal::cpu_cli(void) {
     __asm__ volatile("cli");
 }
-void krnl::hal::cpu::sti(void) {
+void krnl::hal::cpu_sti(void) {
     __asm__ volatile("sti");
 }
-bool krnl::hal::cpu::is_irq_enabled(void) {
-    return krnl::hal::i386::cpu::get_eflags() & HAL_I386_EFLAGS_IF;
+bool krnl::hal::cpu_is_irq_enabled(void) {
+    return krnl::hal::i386_cpu_get_eflags() & HAL_I386_EFLAGS_IF;
 }
-void krnl::hal::cpu::hlt(void) {
+void krnl::hal::cpu_hlt(void) {
     __asm__ volatile("hlt");
 }
-uint32_t krnl::hal::i386::cpu::get_eflags(void) {
+uint32_t krnl::hal::i386_cpu_get_eflags(void) {
     uint32_t result = 0;
     __asm__ volatile(
         "pushf\n"
         "pop %%eax" : "=a"(result));
     return result;
 }
-void krnl::hal::cpu::flush_tlb(void) {
+void krnl::hal::cpu_flush_tlb(void) {
     __asm__ volatile(
         "mov %cr3, %eax\n"
         "mov %eax, %cr3");
 }
-uint32_t krnl::hal::i386::cpu::read_cr0(void) {
+uint32_t krnl::hal::i386_cpu_read_cr0(void) {
     uint32_t cr0;
     __asm__ volatile("mov %%cr0, %%eax" : "=a"(cr0));
     return cr0;
 }
-uint32_t krnl::hal::i386::cpu::read_cr2(void) {
+uint32_t krnl::hal::i386_cpu_read_cr2(void) {
     uint32_t cr2;
     __asm__ volatile("mov %%cr2, %%eax" : "=a"(cr2));
     return cr2;
 }
-void krnl::hal::i386::cpu::load_cr3(uint32_t cr3) {
+void krnl::hal::i386_cpu_load_cr3(uint32_t cr3) {
     __asm__ volatile("mov %%eax, %%cr3" ::"a"(cr3));
 }

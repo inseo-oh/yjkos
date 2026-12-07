@@ -83,10 +83,10 @@ static uint16_t get_divisor(krnl::hal::SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
 static void write_reg(krnl::hal::SERIAL const *self, int reg_index, int value) {
-    krnl::hal::io::out8(self->base_addr + reg_index, value);
+    krnl::hal::io_out8(self->base_addr + reg_index, value);
 }
 static int read_reg(krnl::hal::SERIAL const *self, int reg_index) {
-    return krnl::hal::io::in8(self->base_addr + reg_index);
+    return krnl::hal::io_in8(self->base_addr + reg_index);
 }
 static void set_dlab(krnl::hal::SERIAL const *self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
@@ -134,7 +134,7 @@ static void wait_lsr_ready_to_recv(krnl::hal::SERIAL const *self) {
     while (!is_ready_to_recv(self)) {
     }
 }
-krnl::RESULT krnl::hal::serial::try_run_loopback_test(krnl::hal::SERIAL const *self) {
+krnl::RESULT krnl::hal::serial_try_run_loopback_test(krnl::hal::SERIAL const *self) {
     int old_mcr;
     long waited_counter;
     krnl::RESULT result;
@@ -174,7 +174,7 @@ out:
     return result;
 }
 
-void krnl::hal::serial::init(krnl::hal::SERIAL *self, long baud_rate) {
+void krnl::hal::serial_init(krnl::hal::SERIAL *self, long baud_rate) {
     long divisor;
 
     tb::memory::set(self, 0, sizeof(*self));
@@ -186,11 +186,11 @@ void krnl::hal::serial::init(krnl::hal::SERIAL *self, long baud_rate) {
     write_dl(self, divisor);
     write_reg(self, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
 }
-void krnl::hal::serial::write_byte(krnl::hal::SERIAL *self, int byte) {
+void krnl::hal::serial_write_byte(krnl::hal::SERIAL *self, int byte) {
     wait_lsr_ready_to_send(self);
     write_data(self, byte);
 }
-int krnl::hal::serial::read_byte(krnl::hal::SERIAL *self) {
+int krnl::hal::serial_read_byte(krnl::hal::SERIAL *self) {
     wait_lsr_ready_to_recv(self);
     return read_data(self);
 }

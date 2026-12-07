@@ -29,7 +29,7 @@ static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
     GATE_DESCRIPTOR res;
     tb::memory::set(&res, 0, sizeof(res));
     res.offset_b15_to_b0 = offset & 0xffff;
-    res.segment_selector = krnl::hal::i386::gdt::kernel_cs;
+    res.segment_selector = krnl::hal::hal_i386_gdt_kernel_cs;
     res.flags = flags;
     res.offset_b31_to_b16 = (offset >> 16) & 0xffff;
     return res;
@@ -342,9 +342,9 @@ static void lidt(INTERRUPT_DESCRIPTOR_TABLE *idt, uint16_t size) {
 
 static INTERRUPT_DESCRIPTOR_TABLE s_idt __attribute__((section(".data.ro_after_early_init")));
 
-void krnl::hal::i386::idt::init(void) {
+void krnl::hal::i386_idt_init(void) {
     init_idt(&s_idt);
 }
-void krnl::hal::i386::idt::load(void) {
+void krnl::hal::i386_idt_load(void) {
     lidt(&s_idt, sizeof(s_idt));
 }

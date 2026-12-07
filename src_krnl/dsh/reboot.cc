@@ -17,7 +17,7 @@ static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &ar
 
 static void execute(ARG_LIST const &args) {
     (void)args;
-    krnl::hal::system::reboot();
+    krnl::hal::system_reboot();
 }
 
 COMMAND diagshell_reboot = {

@@ -33,67 +33,61 @@ typedef struct thread_context THREAD;
 
 /* hal_console ****************************************************************/
 
-namespace console {
-
 /**
  * Writes a character to the console.
  * @param chr Character to write.
  */
-void write(int chr);
+void console_write(int chr);
 /**
  * Reads a character from the console.
  * @note This is a blocking call.
  * @return Character read from the console.
  */
-int read(void);
-
-} // namespace console
+int console_read(void);
 
 /* hal_io *********************************************************************/
-
-namespace io {
 
 /**
  * Writes an 8-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void out8(PORT_ADDR port, uint8_t val);
+void io_out8(PORT_ADDR port, uint8_t val);
 
 /**
  * Writes a 16-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void out16(PORT_ADDR port, uint16_t val);
+void io_out16(PORT_ADDR port, uint16_t val);
 
 /**
  * Writes a 32-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void out32(PORT_ADDR port, uint32_t val);
+void io_out32(PORT_ADDR port, uint32_t val);
 
 /**
  * Reads an 8-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint8_t in8(PORT_ADDR port);
+uint8_t io_in8(PORT_ADDR port);
 
 /**
  * Reads a 16-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint16_t in16(PORT_ADDR port);
+uint16_t io_in16(PORT_ADDR port);
 
 /**
  * Reads a 32-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint32_t in32(PORT_ADDR port);
+uint32_t io_in32(PORT_ADDR port);
 
 /**
  * Reads a sequence of 16-bit values from an I/O port.
@@ -101,28 +95,24 @@ uint32_t in32(PORT_ADDR port);
  * @param buf Buffer to read values into. The buffer must hold `len` 16-bit values.
  * @param len Number of 16-bit values to read.
  */
-void in16_rep(PORT_ADDR port, void *buf, size_t len);
-
-} // namespace io
+void io_in16_rep(PORT_ADDR port, void *buf, size_t len);
 
 /* hal_mmu ********************************************************************/
 
-namespace mmu {
-
 /** Page size used by the hardware. */
-extern long page_size;
+extern long mmu_page_size;
 
 /**
  * @return Fixed address reserved for scratch mappings. The page can be mapped
  *         without allocating additional memory.
  */
-void *scratch_map_base(void);
+void *mmu_scratch_map_base(void);
 /** @return Start address of the kernel virtual memory allocation range. */
-void *kernel_vm_start(void);
+void *mmu_kernel_vm_start(void);
 /** @return Exclusive end address of the kernel virtual memory allocation range. */
-void *kernel_vm_end(void);
+void *mmu_kernel_vm_end(void);
 /** @return Base address of the kernel virtual address space. */
-void *kernel_space_base(void);
+void *mmu_kernel_space_base(void);
 
 /**
  * Checks whether a virtual address can be translated with the requested access.
@@ -133,7 +123,7 @@ void *kernel_space_base(void);
  * @param flags Access flags to check, such as write or user access.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAGS flags);
+krnl::RESULT mmu_emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAGS flags);
 
 /**
  * Translates a virtual address to a physical address without checking access permissions.
@@ -142,7 +132,7 @@ krnl::RESULT emulate(krnl::PHYS_PTR *ptr_out, void *virt_ptr, krnl::VMM_MAP_FLAG
  * @param virt_ptr Virtual address to translate.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr);
+krnl::RESULT mmu_virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr);
 
 /**
  * Maps physical pages to a virtual address range.
@@ -152,7 +142,7 @@ krnl::RESULT virtual_to_physical(krnl::PHYS_PTR *ptr_out, void *virt_ptr);
  * @param flags Permission and option flags for the mapping.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krnl::VMM_MAP_FLAGS flags);
+krnl::RESULT mmu_map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krnl::VMM_MAP_FLAGS flags);
 
 /**
  * Changes the permissions and options for a virtual address range.
@@ -161,7 +151,7 @@ krnl::RESULT map(void *virt_base, krnl::PHYS_PTR phys_base, long page_count, krn
  * @param flags New permission and option flags for the mapping.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags);
+krnl::RESULT mmu_remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags);
 
 /**
  * Unmaps a virtual address range.
@@ -170,13 +160,13 @@ krnl::RESULT remap(void *virt_base, long page_count, krnl::VMM_MAP_FLAGS flags);
  * @param page_count Number of pages to unmap, starting at `virt_base`.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT unmap(void *virt_base, long page_count);
+krnl::RESULT mmu_unmap(void *virt_base, long page_count);
 
 /**
- * Maps a physical page at the address returned by krnl::hal::mmu::scratch_map_base().
+ * Maps a physical page at the address returned by krnl::hal::mmu_scratch_map_base().
  * @param phys_base Physical base address.
  */
-void scratch_map(krnl::PHYS_PTR phys_base);
+void mmu_scratch_map(krnl::PHYS_PTR phys_base);
 
 /**
  * Creates a new address space.
@@ -187,123 +177,99 @@ void scratch_map(krnl::PHYS_PTR phys_base);
  * @param is_user Whether this address space describes user memory.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT create_addrspace(ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
+krnl::RESULT mmu_create_addrspace(ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user);
 
 /**
  * Deletes an address space.
  * @param self Address space to delete.
  */
-void delete_addrspace(ADDRSPACE *self);
+void mmu_delete_addrspace(ADDRSPACE *self);
 
 /**
  * Copies the current user-mode MMU page tables to an address space.
  * @param self Address space that receives the current page tables.
  */
-void snapshot_current_to_addrspace(ADDRSPACE *self);
+void mmu_snapshot_current_to_addrspace(ADDRSPACE *self);
 /**
  * Replaces the current user-mode MMU page tables with the contents of an address space.
  * @param self Address space that contains the page tables to load.
  */
-void load_from_addrspace(ADDRSPACE const *self);
+void mmu_load_from_addrspace(ADDRSPACE const *self);
 
-} // namespace mmu
-
-/* krnl::hal::system::reboot *****************************************************************/
-
-namespace system {
+/* krnl::hal::system_reboot *****************************************************************/
 
 /** Reboots the computer. */
-void reboot(void);
-
-} // namespace system
+void system_reboot(void);
 
 /* hal_serial *****************************************************************/
-
-namespace serial {
 
 /**
  * Runs loopback test on the serial port.
  * @param self Serial port to test.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT try_run_loopback_test(SERIAL const *self);
+krnl::RESULT serial_try_run_loopback_test(SERIAL const *self);
 
 /**
  * Initializes the serial port and configures it to use the specified baud rate.
  * @param self Serial port to initialize.
  * @param baud_rate Baud rate to use.
  */
-void init(SERIAL *self, long baud_rate);
+void serial_init(SERIAL *self, long baud_rate);
 
 /**
  * Writes a byte to the serial port.
  * @param self Serial port to write to.
  * @param byte Byte to write.
  */
-void write_byte(SERIAL *self, int byte);
+void serial_write_byte(SERIAL *self, int byte);
 
 /**
  * Reads a byte from the serial port.
  * @param self Serial port to read from.
  * @return Byte read from the serial port.
  */
-int read_byte(SERIAL *self);
-
-} // namespace serial
+int serial_read_byte(SERIAL *self);
 
 /* hal_trap *******************************************************************/
-
-namespace trap {
 
 /**
  * Displays a trap frame for diagnostics.
  * @param frame Trap frame to display.
  */
-void dump_frame(krnl::hal::TRAP_FRAME const *frame);
-
-} // namespace trap
+void trap_dump_frame(krnl::hal::TRAP_FRAME const *frame);
 
 /* hal_stacktrace **************************************************************/
-
-namespace stacktrace {
 
 /**
  * Displays a stack trace using the specified trap frame.
  * @param frame Trap frame to use when generating the stack trace.
  */
-void for_trap_frame(krnl::hal::TRAP_FRAME const *frame);
+void stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const *frame);
 
 /** Displays a stack trace using the current stack pointer. */
-void for_current(void);
-
-} // namespace stacktrace
+void stacktrace_for_current(void);
 
 /* hal_syscall ****************************************************************/
 
-namespace syscall {
-
 /** Trap number used for system calls. */
-extern uint32_t trap_number;
+extern uint32_t syscall_trap_number;
 
 /**
  * Unpacks system call input from a krnl::hal::TRAP_FRAME.
  * @param input_out Output structure that receives the unpacked system call input.
  * @param frame Trap frame to unpack.
  */
-void unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame);
+void syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame);
 
 /**
  * Prepares a system call return by writing the result to a krnl::hal::TRAP_FRAME.
  * @param frame_out Trap frame to prepare.
  * @param result Result code to write.
  */
-void prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result);
-
-} // namespace syscall
+void syscall_prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result);
 
 /* thread *********************************************************************/
-
-namespace thread {
 
 /**
  * Creates a new thread context.
@@ -316,54 +282,48 @@ namespace thread {
  * @param is_user Whether the thread runs in user mode.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT create(THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
+krnl::RESULT thread_create(THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user);
 
 /**
  * Deletes a thread context.
  * @param self Thread to delete.
  */
-void destroy(THREAD *self);
+void thread_destroy(THREAD *self);
 
 /**
  * Switches context from one thread context to another.
  * @param from Thread to switch from.
  * @param to Thread to switch to.
  */
-void switch_to(THREAD *from, THREAD *to);
-
-} // namespace thread
+void thread_switch_to(THREAD *from, THREAD *to);
 
 /* Misc ***********************************************************************/
 
-namespace cpu {
-
 /** Disables interrupts. */
-void cli(void);
+void cpu_cli(void);
 /** Enables interrupts. */
-void sti(void);
+void cpu_sti(void);
 /** @return Whether interrupts are enabled. */
-bool is_irq_enabled(void);
+bool cpu_is_irq_enabled(void);
 /** Halts execution until an interrupt occurs. */
-void hlt(void);
+void cpu_hlt(void);
 
 /** Invalidates entire TLB. */
-void flush_tlb(void);
-
-} // namespace cpu
+void cpu_flush_tlb(void);
 
 } // namespace hal
 
 } // namespace krnl
 
 /** Enters critical section by disabling interrupts. Must be paired with leave_critical_section(). */
-#define enter_critical_section()                                    \
-    bool crit_irq_saved_state__ = krnl::hal::cpu::is_irq_enabled(); \
-    krnl::hal::cpu::cli();
+#define enter_critical_section()                                   \
+    bool crit_irq_saved_state__ = krnl::hal::cpu_is_irq_enabled(); \
+    krnl::hal::cpu_cli();
 
 /** Leaves critical section by restoring interrupts to previous state. Must be paired with enter_critical_section(). */
 #define leave_critical_section()  \
     if (crit_irq_saved_state__) { \
-        krnl::hal::cpu::sti();    \
+        krnl::hal::cpu_sti();     \
     }
 
 #endif

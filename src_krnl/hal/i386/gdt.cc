@@ -45,7 +45,7 @@ typedef struct {
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
     tb::memory::set(tss, 0, sizeof(*tss));
     tss->esp0 = (uint32_t)esp0;
-    tss->ss0 = krnl::hal::i386::gdt::kernel_ds;
+    tss->ss0 = krnl::hal::hal_i386_gdt_kernel_ds;
     tss->iopb = sizeof(TASK_STATE_SEGMENT);
 }
 
@@ -152,10 +152,10 @@ static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
 
 /* Segment selectors **********************************************************/
 
-const uint16_t krnl::hal::i386::gdt::kernel_cs = KERNEL_CS;
-const uint16_t krnl::hal::i386::gdt::kernel_ds = KERNEL_DS;
-const uint16_t krnl::hal::i386::gdt::user_cs = USER_CS;
-extern "C" const uint16_t krnl::hal::i386::hal_i386_gdt_user_ds = USER_DS;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_cs = KERNEL_CS;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_kernel_ds = KERNEL_DS;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_cs = USER_CS;
+extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_ds = USER_DS;
 
 /* Initialization *************************************************************/
 
@@ -163,19 +163,19 @@ static TASK_STATE_SEGMENT s_tss;
 static GLOBAL_DESCRIPTOR_TABLE s_gdt;
 __attribute__((aligned(16))) static uint8_t s_esp0_initial_stack[HAL_I386_ESP0_STACK_SIZE];
 
-void krnl::hal::i386::gdt::init(void) {
+void krnl::hal::i386_gdt_init(void) {
     init_tss(&s_tss, &s_esp0_initial_stack[sizeof(s_esp0_initial_stack)]);
     init_gdt(&s_gdt, &s_tss);
 }
-void krnl::hal::i386::gdt::load(void) {
+void krnl::hal::i386_gdt_load(void) {
     lgdt(&s_gdt, sizeof(s_gdt));
 }
-void krnl::hal::i386::gdt::set_esp0(uint8_t *esp0_stack) {
+void krnl::hal::i386_gdt_set_esp0(uint8_t *esp0_stack) {
     tb_assert(tb::util::is_aligned((uint32_t)esp0_stack, 16));
     uint8_t *stack_top = &esp0_stack[HAL_I386_ESP0_STACK_SIZE];
     s_tss.esp0 = (uint32_t)stack_top;
 }
-void krnl::hal::i386::gdt::reload_selectors(void) {
+void krnl::hal::i386_gdt_reload_selectors(void) {
     uint32_t cs = KERNEL_CS;
     uint32_t ds = KERNEL_DS;
     uint16_t tss = TSS;
