@@ -19,7 +19,7 @@
 #define SYSCALL_IO_IN8 0x07
 #define SYSCALL_IO_IN16 0x08
 #define SYSCALL_IO_IN32 0x09
-#define SYSCALL_GET_TICKTIME 0x10
+#define SYSCALL_GET_TICKTIME 0x0a
 
 namespace krnl {
 
