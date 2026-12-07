@@ -26,13 +26,10 @@ void krnl::kmain(void) {
     if (res != krnl::RESULT_OK) {
         tb_printf("Warning: Unable to expand heap: ERROR %08lx", (long)res);
     }
-    tb_printf("Initializing syscalls...\n");
     krnl::syscall_init();
-    tb_printf("Initializing scheduler...\n");
     krnl::sched::init_initial_process();
 
     PROCESS *user_proc;
-    tb_printf("Creating initial user process...\n");
     res = krnl::process::create(&user_proc, true);
     tb_assert(res == krnl::RESULT_OK);
     long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
@@ -41,10 +38,8 @@ void krnl::kmain(void) {
     res = krnl::load(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     tb_assert(res == krnl::RESULT_OK);
     THREAD *user_thrd;
-    tb_printf("Creating initial user thread...\n");
     res = krnl::thread::create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
     tb_assert(res == krnl::RESULT_OK);
-    tb_printf("Queuing initial user thread...\n");
     krnl::sched::queue(user_thrd);
 
     tb_printf("Welcome to YJKernel\n");

@@ -61,7 +61,7 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
     krnl::hal::i386::idt::load();
     krnl::hal::i386::trap::init();
     if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
-        tb_printf("Using custom bootloader. Extended memory size=%lu bytes.\n", (unsigned long)mb_magic_or_mem_size);
+        tb_printf("Using custom bootloader.\n");
         uintptr_t high_mem_start = 0x100000;
         uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
         uintptr_t kernel_paddr_end = (uintptr_t)HAL_I386__KERNEL_PHYSICAL_ADDR_END;
