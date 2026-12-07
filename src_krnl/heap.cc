@@ -48,7 +48,13 @@ void tb::heap::free_alloc(void *ptr) {
 
 krnl::RESULT krnl::expand(void) {
     enter_critical_section();
-    long tb_heap_size = krnl::pmm::get_total_mem_size(); /* TODO: Limit to certain size */
+    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu::kernel_vm_start();
+    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu::kernel_vm_end();
+    long max_heap_size = kernel_vm_end - kernel_vm_start + 1;
+    long tb_heap_size = krnl::pmm::get_total_mem_size();
+    if (max_heap_size < tb_heap_size) {
+        tb_heap_size = max_heap_size;
+    }
     krnl::VMM_OBJECT *object;
     krnl::RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {
