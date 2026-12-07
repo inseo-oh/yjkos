@@ -124,29 +124,39 @@ static void print(char const *string) {
     }
 }
 
+static char loading_chars[] = {'|', '/', '-', '\\'};
+static int loading_char_idx = 0;
+static void print_loading_indicator(void) {
+    serial_write_byte(&s_serial, loading_chars[loading_char_idx]);
+    print("\b");
+    loading_char_idx++;
+    loading_char_idx %= sizeof(loading_chars) / sizeof(*loading_chars);
+}
+
 #define KERNEL_FILE_NAME "YJKERNELSYS" /* YJKERNEL.SYS */
 extern "C" void boot1_main(void) {
     serial_init(&s_serial, SERIAL_BAUD_RATE);
     print("\033[0m\033[?7h"); /* Reset attributes, and enable line-wrapping (Either QEMU or GRUB seems to disable this) */
-    print("YJK Operating System second-stage boot-loader\n");
-    print("Copyright (c) 2026, Oh Inseo\n");
+    print("\nYJK Operating System second-stage boot-loader\n");
+    print("Copyright (c) 2026, Oh Inseo\n\n");
 
     /* Find kernel file *******************************************************/
-    print("Looking for file YJKERNEL.SYS on first sector of root directory");
+    print("[....] Looking for file YJKERNEL.SYS on first sector of root directory...");
     FAT_DIRENT *kernel_file_ent = NULL;
     for (int i = 0; i < 16; i++) {
-        serial_write_byte(&s_serial, '.');
+        print_loading_indicator();
         if (bytes_equal((uint8_t const *)boot_root_dir[i].file_name, (uint8_t const *)KERNEL_FILE_NAME, sizeof(boot_root_dir[i].file_name))) {
             kernel_file_ent = &boot_root_dir[i];
             break;
         }
     }
+    print(" \r");
     if (kernel_file_ent == NULL) {
-        print("FAIL");
+        print("[FAIL]\n");
         while (1) {
         }
     }
-    print("OK\n");
+    print("[ OK ]\n");
 
     /* On FAT12, root directory is placed right after the FAT */
     uint32_t root_dir_lba = (boot_bpb.num_of_fats * boot_bpb.sectors_per_fat) + boot_bpb.reserved_sectors;
@@ -155,7 +165,7 @@ extern "C" void boot1_main(void) {
     uint32_t cluster = kernel_file_ent->cluster_number;
     uint32_t dest = 0x20000;
 
-    print("Reading kernel");
+    print("[....] Reading kernel...");
     while (1) {
         static uint8_t s_sector_buf[512];
         uint32_t cluster_lba = data_lba + (cluster - 2) * boot_bpb.sectors_per_cluster;
@@ -163,13 +173,13 @@ extern "C" void boot1_main(void) {
         /* Read from disk */
         /* TODO: Use actual drive number, not 0(floppy drive) */
         if (!read_sector(0, cluster_lba, s_sector_buf)) {
-            print("FAILED READ\n");
+            print(" \r[FAIL]\n");
             while (1) {
             }
         }
         pmemcpy_out(dest, s_sector_buf, 512);
         dest += 512;
-        serial_write_byte(&s_serial, '.');
+        print_loading_indicator();
 
         /* Calculate next cluster **********************************************/
         uint32_t fat_offset = cluster + (cluster / 2);
@@ -185,13 +195,16 @@ extern "C" void boot1_main(void) {
         }
         cluster = entry;
     }
-    print("OK\n");
+    print(" \r[ OK ]\n");
 
     /* Detect memory size *****************************************************/
+    print("[....] Detect memory size...");
     uint32_t mem_size;
     if (!detect_memory_size(&mem_size)) {
-        print("Could not detect extended memory size\n");
+        print(" \r[FAIL]\n");
         mem_size = 0;
+    } else {
+        print(" \r[ OK ]\n");
     }
 
     /* Prepare 32-bit transition **********************************************/
@@ -199,7 +212,7 @@ extern "C" void boot1_main(void) {
     gdt_load();
 
     /* Jump to 32-bit code ****************************************************/
-    print("Enter 32-bit mode\n");
+    print("Enter 32-bit mode...\n");
     enter_pm(kernel_file_ent->size_in_bytes, mem_size);
     while (1) {
     }
