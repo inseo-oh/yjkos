@@ -4,14 +4,17 @@
  * See LICENSE for details.
  */
 #include "internal.hh"
-#include "kernel/mem.hh"
 #include "sections.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/core.hh>
+#include <kernel/syscall.hh>
+#include <kernel/mem/pmm.hh>
 #include <multiboot.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
 
 #define SERIAL_BAUD_RATE 115200
 

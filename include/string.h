@@ -13,7 +13,12 @@
 #ifndef YJKERNEL_STRING_H__
 #define YJKERNEL_STRING_H__
 
-#include <toolbox.hh>
+#ifdef __cplusplus
+#include <toolbox/memory.hh>
+#include <toolbox/string.hh>
+#else
+#include <toolbox/c_api.h>
+#endif
 
 /** Copies `n` bytes from `src` to `dest`. The memory ranges must not overlap. */
 #ifdef __cplusplus

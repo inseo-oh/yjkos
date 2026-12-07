@@ -5,12 +5,13 @@
  */
 
 #include "ps2.hh"
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
-#include <user/yjkos.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <user/syscall.hh>
 #include <vector.hh>
 
 #define PS2_TIMEOUT 200

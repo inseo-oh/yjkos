@@ -6,7 +6,13 @@
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/bitmap.hh>
+#include <toolbox/heap.hh>
+#include <toolbox/list.hh>
+#include <toolbox/memory.hh>
+#include <toolbox/util.hh>
 
 static uint8_t const POISON_VALUES[] = {
     0xe9, 0x29, 0xf3, 0xfb,

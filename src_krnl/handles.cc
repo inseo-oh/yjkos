@@ -4,10 +4,13 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/handles.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 #include <vector.hh>
 
 typedef struct {
@@ -52,7 +55,7 @@ static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
     return slot;
 }
 
-krnl::RESULT krnl::alloc(krnl::HANDLE *handle_out, krnl::HANDLE_TYPE type, void *data) {
+krnl::RESULT krnl::handle_alloc(krnl::HANDLE *handle_out, krnl::HANDLE_TYPE type, void *data) {
     tb_assert(handle_out != NULL);
     enter_critical_section();
 
@@ -90,7 +93,7 @@ krnl::RESULT krnl::alloc(krnl::HANDLE *handle_out, krnl::HANDLE_TYPE type, void 
     leave_critical_section();
     return krnl::RESULT_OK;
 }
-void krnl::free(krnl::HANDLE handle) {
+void krnl::handle_free(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
@@ -108,14 +111,14 @@ void krnl::free(krnl::HANDLE handle) {
     }
     leave_critical_section();
 }
-krnl::HANDLE_TYPE krnl::type_of(krnl::HANDLE handle) {
+krnl::HANDLE_TYPE krnl::handle_type_of(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     krnl::HANDLE_TYPE type = slot == NULL ? NULL : slot->type;
     leave_critical_section();
     return type;
 }
-void *krnl::get(krnl::HANDLE handle) {
+void *krnl::handle_get(krnl::HANDLE handle) {
     enter_critical_section();
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     void *data = slot == NULL ? NULL : slot->data;

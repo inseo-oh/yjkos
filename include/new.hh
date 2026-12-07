@@ -14,27 +14,6 @@ struct NOTHROW_T {};
 /** Nothrow allocation tag. */
 extern NOTHROW_T const NOTHROW;
 
-namespace tb {
-
-namespace heap {
-
-/**
- * Allocates storage for the global allocation operators.
- * @param size Number of bytes to allocate.
- * @return Pointer to the storage, or NULL if allocation fails.
- */
-void *malloc(size_t size);
-
-/**
- * Releases storage allocated by `malloc`.
- * @param ptr Storage to release; NULL is ignored.
- */
-void free_alloc(void *ptr);
-
-} // namespace heap
-
-} // namespace tb
-
 /**
  * Allocates an object without throwing.
  * @param size Number of bytes to allocate.

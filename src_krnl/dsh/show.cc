@@ -6,10 +6,16 @@
 #include "cmds.hh"
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
-#include <toolbox.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/handles.hh>
+#include <kernel/heap.hh>
+#include <kernel/core.hh>
+#include <kernel/traps.hh>
+#include <kernel/mem/pmm.hh>
+#include <kernel/tasks/sched.hh>
+#include <toolbox/base.hh>
+#include <toolbox/string.hh>
 
 static KEYWORD s_keywords[] = {
     {"pmemory", "Physical memory"},
@@ -51,7 +57,7 @@ static void execute(ARG_LIST const &args) {
     } else if (tb::string::strcmp(args[0], "handles") == 0) {
         krnl::handles_show();
     } else if (tb::string::strcmp(args[0], "ticktime") == 0) {
-        long total_msecs = krnl::load();
+        long total_msecs = krnl::load_ticktime();
 
         long total_secs = total_msecs / 1000;
         int msecs = total_msecs % 1000;
@@ -67,7 +73,7 @@ static void execute(ARG_LIST const &args) {
 
         tb_printf(
             "%08lx %ld days %02d:%02d:%02d %dms\n",
-            (long)krnl::load(), total_days, hours, mins, secs, msecs);
+            (long)krnl::load_ticktime(), total_days, hours, mins, secs, msecs);
     }
 }
 

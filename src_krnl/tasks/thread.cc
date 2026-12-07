@@ -3,13 +3,17 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <new.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/tasks/mutex.hh>
+#include <kernel/tasks/process.hh>
+#include <kernel/tasks/thread.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
 
 /*
  * Those init_ parameters are only valid for initial setup.

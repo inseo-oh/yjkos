@@ -6,7 +6,7 @@
 #include "cmds.hh"
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
 
 static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
     (void)args;

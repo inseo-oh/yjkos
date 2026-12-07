@@ -4,12 +4,17 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/core.hh>
+#include <kernel/syscall.hh>
+#include <kernel/traps.hh>
+#include <kernel/tasks/process.hh>
+#include <kernel/tasks/thread.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
@@ -152,7 +157,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * SYSCALL_GET_TICKTIME()
      **************************************************************************/
     case SYSCALL_GET_TICKTIME: {
-        uint32_t res = krnl::load(); /* TODO: Deal with 64-bit number */
+        uint32_t res = krnl::load_ticktime(); /* TODO: Deal with 64-bit number */
         krnl::hal::syscall_prepare_return(frame, res);
         break;
     }

@@ -7,12 +7,13 @@
 /** @file */
 #ifndef VECTOR_H__
 #define VECTOR_H__
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
 #include <stddef.h>
 
 namespace tb {
 
 /** @cond INTERNAL */
+
 namespace detail {
 
 struct VECTOR {

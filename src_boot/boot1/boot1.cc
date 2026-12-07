@@ -11,7 +11,7 @@ extern "C" {
 }
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
 
 #define SERIAL_BAUD_RATE 115200
 

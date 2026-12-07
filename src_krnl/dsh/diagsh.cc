@@ -6,10 +6,14 @@
 #include "cmds.hh"
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/core.hh>
 #include <new.hh>
 #include <stddef.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
+#include <toolbox/string.hh>
 #include <vector.hh>
 
 static COMMAND const *s_commands[] = {

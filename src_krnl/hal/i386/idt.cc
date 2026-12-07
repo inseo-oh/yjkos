@@ -6,7 +6,8 @@
 #include "asm/intr_ent.hh"
 #include "internal.hh"
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 
 /* Gate descriptor (GD for short below) ****************************************/
 

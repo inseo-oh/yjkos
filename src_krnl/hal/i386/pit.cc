@@ -5,8 +5,8 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/tasks.hh>
+#include <kernel/core.hh>
+#include <kernel/tasks/sched.hh>
 #include <stdint.h>
 
 #define PIT_CH0_DATA_PORT 0x40
@@ -40,7 +40,7 @@ static void short_internal_delay() {
 
 static void irq_handler(int irq_num) {
     (void)irq_num;
-    krnl::increment();
+    krnl::increment_ticktime();
     krnl::sched::schedule();
 }
 

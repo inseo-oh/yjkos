@@ -22,6 +22,8 @@ Use four spaces for indentation. Follow `.clang-format` (LLVM-derived, unlimited
 
 Keep namespace paths to at most two components. Flatten subsystem namespaces into prefixed names inside the owning namespace, for example `krnl::hal::console_write` and `krnl::hal::io_out8`, instead of adding a nested namespace.
 
+Keep declarations from distinct subsystem namespaces in separate headers. Do not add umbrella headers; update existing includes to reference the specific headers they need.
+
 ## Testing and Validation
 
 There is no automated test suite in the repository. For kernel or boot changes, build with `make kernel`; use `make run` for an end-to-end QEMU boot when appropriate. After the build, run `doxygen Doxyfile` and fix reported warnings or errors before considering documentation work complete. Mention which build targets, Doxygen results, or emulator configurations you checked in the change description. The README and `docs/86box.md` describe supported manual emulator workflows.

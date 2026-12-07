@@ -5,7 +5,10 @@
  */
 #include <new.hh>
 #include <stddef.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
+#include <toolbox/string.hh>
 
 /* https://pubs.opengroup.org/onlinepubs/9799919799/functions/strdup.html */
 char *tb::string::strdup(char const *s) {

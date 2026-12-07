@@ -5,9 +5,11 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/core.hh>
+#include <kernel/traps.hh>
 #include <stdint.h>
+#include <toolbox/base.hh>
 
 void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const *frame) {
     tb_printf(

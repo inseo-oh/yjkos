@@ -1,4 +1,5 @@
 #include <new.hh>
+#include <toolbox/heap.hh>
 
 NOTHROW_T const NOTHROW = NOTHROW_T();
 

@@ -3,13 +3,16 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <new.hh>
 #include <elf.h>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/elfload.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
 extern "C" {
 #include <elf/elf.h>
 }
@@ -20,7 +23,7 @@ typedef struct {
     krnl::VMM_MAP_FLAGS flags;
 } ALLOC_RANGE;
 
-krnl::RESULT krnl::load(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
+krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
         return krnl::RESULT_ERR_INVALID_EXECUTABLE;

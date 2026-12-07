@@ -4,8 +4,9 @@
  * See LICENSE for details.
  */
 #include "ps2.hh"
-#include <toolbox.hh>
-#include <user/yjkos.hh>
+#include <toolbox/base.hh>
+#include <user/system.hh>
+#include <user/term.hh>
 
 extern "C" void _start(void) {
     u::term::init();

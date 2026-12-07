@@ -3,11 +3,15 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/syscall.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <user/yjkos.hh>
+#include <user/syscall.hh>
+#include <user/system.hh>
+#include <user/term.hh>
 
 #define SYSCALL_TRAP_NUMBER 0xa1
 
@@ -35,11 +39,6 @@ static uint32_t syscall1(uint32_t syscall_num, uint32_t arg1) {
 }
 static uint32_t syscall0(uint32_t syscall_num) {
     return syscall1(syscall_num, 0);
-}
-
-uint64_t u::system::page_size(void) {
-    /* TODO: Get this from kernel */
-    return 4096;
 }
 
 uint32_t u::syscall::ticktime_load(void) {

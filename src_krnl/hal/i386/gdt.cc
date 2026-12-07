@@ -4,10 +4,13 @@
  * See LICENSE for details.
  */
 #include "internal.hh"
-#include <kernel/kernel.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/bitmap.hh>
+#include <toolbox/memory.hh>
+#include <toolbox/util.hh>
 
 /* Task state segment *********************************************************/
 

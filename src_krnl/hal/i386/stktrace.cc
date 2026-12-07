@@ -5,9 +5,10 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
 
 typedef struct {
     uint32_t next;

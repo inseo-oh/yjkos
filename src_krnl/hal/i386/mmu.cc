@@ -3,14 +3,20 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <new.hh>
 #include "internal.hh"
-#include "kernel/mem.hh"
 #include "sections.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/util.hh>
+#include <kernel/mem/pmm.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/util.hh>
 
 long krnl::hal::mmu_page_size = HAL_I386_MMU_PAGE_SIZE;
 
@@ -77,8 +83,8 @@ static int pte_index_of(void *ptr) {
 
 #define assert_addr_valid(_addr, _page_count)                                                                                      \
     tb_assert(0 < (_page_count));                                                                                                  \
-    tb_assert(!mul_will_overflow((size_t)(_page_count), HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
-    tb_assert(!add_will_overflow(_addr, (size_t)(_page_count) * HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
+    tb_assert(!krnl_mul_will_overflow((size_t)(_page_count), HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "page count overflows address size"); \
+    tb_assert(!krnl_add_will_overflow(_addr, (size_t)(_page_count) * HAL_I386_MMU_PAGE_SIZE, SIZE_MAX) && "address range overflows");
 
 static krnl::RESULT create_page_directory(int pde_index) {
     krnl::RESULT result;
@@ -356,7 +362,7 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
         temp_pd[pde_off] = read_pde(pde_off);
     }
     temp_pd[1023] = alloc_page_info.base.addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
-    krnl::copy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
+    krnl::phys_copy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
     self->pd_alloc = alloc_page_info;
     self->is_user = is_user;
 
@@ -378,7 +384,7 @@ void krnl::hal::mmu_delete_addrspace(krnl::hal::ADDRSPACE *self) {
     tb_assert(self != s_active_addrspace);
     if (self->is_user) {
         uint32_t pde_list[HAL_I386_MMU_KERNEL_PDE_START];
-        krnl::copy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
+        krnl::phys_copy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
         for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
             uint32_t pde = pde_list[pde_off];
             if (pde & HAL_I386_MMU_PDE_FLAG_P) {

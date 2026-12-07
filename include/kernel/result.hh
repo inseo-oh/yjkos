@@ -1,0 +1,28 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+#ifndef INCLUDE_KERNEL_RESULT_HH__
+#define INCLUDE_KERNEL_RESULT_HH__
+
+namespace krnl {
+
+/** Result of an operation. */
+typedef enum {
+    RESULT_OK = 0,
+    RESULT_ERR_TIMEOUT = 0xc000001,
+    RESULT_ERR_IO = 0xc000002,
+    RESULT_ERR_NON_PRESENT_PAGE = 0xc000003,
+    RESULT_ERR_ACCESS_VIOLATION = 0xc000004,
+    RESULT_ERR_NOT_ENOUGH_MEMORY = 0xc000005,
+    RESULT_ERR_INVALID_EXECUTABLE = 0xc000006,
+    RESULT_ERR_ILLEGAL_POINTER = 0xc000007,
+    RESULT_EOF = 0xc0000008,
+    RESULT_ERR_DSH_INVALID_NAME_OR_ARGS = 0xcc00001,
+    RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002
+} RESULT;
+
+} // namespace krnl
+
+#endif

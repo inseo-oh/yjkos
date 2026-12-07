@@ -6,7 +6,6 @@
 
 #ifndef USER_YJKOS_PS2_H__
 #define USER_YJKOS_PS2_H__
-#include <kernel/kernel.hh>
 #include <stdint.h>
 
 namespace u {

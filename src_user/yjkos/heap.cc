@@ -1,10 +1,13 @@
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
-#include <user/yjkos.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/heap.hh>
+#include <user/syscall.hh>
+#include <user/system.hh>
 
 static tb::HEAP s_heap;
 static bool s_initialized = false;

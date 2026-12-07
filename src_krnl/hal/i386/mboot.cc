@@ -3,14 +3,19 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <new.hh>
 #include "internal.hh"
 #include "sections.hh"
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/pmm.hh>
 #include <multiboot.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/humsize.hh>
+#include <toolbox/memory.hh>
 
 /*******************************************************************************
  * Memory map
@@ -73,7 +78,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
     long res_entries_len = 0;
     for (int entry_idx = 0; mb_read_len < info->mmap_length; entry_idx++, next_mb_entry_addr += mb_entry_size, mb_read_len += mb_entry_size) {
         /* Read length first ***************************************************/
-        krnl::copy_in(&mb_entry_size, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
+        krnl::phys_copy_in(&mb_entry_size, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry_size));
         mb_entry_size += sizeof(uint32_t);
         if (mb_entry_size < sizeof(multiboot_memory_map_t)) {
             tb_printf("Memory Map entry %d Warning: Entry size %ld is smaller than minimum(%ld)\n", entry_idx, (long)mb_entry_size, (long)sizeof(multiboot_memory_map_t));
@@ -81,7 +86,7 @@ static void load_mmap(MEM_REGION **entries_out, long *entries_len_out, multiboot
         }
         /* Then read full entry ***********************************************/
         multiboot_memory_map_t mb_entry;
-        krnl::copy_in(&mb_entry, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
+        krnl::phys_copy_in(&mb_entry, (krnl::PHYS_PTR){next_mb_entry_addr}, sizeof(mb_entry));
 
         /* Skip zero-length entries *******************************************/
         if (mb_entry.len == 0) {
@@ -120,7 +125,7 @@ static void print_mmap(MEM_REGION const *entries, long entries_len) {
         MEM_REGION const *entry = &entries[i];
         long disp_len;
         char const *disp_len_unit;
-        tb::human_size::to_readable_len(&disp_len, &disp_len_unit, entry->len);
+        tb::humsize::to_readable_len(&disp_len, &disp_len_unit, entry->len);
         tb_printf("|     %08lx |   %08lx |  %4ld%s | %-16s |\n",
                   (unsigned long)entry->base.addr,
                   (unsigned long)entry->base.addr + entry->len - 1,
@@ -253,7 +258,7 @@ static void process_mmap(MEM_REGION const *entries, long entries_len) {
 
 void krnl::hal::i386_multiboot_parse(krnl::PHYS_PTR mb_info_addr) {
     multiboot_info_t info;
-    krnl::copy_in(&info, mb_info_addr, sizeof(info));
+    krnl::phys_copy_in(&info, mb_info_addr, sizeof(info));
     if (info.flags & MULTIBOOT_INFO_MEM_MAP) {
         MEM_REGION *mmap;
         long mmap_len;

@@ -7,7 +7,7 @@
 /** @file */
 #ifndef QUEUE_H__
 #define QUEUE_H__
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
 #include <stddef.h>
 #include <vector.hh>
 

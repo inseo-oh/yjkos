@@ -1,10 +1,14 @@
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/heap.hh>
+#include <kernel/mem/pmm.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/heap.hh>
 
 static tb::HEAP s_heap;
 
@@ -46,7 +50,7 @@ void tb::heap::free_alloc(void *ptr) {
     leave_critical_section();
 }
 
-krnl::RESULT krnl::expand(void) {
+krnl::RESULT krnl::heap_expand(void) {
     enter_critical_section();
     uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu_kernel_vm_start();
     uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu_kernel_vm_end();

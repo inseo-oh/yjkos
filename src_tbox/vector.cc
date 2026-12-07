@@ -3,11 +3,14 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.hh>
+#include <new.hh>
+#include <kernel/result.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 #include <vector.hh>
 
 tb::detail::VECTOR::VECTOR() : data(NULL), len(0), capacity(0) {}

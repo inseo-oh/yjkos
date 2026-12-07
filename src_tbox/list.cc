@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.hh>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/list.hh>
 
 void tb::list::insert_front(tb::LIST *self, tb::LIST_NODE_HEADER *node) {
     if (self->front) {

@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <new.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/tasks/process.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
 
 #define user_mode_addr_start() ((void *)0x80000000)
 #define user_mode_addr_end() krnl::hal::mmu_kernel_space_base()

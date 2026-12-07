@@ -7,7 +7,10 @@
 /** @file */
 #ifndef YJKERNEL_KERNEL_HAL_H__
 #define YJKERNEL_KERNEL_HAL_H__
-#include <kernel/kernel.hh>
+#include <kernel/mem/vmmflag.hh>
+#include <kernel/phys.hh>
+#include <kernel/result.hh>
+#include <kernel/syscall.hh>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -15,6 +18,10 @@
 namespace krnl {
 
 namespace hal {
+
+/** Opaque processor trap frame type. */
+struct trap_frame;
+typedef trap_frame TRAP_FRAME;
 
 /** I/O port address. */
 typedef uint16_t PORT_ADDR;
@@ -196,7 +203,7 @@ void mmu_snapshot_current_to_addrspace(ADDRSPACE *self);
  */
 void mmu_load_from_addrspace(ADDRSPACE const *self);
 
-/* krnl::hal::system_reboot *****************************************************************/
+/* system_reboot **************************************************************/
 
 /** Reboots the computer. */
 void system_reboot(void);
@@ -297,6 +304,10 @@ void thread_destroy(THREAD *self);
  */
 void thread_switch_to(THREAD *from, THREAD *to);
 
+/* PIC ************************************************************************/
+
+uint32_t pic_poll_irq(uint32_t irq_mask);
+
 /* Misc ***********************************************************************/
 
 /** Disables interrupts. */
@@ -307,7 +318,6 @@ void cpu_sti(void);
 bool cpu_is_irq_enabled(void);
 /** Halts execution until an interrupt occurs. */
 void cpu_hlt(void);
-
 /** Invalidates entire TLB. */
 void cpu_flush_tlb(void);
 

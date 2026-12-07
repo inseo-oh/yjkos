@@ -1,6 +1,7 @@
-#include <toolbox.hh>
+#include <toolbox/base.hh>
+#include <toolbox/humsize.hh>
 
-void tb::human_size::to_readable_len(long *len_out, char const **unit_out, long in_len) {
+void tb::humsize::to_readable_len(long *len_out, char const **unit_out, long in_len) {
     static char const *UNITS[] = {"B", "K", "M", "G"};
     enum { UNITS_COUNT = sizeof(UNITS) / sizeof(*UNITS) };
     long res_len = in_len;

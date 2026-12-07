@@ -3,25 +3,14 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-
-/** @file */
-#ifndef YJKOS_H__
-#define YJKOS_H__
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#ifndef INCLUDE_USER_SYSCALL_HH__
+#define INCLUDE_USER_SYSCALL_HH__
+#include <kernel/mem/vmm.hh>
+#include <kernel/syscall.hh>
 #include <stddef.h>
 #include <stdint.h>
 
 namespace u {
-
-namespace system {
-
-/** @return Userspace page size in bytes. */
-uint64_t page_size(void);
-
-} // namespace system
-
-/* kapi ************************************************************************/
 
 namespace syscall {
 
@@ -174,24 +163,5 @@ uint32_t io_in32(uint16_t port);
 
 } // namespace syscall
 
-/* term ***********************************************************************/
-
-namespace term {
-
-/** Initializes the userspace text terminal. Repeated calls have no effect. */
-void init(void);
-
-/**
- * Writes a null-terminated string to the terminal.
- * @param str String to write.
- */
-void write(char const *str);
-
-/** Displays any buffered terminal output. */
-void flush(void);
-
-} // namespace term
-
 } // namespace u
-
 #endif

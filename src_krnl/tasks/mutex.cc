@@ -4,10 +4,11 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
-#include <toolbox.hh>
+#include <kernel/tasks/mutex.hh>
+#include <kernel/tasks/sched.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 
 static inline bool atomic_exchange_bool(volatile bool *ptr, bool value) {
     __asm__ volatile(

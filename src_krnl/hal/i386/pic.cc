@@ -5,10 +5,12 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/traps.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
 #include <vector.hh>
 
 #define CMD_PORT_MASTER 0x20
@@ -108,6 +110,11 @@ static void irq_trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
             irq_ctx->handlers[i](irq_num);
         }
     }
+}
+uint32_t krnl::hal::pic_poll_irq(uint32_t irq_mask) {
+    uint32_t res = s_irq_state & irq_mask;
+    s_irq_state &= ~irq_mask;
+    return res;
 }
 
 void krnl::hal::i386_pic_init(void) {

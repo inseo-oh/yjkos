@@ -4,11 +4,13 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/traps.hh>
+#include <kernel/mem/vmm.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
 #include <vector.hh>
 
 typedef struct {

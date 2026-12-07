@@ -3,12 +3,17 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/vmm.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
-#include <user/yjkos.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/string.hh>
+#include <user/syscall.hh>
+#include <user/term.hh>
 
 #define SCREEN_WIDTH 80
 #define SCREEN_HEIGHT 25

@@ -4,12 +4,18 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
+#include <kernel/result.hh>
+#include <kernel/phys.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/core.hh>
+#include <kernel/mem/pmm.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/bitmap.hh>
+#include <toolbox/util.hh>
 
 static krnl::VMM_ADDRSPACE *s_kernel_addrspace;
 static krnl::VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */

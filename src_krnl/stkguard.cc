@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/kernel.hh>
+#include <kernel/core.hh>
 #include <stdint.h>
 
 #define STACK_CHECK_GUARD_MAGIC 0x7afebade

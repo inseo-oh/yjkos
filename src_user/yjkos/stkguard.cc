@@ -4,7 +4,7 @@
  * See LICENSE for details.
  */
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
 
 #define STACK_CHECK_GUARD_MAGIC 0x7afebade
 

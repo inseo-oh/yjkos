@@ -4,13 +4,20 @@
  * See LICENSE for details.
  */
 #include <kernel/diagsh.hh>
+#include <kernel/core.hh>
+#include <kernel/elfload.hh>
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
+#include <kernel/heap.hh>
+#include <kernel/result.hh>
+#include <kernel/syscall.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/tasks/process.hh>
+#include <kernel/tasks/sched.hh>
+#include <kernel/tasks/thread.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
 
 extern "C" const unsigned char _binary_yjkos_sys_start[];
 extern "C" const unsigned char _binary_yjkos_sys_end[];
@@ -22,7 +29,7 @@ void _putchar(char character) {
 
 void krnl::kmain(void) {
     tb_printf("This kernel image has been built at %s %s.\n", __DATE__, __TIME__);
-    krnl::RESULT res = krnl::expand();
+    krnl::RESULT res = krnl::heap_expand();
     if (res != krnl::RESULT_OK) {
         tb_printf("Warning: Unable to expand heap: ERROR %08lx", (long)res);
     }
@@ -35,7 +42,7 @@ void krnl::kmain(void) {
     long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
     void *entrypoint;
     tb_printf("Loading initial user program (%ld bytes)...\n", program_len);
-    res = krnl::load(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
+    res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     tb_assert(res == krnl::RESULT_OK);
     THREAD *user_thrd;
     res = krnl::thread::create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
@@ -77,13 +84,13 @@ char const *krnl::strerror(krnl::RESULT result) {
 /* ticktime *******************************************************************/
 static volatile uint64_t s_ticktime;
 
-uint64_t krnl::load(void) {
+uint64_t krnl::load_ticktime(void) {
     enter_critical_section();
     uint64_t res = s_ticktime;
     leave_critical_section();
     return res;
 }
-void krnl::increment(void) {
+void krnl::increment_ticktime(void) {
     enter_critical_section();
     s_ticktime++;
     leave_critical_section();
@@ -110,87 +117,4 @@ void krnl::panic(char const *msg) {
     tb_printf("System halted. Please restart the system.\n");
     tb_printf("\n");
     krnl::halt_cpu();
-}
-
-/* pstring ********************************************************************/
-void krnl::copy_in(void *dest, krnl::PHYS_PTR src, long len) {
-    enter_critical_section();
-    krnl::PHYS_PTR src_page = tb::util::align_down(src.addr, krnl::hal::mmu_page_size);
-    long offset = src.addr - src_page.addr;
-    uint8_t *dest_byte = static_cast<uint8_t *>(dest);
-    long copy_len;
-    for (long i = 0; i < len; dest_byte += copy_len, src_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
-        copy_len = len - i;
-        long max_len = krnl::hal::mmu_page_size - offset;
-        if (max_len < copy_len) {
-            copy_len = max_len;
-        }
-        krnl::hal::mmu_scratch_map(src_page);
-        tb::memory::copy(dest_byte, (char *)krnl::hal::mmu_scratch_map_base() + offset, copy_len);
-    }
-    leave_critical_section();
-}
-void krnl::copy_out(krnl::PHYS_PTR dest, void const *src, long len) {
-    enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
-    long offset = dest.addr - dest_page.addr;
-    uint8_t const *src_byte = static_cast<uint8_t const *>(src);
-    long copy_len;
-    for (long i = 0; i < len; src_byte += copy_len, dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
-        long max_len = krnl::hal::mmu_page_size - offset;
-        copy_len = len - i;
-        if (max_len < copy_len) {
-            copy_len = max_len;
-        }
-        krnl::hal::mmu_scratch_map(dest_page);
-        tb::memory::copy((char *)krnl::hal::mmu_scratch_map_base() + offset, src_byte, copy_len);
-    }
-    leave_critical_section();
-}
-void krnl::set(krnl::PHYS_PTR dest, int byte, long len) {
-    enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
-    long offset = dest.addr - dest_page.addr;
-    long copy_len;
-    for (long i = 0; i < len; dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
-        long max_len = krnl::hal::mmu_page_size - offset;
-        copy_len = len - i;
-        if (max_len < copy_len) {
-            copy_len = max_len;
-        }
-        krnl::hal::mmu_scratch_map(dest_page);
-        tb::memory::set((char *)krnl::hal::mmu_scratch_map_base() + offset, byte, copy_len);
-    }
-    leave_critical_section();
-}
-uint8_t krnl::peek8(krnl::PHYS_PTR at) {
-    uint8_t result;
-    krnl::copy_in(&result, at, sizeof(result));
-    return result;
-}
-uint16_t krnl::peek16(krnl::PHYS_PTR at) {
-    uint16_t result;
-    krnl::copy_in(&result, at, sizeof(result));
-    return result;
-}
-uint32_t krnl::peek32(krnl::PHYS_PTR at) {
-    uint32_t result;
-    krnl::copy_in(&result, at, sizeof(result));
-    return result;
-}
-void krnl::poke8(krnl::PHYS_PTR to, uint8_t val) {
-    krnl::copy_out(to, &val, sizeof(val));
-}
-void krnl::poke16(krnl::PHYS_PTR to, uint16_t val) {
-    krnl::copy_out(to, &val, sizeof(val));
-}
-void krnl::poke32(krnl::PHYS_PTR to, uint32_t val) {
-    krnl::copy_out(to, &val, sizeof(val));
-}
-void krnl::copy(krnl::PHYS_PTR dest, krnl::PHYS_PTR src, long len) {
-    for (long i = 0; i < len; i++) {
-        krnl::PHYS_PTR dest_ptr = dest.addr + i;
-        krnl::PHYS_PTR src_ptr = src.addr + i;
-        krnl::poke8(dest_ptr, krnl::peek8(src_ptr));
-    }
 }

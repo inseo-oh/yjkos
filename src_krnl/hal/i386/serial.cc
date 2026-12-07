@@ -4,9 +4,10 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
+#include <kernel/result.hh>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 
 #define REG_DATA 0 /* When LCR.DLAB=0 */
 #define REG_IER 1  /* When LCR.DLAB=0 */

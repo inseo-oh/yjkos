@@ -4,13 +4,18 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/kernel.hh>
-#include <kernel/mem.hh>
-#include <kernel/tasks.hh>
+#include <kernel/result.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/tasks/mutex.hh>
+#include <kernel/tasks/process.hh>
+#include <kernel/tasks/sched.hh>
+#include <kernel/tasks/thread.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 #include <vector.hh>
 
 /*
@@ -288,7 +293,7 @@ void krnl::sched::schedule(void) {
      * sched_initbootthread(), as long as it's called before creating
      * any other threads.
      * If there are no other threads to switch, we will never reach here,
-     * so it doesn't trip below assertion.
+     * so it doesn't trip below assert.
      */
     tb_assert(s_running_thread != NULL);
     krnl::sched::queue(s_running_thread);

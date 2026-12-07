@@ -5,7 +5,8 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox.hh>
+#include <toolbox/base.hh>
+#include <toolbox/bitmap.hh>
 
 static const tb::BITMAP_WORD WORD_ALL_ONES = ~0;
 
