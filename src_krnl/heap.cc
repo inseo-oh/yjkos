@@ -8,7 +8,7 @@
 
 static tb::HEAP s_heap;
 
-static uint8_t s_initial_heap[1024 * 1024 * 2];
+static uint8_t s_initial_heap[8 * 1024];
 static bool s_initialized = false;
 
 static void init(void) {
