@@ -202,7 +202,7 @@ void tb::heap::free(tb::HEAP *self, void *ptr) {
     tb_assert(pool_start_addr <= alloc_start_addr);
     tb_assert(alloc_start_addr < pool_end_addr);
     tb_assert(pool_start_addr <= alloc_end_addr);
-    tb_assert(alloc_end_addr < pool_end_addr);
+    tb_assert(alloc_end_addr <= pool_end_addr);
     tb_assert(alloc->block_count <= alloc->pool->used_block_count);
     uintptr_t offset_in_pool = (uintptr_t)alloc - pool_start_addr;
     long block_index = offset_in_pool / self->block_size;
