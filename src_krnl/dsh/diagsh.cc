@@ -4,10 +4,10 @@
  * See LICENSE for details.
  */
 #include "cmds.hh"
+#include <kernel/core.hh>
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
 #include <kernel/result.hh>
-#include <kernel/core.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <toolbox/assert.hh>

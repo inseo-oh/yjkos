@@ -5,18 +5,18 @@
  */
 #include "internal.hh"
 #include "sections.hh"
-#include <kernel/hal.hh>
-#include <kernel/result.hh>
-#include <kernel/phys.hh>
 #include <kernel/core.hh>
-#include <kernel/syscall.hh>
+#include <kernel/hal.hh>
 #include <kernel/mem/pmm.hh>
+#include <kernel/phys.hh>
+#include <kernel/result.hh>
+#include <kernel/syscall.hh>
 #include <multiboot.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
 
-static const int serial_baud_rate = 115200;
+enum { SERIAL_BAUD_RATE = 115200 };
 
 /* Global state ***************************************************************/
 
@@ -53,7 +53,7 @@ static void run_constructors(void) {
 
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, krnl::PHYS_PTR mb_info_addr) {
     run_constructors();
-    krnl::hal::serial_init(&s_serial, serial_baud_rate);
+    krnl::hal::serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
     krnl::hal::i386_mmu_init();
     krnl::hal::i386_gdt_init();
@@ -98,26 +98,26 @@ int krnl::hal::console_read(void) {
 
 /* hal_io *********************************************************************/
 
-void krnl::hal::io_out8(krnl::hal::PORT_ADDR port, uint8_t value) {
+void krnl::hal::IO_OUT8(krnl::hal::PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io_out16(krnl::hal::PORT_ADDR port, uint16_t value) {
+void krnl::hal::IO_OUT16(krnl::hal::PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::io_out32(krnl::hal::PORT_ADDR port, uint32_t value) {
+void krnl::hal::IO_OUT32(krnl::hal::PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
-uint8_t krnl::hal::io_in8(krnl::hal::PORT_ADDR port) {
+uint8_t krnl::hal::IO_IN8(krnl::hal::PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
 }
-uint16_t krnl::hal::io_in16(krnl::hal::PORT_ADDR port) {
+uint16_t krnl::hal::IO_IN16(krnl::hal::PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
 }
-uint32_t krnl::hal::io_in32(krnl::hal::PORT_ADDR port) {
+uint32_t krnl::hal::IO_IN32(krnl::hal::PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;
@@ -141,14 +141,14 @@ void krnl::hal::system_reboot(void) {
 
     krnl::hal::cpu_cli();
     while (1) {
-        if (krnl::hal::io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
-            krnl::hal::io_in8(KBC_DATA);
+        if (krnl::hal::IO_IN8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+            krnl::hal::IO_IN8(KBC_DATA);
         }
-        if (!(krnl::hal::io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(krnl::hal::IO_IN8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
             break;
         }
     }
-    krnl::hal::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
+    krnl::hal::IO_OUT8(KBC_CTRL, KBC_RESET_SYSTEM);
 
     /* Halt CPU if it didn't work *********************************************/
     krnl::halt_cpu();
@@ -156,7 +156,7 @@ void krnl::hal::system_reboot(void) {
 
 /* hal_syscall ****************************************************************/
 
-uint32_t krnl::hal::syscall_trap_number = 0xa1;
+uint32_t krnl::hal::SYSCALL_TRAP_NUMBER = 0xa1;
 
 void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame) {
     input_out->func = frame->eax;

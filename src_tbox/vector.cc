@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <new.hh>
 #include <kernel/result.hh>
 #include <limits.h>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.hh>

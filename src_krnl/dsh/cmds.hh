@@ -7,9 +7,9 @@
 /** @file */
 #ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
 #define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
-#include <stddef.h>
 #include <kernel/diagsh.hh>
 #include <kernel/result.hh>
+#include <stddef.h>
 #include <vector.hh>
 
 /** A value and help text shown as a command-completion suggestion. */

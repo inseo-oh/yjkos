@@ -1,8 +1,8 @@
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
-#include <kernel/mem/vmm.hh>
 #include <kernel/heap.hh>
 #include <kernel/mem/pmm.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/result.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>

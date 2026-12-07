@@ -157,21 +157,21 @@ static bool a20_is_enabled(void) {
 }
 
 static void send_kbc_command(int cmd) {
-    while ((io_in8(0x64) & 0x2) != 0) {
+    while ((IO_IN8(0x64) & 0x2) != 0) {
     }
-    io_out8(0x64, cmd);
+    IO_OUT8(0x64, cmd);
 }
 
 static int kbc_recv_data(void) {
-    while ((io_in8(0x64) & 0x1) == 0) {
+    while ((IO_IN8(0x64) & 0x1) == 0) {
     }
-    return io_in8(0x60);
+    return IO_IN8(0x60);
 }
 
 static void kbc_send_data(int data) {
-    while ((io_in8(0x64) & 0x2) != 0) {
+    while ((IO_IN8(0x64) & 0x2) != 0) {
     }
-    io_out8(0x60, data);
+    IO_OUT8(0x60, data);
 }
 
 static void enable_a20(void) {
@@ -188,7 +188,7 @@ static void enable_a20(void) {
     print(" \r[DONE]\n");
 }
 
-static const int serial_baud_rate = 115200;
+enum { SERIAL_BAUD_RATE = 115200 };
 static SERIAL s_serial;
 
 static void print(char const *string) {
@@ -209,7 +209,7 @@ static void print_loading_indicator(void) {
 
 static const char kernel_file_name[] = "YJKERNELSYS" /* YJKERNEL.SYS */;
 extern "C" void boot1_main(void) {
-    serial_init(&s_serial, serial_baud_rate);
+    serial_init(&s_serial, SERIAL_BAUD_RATE);
     print("\033[0m\033[?7h"); /* Reset attributes, and enable line-wrapping (Either QEMU or GRUB seems to disable this) */
     print("\nYJK Operating System second-stage boot-loader\n");
     print("Copyright (c) 2026, Oh Inseo\n\n");

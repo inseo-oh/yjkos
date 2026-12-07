@@ -5,8 +5,8 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
 #include <kernel/phys.hh>
+#include <kernel/result.hh>
 #include <stdint.h>
 #include <toolbox/base.hh>
 

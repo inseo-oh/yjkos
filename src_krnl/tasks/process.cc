@@ -3,11 +3,11 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <new.hh>
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/result.hh>
 #include <kernel/tasks/process.hh>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 

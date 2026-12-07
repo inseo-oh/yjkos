@@ -18,13 +18,15 @@ typedef struct {
     uint16_t offset_b31_to_b16;
 } __attribute__((aligned(4))) GATE_DESCRIPTOR;
 
-static const int gd_flag_type_int32 = (0xe << 0)  /* Type = Interrupt(32-bit) */;
-static const int gd_flag_type_trap32 = (0xf << 0) /* Type = Trap(32-bit) */;
-static const int gd_flag_dpl0 = (0 << 5)          /* DPL=0 */;
-static const int gd_flag_dpl1 = (1 << 5)          /* DPL=1 */;
-static const int gd_flag_dpl2 = (2 << 5)          /* DPL=2 */;
-static const int gd_flag_dpl3 = (3 << 5)          /* DPL=3 */;
-static const int gd_flag_p = (1 << 7)             /* Present? */;
+enum {
+    GD_FLAG_TYPE_INT32 = (0xe << 0),  /* Type = Interrupt(32-bit) */
+    GD_FLAG_TYPE_TRAP32 = (0xf << 0), /* Type = Trap(32-bit) */
+    GD_FLAG_DPL0 = (0 << 5),          /* DPL=0 */
+    GD_FLAG_DPL1 = (1 << 5),          /* DPL=1 */
+    GD_FLAG_DPL2 = (2 << 5),          /* DPL=2 */
+    GD_FLAG_DPL3 = (3 << 5),          /* DPL=3 */
+    GD_FLAG_P = (1 << 7)              /* Present? */
+};
 
 static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
     GATE_DESCRIPTOR res;
@@ -316,12 +318,12 @@ static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
     };
     tb::memory::set(idt, 0, sizeof(*idt));
     for (int i = 0; i < KERNEL_TRAP_COUNT; ++i) {
-        idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], gd_flag_p | gd_flag_type_trap32 | gd_flag_dpl0);
+        idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
     }
     for (int i = 0; i < KERNEL_INT_HANDLER_COUNT; ++i) {
         idt->gates[i + KERNEL_TRAP_COUNT] = make_gate_descriptor(
             (uint32_t)KERNEL_INTERRUPT_HANDLERS[i],
-            gd_flag_p | gd_flag_type_int32 | ((i + KERNEL_TRAP_COUNT) == 0xa1 ? gd_flag_dpl3 : gd_flag_dpl0));
+            GD_FLAG_P | GD_FLAG_TYPE_INT32 | ((i + KERNEL_TRAP_COUNT) == 0xa1 ? GD_FLAG_DPL3 : GD_FLAG_DPL0));
     }
 }
 

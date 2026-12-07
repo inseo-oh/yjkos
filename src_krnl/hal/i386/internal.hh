@@ -66,8 +66,8 @@
  ******************************************************************************/
 
 #ifndef YJKERNEL_ASMFILE
-#include <kernel/result.hh>
 #include <kernel/phys.hh>
+#include <kernel/result.hh>
 #include <stdint.h>
 
 namespace krnl {

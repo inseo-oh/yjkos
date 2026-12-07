@@ -4,8 +4,8 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
 #include <kernel/handles.hh>
+#include <kernel/result.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.hh>
@@ -21,9 +21,12 @@ typedef struct {
     bool retired : 1;
 } HANDLE_SLOT;
 
-static const int handle_index_bits = 16;
-static const unsigned int handle_index_mask = 0xffffu;
-static const unsigned int handle_generation_max = 0x7fffu;
+enum {
+    HANDLE_INDEX_BITS = 16,
+    HANDLE_INDEX_MASK = 0xffffu,
+    HANDLE_GENERATION_MAX = 0x7fffu
+};
+
 static const long handle_slot_limit = 0xffffL;
 
 static const krnl::HANDLE_TYPE EMPTY_OBJECT_TYPE = "Empty object";
@@ -31,15 +34,15 @@ static tb::VECTOR<HANDLE_SLOT> s_slots;
 
 static krnl::HANDLE make_handle(long slot_index, uint32_t generation) {
     uint32_t encoded_index = static_cast<uint32_t>(slot_index) + 1;
-    uint32_t encoded_handle = (generation << handle_index_bits) | encoded_index;
+    uint32_t encoded_handle = (generation << HANDLE_INDEX_BITS) | encoded_index;
     return static_cast<krnl::HANDLE>(encoded_handle);
 }
 
 static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
     enter_critical_section();
     uint32_t encoded_handle = static_cast<uint32_t>(handle);
-    uint32_t encoded_index = encoded_handle & handle_index_mask;
-    uint32_t generation = encoded_handle >> handle_index_bits;
+    uint32_t encoded_index = encoded_handle & HANDLE_INDEX_MASK;
+    uint32_t generation = encoded_handle >> HANDLE_INDEX_BITS;
     if (handle <= 0 || encoded_index == 0 || generation == 0) {
         return NULL;
     }
@@ -104,7 +107,7 @@ void krnl::handle_free(krnl::HANDLE handle) {
     slot->allocated = false;
     slot->type = EMPTY_OBJECT_TYPE;
     slot->data = NULL;
-    if (slot->generation == handle_generation_max) {
+    if (slot->generation == HANDLE_GENERATION_MAX) {
         slot->retired = true;
     } else {
         slot->generation++;

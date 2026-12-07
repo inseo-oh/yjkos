@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/diagsh.hh>
 #include <kernel/core.hh>
+#include <kernel/diagsh.hh>
 #include <kernel/elfload.hh>
 #include <kernel/hal.hh>
 #include <kernel/heap.hh>
+#include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
 #include <kernel/syscall.hh>
-#include <kernel/mem/vmm.hh>
 #include <kernel/tasks/process.hh>
 #include <kernel/tasks/sched.hh>
 #include <kernel/tasks/thread.hh>

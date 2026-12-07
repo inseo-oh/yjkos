@@ -4,16 +4,16 @@
  * See LICENSE for details.
  */
 #include "cmds.hh"
+#include <kernel/core.hh>
 #include <kernel/diagsh.hh>
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
-#include <kernel/mem/vmm.hh>
 #include <kernel/handles.hh>
 #include <kernel/heap.hh>
-#include <kernel/core.hh>
-#include <kernel/traps.hh>
 #include <kernel/mem/pmm.hh>
+#include <kernel/mem/vmm.hh>
+#include <kernel/result.hh>
 #include <kernel/tasks/sched.hh>
+#include <kernel/traps.hh>
 #include <toolbox/base.hh>
 #include <toolbox/string.hh>
 

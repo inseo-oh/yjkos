@@ -1,5 +1,5 @@
-#include <kernel/result.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/result.hh>
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>

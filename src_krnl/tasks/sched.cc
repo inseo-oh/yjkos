@@ -4,8 +4,8 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
-#include <kernel/result.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/result.hh>
 #include <kernel/tasks/mutex.hh>
 #include <kernel/tasks/process.hh>
 #include <kernel/tasks/sched.hh>
@@ -40,7 +40,7 @@ struct QUEUE {
 
 /******************************************************************************/
 
-static const int kernel_process_priority = 20;
+enum { KERNEL_PROCESS_PRIORITY = 20 };
 
 static tb::VECTOR<QUEUE *> s_queues;
 static QUEUE *s_current_queue; /* Non-owning reference */
@@ -315,7 +315,7 @@ void krnl::sched::init_initial_process(void) {
     tb_assert(res == krnl::RESULT_OK);
     res = krnl::thread::create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
     tb_assert(res == krnl::RESULT_OK);
-    s_running_thread->process->priority = kernel_process_priority;
+    s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
 static void show_process(PROCESS *process, tb::VECTOR<krnl::THREAD *> const &threads) {

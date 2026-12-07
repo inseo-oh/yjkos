@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include <kernel/result.hh>
-#include <kernel/phys.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/phys.hh>
+#include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -15,9 +15,11 @@
 #include <user/syscall.hh>
 #include <user/term.hh>
 
-static const int screen_width = 80;
-static const int screen_height = 25;
-static const int screen_memory_size = (screen_width * screen_height * 2);
+enum {
+    SCREEN_WIDTH = 80,
+    SCREEN_HEIGHT = 25,
+    SCREEN_MEMORY_SIZE = (SCREEN_WIDTH * SCREEN_HEIGHT * 2)
+};
 
 static krnl::RESULT push_char(char **str, char c) {
     char *old_str = *str;
@@ -78,18 +80,18 @@ static uint8_t attr_byte(void) {
     return (s_background_color << 4) | s_text_color;
 }
 static uint8_t get_char_byte(long offset) {
-    tb_assert(offset < screen_memory_size);
+    tb_assert(offset < SCREEN_MEMORY_SIZE);
     return s_screen_memory[offset];
 }
 static void set_char_byte(long offset, uint8_t value) {
-    tb_assert(offset < screen_memory_size);
+    tb_assert(offset < SCREEN_MEMORY_SIZE);
     s_screen_memory[offset] = value;
 }
 static void do_flush(void) {
     long flush_len = tb::string::strlen(s_text_buf);
     long flush_end_cursor = s_flush_start_cursor + flush_len;
     tb_assert(flush_end_cursor == s_cursor);
-    tb_assert(flush_end_cursor <= screen_width * screen_height);
+    tb_assert(flush_end_cursor <= SCREEN_WIDTH * SCREEN_HEIGHT);
     uint8_t attr = attr_byte();
     for (long i = 0; i < flush_len; i++) {
         char c = s_text_buf[i];
@@ -101,21 +103,21 @@ static void do_flush(void) {
     reset_text_buf();
 }
 static long get_cursor_y_pos(void) {
-    return s_cursor / screen_width;
+    return s_cursor / SCREEN_WIDTH;
 }
 static long get_cursor_x_pos(void) {
-    return s_cursor % screen_width;
+    return s_cursor % SCREEN_WIDTH;
 }
 static void set_cursor_pos(long x, long y) {
-    tb_assert(x < screen_width);
-    tb_assert(y < screen_height);
-    s_cursor = y * screen_width + x;
+    tb_assert(x < SCREEN_WIDTH);
+    tb_assert(y < SCREEN_HEIGHT);
+    s_cursor = y * SCREEN_WIDTH + x;
     s_flush_start_cursor = s_cursor;
     s_was_auto_newline = false;
 }
 static void clear(void) {
     uint8_t attr = attr_byte();
-    for (long n = 0; n < screen_memory_size; n += 2) {
+    for (long n = 0; n < SCREEN_MEMORY_SIZE; n += 2) {
         set_char_byte(n, ' ');
         set_char_byte(n + 1, attr);
     }
@@ -123,17 +125,17 @@ static void clear(void) {
 static void clear_line(void) {
     long y_pos = get_cursor_y_pos();
     uint8_t attr = attr_byte();
-    long base = y_pos * screen_width * 2;
-    for (long n = 0; n < (screen_width * 2); n += 2) {
+    long base = y_pos * SCREEN_WIDTH * 2;
+    for (long n = 0; n < (SCREEN_WIDTH * 2); n += 2) {
         set_char_byte(base + n, ' ');
         set_char_byte(base + n + 1, attr);
     }
 }
 static void scroll(void) {
-    long src_offset = screen_width * 2;
+    long src_offset = SCREEN_WIDTH * 2;
     long dest_offset = 0;
-    for (int y = 0; y < screen_height - 1; y++) {
-        for (int x = 0; x < screen_width * 2; x++) {
+    for (int y = 0; y < SCREEN_HEIGHT - 1; y++) {
+        for (int x = 0; x < SCREEN_WIDTH * 2; x++) {
             int src = get_char_byte(src_offset);
             set_char_byte(dest_offset, src);
             src_offset += 1;
@@ -141,10 +143,10 @@ static void scroll(void) {
         }
     }
     /* Clear last line */
-    set_cursor_pos(0, screen_height - 1);
+    set_cursor_pos(0, SCREEN_HEIGHT - 1);
     clear_line();
 }
-static void write_char(char c) {
+static void WRITE_CHAR(char c) {
     bool auto_newline = false;
     switch (c) {
     case '\n': {
@@ -154,7 +156,7 @@ static void write_char(char c) {
             return;
         }
         long old_y = get_cursor_y_pos();
-        if (old_y >= screen_height - 1) {
+        if (old_y >= SCREEN_HEIGHT - 1) {
             scroll();
         } else {
             set_cursor_pos(0, old_y + 1);
@@ -164,8 +166,8 @@ static void write_char(char c) {
     case '\r': {
         do_flush();
         long old_y = get_cursor_y_pos();
-        if (screen_height - 1 < old_y) {
-            set_cursor_pos(0, screen_height - 1);
+        if (SCREEN_HEIGHT - 1 < old_y) {
+            set_cursor_pos(0, SCREEN_HEIGHT - 1);
         } else {
             set_cursor_pos(0, old_y);
         }
@@ -180,13 +182,13 @@ static void write_char(char c) {
         break;
     }
     default: {
-        if (s_cursor >= screen_width * screen_height) {
+        if (s_cursor >= SCREEN_WIDTH * SCREEN_HEIGHT) {
             do_flush();
             scroll();
         }
         if (push_text_buf_char(c) == krnl::RESULT_OK) {
             s_cursor += 1;
-            auto_newline = s_cursor % screen_width == 0;
+            auto_newline = s_cursor % SCREEN_WIDTH == 0;
         }
         break;
     }
@@ -205,7 +207,7 @@ void u::term::init(void) {
     }
     reset_text_buf();
     void *screen_memory;
-    krnl::RESULT res = u::syscall::vmm_map(&screen_memory, krnl::PHYS_PTR(0xb8000), screen_memory_size, krnl::VMM_MAP_FLAG_WRITE);
+    krnl::RESULT res = u::syscall::vmm_map(&screen_memory, krnl::PHYS_PTR(0xb8000), SCREEN_MEMORY_SIZE, krnl::VMM_MAP_FLAG_WRITE);
     tb_assert(res == krnl::RESULT_OK);
     s_screen_memory = static_cast<uint8_t *>(screen_memory);
     s_text_color = LIGHT_GRAY;
@@ -217,6 +219,6 @@ void u::term::write(char const *str) {
         return;
     }
     for (char const *next_chr = str; *next_chr != 0; next_chr++) {
-        write_char(*next_chr);
+        WRITE_CHAR(*next_chr);
     }
 }

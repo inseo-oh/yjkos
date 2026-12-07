@@ -13,7 +13,7 @@ extern "C" {
 #include <stdint.h>
 #include <toolbox/base.hh>
 
-static const int serial_baud_rate = 115200;
+enum { SERIAL_BAUD_RATE = 115200 };
 
 static SERIAL s_serial;
 
@@ -48,7 +48,7 @@ typedef void(ENTRYPOINT)(void);
 
 extern "C" void boot1_pm_main(void *program, size_t program_len, long memory_size) {
     boot1_pm_run_constructors();
-    serial_init(&s_serial, serial_baud_rate);
+    serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("Entered 32-bit mode. Extended memory size=%ld\n", memory_size);
 
     elf_t elf;

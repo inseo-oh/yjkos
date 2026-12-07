@@ -4,9 +4,9 @@
  * See LICENSE for details.
  */
 #include <kernel/hal.hh>
+#include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
 #include <kernel/traps.hh>
-#include <kernel/mem/vmm.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.hh>
