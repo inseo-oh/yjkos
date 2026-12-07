@@ -20,7 +20,7 @@ tb::detail::VECTOR::~VECTOR() {
     ::operator delete[](this->data);
 }
 
-krnl::RESULT tb::detail::VECTOR::insert(void *ptr, long insert_index, long item_size) {
+krnl::RESULT tb::detail::VECTOR::insert(void const *ptr, long insert_index, long item_size) {
     tb_assert(ptr != NULL);
     tb_assert(0 <= insert_index && insert_index <= this->len);
     tb_assert(0 < item_size);
@@ -75,7 +75,7 @@ void tb::detail::VECTOR::remove_by_index(long index, long item_size) {
     }
     this->len--;
 }
-void tb::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
+void tb::detail::VECTOR::remove_by_item(void const *ptr, long item_size) {
     tb_assert(0 < item_size);
     tb_assert(0 < this->len);
     tb_assert(this->data != NULL);
@@ -92,7 +92,7 @@ void tb::detail::VECTOR::remove_by_item(void *ptr, long item_size) {
 
     this->remove_by_index((long)item_idx, item_size);
 }
-krnl::RESULT tb::detail::VECTOR::push(void *ptr, long item_size) {
+krnl::RESULT tb::detail::VECTOR::push(void const *ptr, long item_size) {
     tb_assert(ptr != NULL);
     return this->insert(ptr, this->len, item_size);
 }

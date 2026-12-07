@@ -24,10 +24,10 @@ struct VECTOR {
     VECTOR();
     VECTOR(void *data, long len);
     ~VECTOR();
-    krnl::RESULT insert(void *ptr, long insert_index, long item_size);
+    krnl::RESULT insert(void const *ptr, long insert_index, long item_size);
     void remove_by_index(long index, long item_size);
-    void remove_by_item(void *ptr, long item_size);
-    krnl::RESULT push(void *ptr, long item_size);
+    void remove_by_item(void const *ptr, long item_size);
+    krnl::RESULT push(void const *ptr, long item_size);
     void pop(long item_size);
 
 private:
@@ -93,7 +93,7 @@ struct VECTOR {
      * may reallocate the backing storage or move existing items, invalidating
      * such a pointer before it is copied.
      */
-    krnl::RESULT insert(T *ptr, long insert_idx) {
+    krnl::RESULT insert(T const *ptr, long insert_idx) {
         return this->inner.insert(ptr, insert_idx, sizeof(T));
     }
 
@@ -110,7 +110,7 @@ struct VECTOR {
      * @param ptr Address of the item to remove.
      * @note `ptr` must point to an item currently stored in this vector.
      */
-    void remove_by_item(T *ptr) {
+    void remove_by_item(T const *ptr) {
         return this->inner.remove_by_item(ptr, sizeof(T));
     }
 
@@ -119,7 +119,7 @@ struct VECTOR {
      * @param ptr Item to copy. It must not point into this vector's storage.
      * @return krnl::RESULT_OK on success; otherwise, an error code.
      */
-    krnl::RESULT push(T *ptr) {
+    krnl::RESULT push(T const *ptr) {
         return this->inner.push(ptr, sizeof(T));
     }
 
