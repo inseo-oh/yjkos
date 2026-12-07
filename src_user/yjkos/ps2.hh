@@ -14,6 +14,7 @@ namespace ps2 {
 
 /** Initializes the PS/2 device support. */
 void init(void);
+void check_and_handle_irqs(void);
 
 } /* namespace ps2 */
 

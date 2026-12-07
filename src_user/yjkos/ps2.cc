@@ -174,15 +174,6 @@ krnl::RESULT PORT::send_byte(uint8_t byte) {
     return krnl::RESULT_OK;
 }
 
-#if 0
-static void irqhandler(int irqnum, void *data) {
-    struct portcontext *port = data;
-    uint8_t value = u::syscall::io_in8(DATA_PORT);
-    ps2port_received_byte(&port->ps2port, value);
-    archi586_pic_send_eoi(irqnum);
-}
-#endif
-
 static krnl::RESULT discovered_port(size_t port_index) {
     tb_assert(port_index < 2);
     krnl::RESULT res;
@@ -439,10 +430,10 @@ static void init_controller(void) {
         goto fail;
     }
     if (port_ok[0]) {
-        // ctrl_config |= CONFIG_FLAG_PORT0_INT;
+        ctrl_config |= CONFIG_FLAG_PORT0_INT;
     }
     if (port_ok[1]) {
-        // ctrl_config |= CONFIG_FLAG_PORT1_INT;
+        ctrl_config |= CONFIG_FLAG_PORT1_INT;
     }
     res = write_ctrl_config(ctrl_config);
     if (res != krnl::RESULT_OK) {
@@ -680,6 +671,29 @@ static tb::VECTOR<PORT> s_ports;
 
 krnl::RESULT PORT::register_port(void) {
     return s_ports.push(this);
+}
+
+void u::ps2::check_and_handle_irqs(void) {
+    uint32_t irq_mask = (1U << IRQ_PORT0) | (1U << IRQ_PORT1);
+    uint32_t pending_irqs = u::syscall::pic_poll_irq(irq_mask);
+    if (pending_irqs == 0) {
+        return;
+    }
+
+    while (1) {
+        uint8_t status = u::syscall::io_in8(STATUS_PORT);
+        if (!(status & STATUS_FLAG_OUTBUF_FULL)) {
+            break;
+        }
+        uint8_t port_idx = (status & STATUS_FLAG_PORT1_DATA) ? 1 : 0;
+        uint8_t value = u::syscall::io_in8(DATA_PORT);
+        for (long i = 0; i < s_ports.len(); i++) {
+            if (s_ports[i].port_idx == port_idx) {
+                s_ports[i].received_byte(value);
+                break;
+            }
+        }
+    }
 }
 
 void u::ps2::init(void) {
