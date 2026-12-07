@@ -310,10 +310,17 @@ extern int hal_i386_stack_bottom_trap;
 void krnl::hal::i386::mmu::init(void) {
     /* Setup "stack bottom trap", which basically forces system to triple-fault immediately when kernel runs out of stack memory. */
     krnl::hal::mmu::unmap(&hal_i386_stack_bottom_trap, 1);
-    /* Unmap kernel VM region */
-    krnl::hal::mmu::unmap(
-        krnl::hal::mmu::kernel_vm_start(),
-        ((uint32_t)krnl::hal::mmu::kernel_vm_end() - (uint32_t)krnl::hal::mmu::kernel_vm_start() + 1) / HAL_I386_MMU_PAGE_SIZE);
+    /* Unmap the part of the kernel VM region covered by bootstrap page tables. */
+    uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu::kernel_vm_start();
+    uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu::kernel_vm_end();
+    uintptr_t bootstrap_vm_end =
+        (uintptr_t)(HAL_I386_MMU_KERNEL_PDE_START + HAL_I386_MMU_KERNEL_BOOTSTRAP_PDE_COUNT) * HAL_I386_MMU_MAX_MEMORY_PER_PDE - 1;
+    if (kernel_vm_start <= kernel_vm_end && kernel_vm_start <= bootstrap_vm_end) {
+        uintptr_t unmap_end = kernel_vm_end < bootstrap_vm_end ? kernel_vm_end : bootstrap_vm_end;
+        krnl::hal::mmu::unmap(
+            (void *)kernel_vm_start,
+            (unmap_end - kernel_vm_start + 1) / HAL_I386_MMU_PAGE_SIZE);
+    }
 }
 
 /******************************************************************************/

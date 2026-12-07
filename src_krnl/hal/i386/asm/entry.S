@@ -52,7 +52,7 @@ hal_i386_kernelentry:
     mov %ecx, kernelpagetable(,%edi,HAL_I386_MMU_ENTRY_SIZE)
     add $HAL_I386_MMU_PAGE_SIZE, %esi
     inc %edi
-    cmp $(HAL_I386_MMU_KERNEL_PDE_COUNT * HAL_I386_MMU_ENTRY_COUNT), %edi
+    cmp $(HAL_I386_MMU_KERNEL_BOOTSTRAP_PDE_COUNT * HAL_I386_MMU_ENTRY_COUNT), %edi
     jne 10b
     /* Initialize page directory */
     /* -> Lower 2M page table */
@@ -68,8 +68,13 @@ hal_i386_kernelentry:
     mov %ecx, pagedir(,%edi,HAL_I386_MMU_ENTRY_SIZE)
     add $HAL_I386_MMU_PAGE_SIZE, %ecx
     inc %edi
-    cmp $HAL_I386_MMU_ENTRY_COUNT, %edi
+    cmp $(HAL_I386_MMU_KERNEL_PDE_START + HAL_I386_MMU_KERNEL_BOOTSTRAP_PDE_COUNT), %edi
     jne 10b
+    /* -> Scratch mapping page table */
+    mov $HAL_I386_MMU_SCRATCH_PDE, %edi
+    mov $scratchpagetable, %ecx
+    or $PAGING_FLAGS, %ecx
+    mov %ecx, pagedir(,%edi,HAL_I386_MMU_ENTRY_SIZE)
     /* -> Map directory table itself to one of PDEs */
     mov $HAL_I386_MMU_PAGEDIR_PDE, %edi
     mov $pagedir, %ecx
@@ -117,8 +122,13 @@ lower2mpagetableend:
 
 .align 4096
 kernelpagetable:
-.skip (HAL_I386_MMU_KERNEL_PDE_COUNT * HAL_I386_MMU_PAGE_SIZE)
+.skip (HAL_I386_MMU_KERNEL_BOOTSTRAP_PDE_COUNT * HAL_I386_MMU_PAGE_SIZE)
 kernelpagetableend:
+
+.align 4096
+scratchpagetable:
+.skip HAL_I386_MMU_PAGE_SIZE
+scratchpagetableend:
 
 /******************************************************************************/
 
