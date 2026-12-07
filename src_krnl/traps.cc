@@ -13,9 +13,9 @@
 #include <toolbox/base.hh>
 #include <vector.hh>
 
-typedef struct {
+struct TRAP_ENTRY {
     tb::VECTOR<krnl::TRAP_CALLBACK *> callbacks;
-} TRAP_ENTRY;
+};
 
 static TRAP_ENTRY s_traps[YJKERNEL_ARCH_TRAP_COUNT];
 

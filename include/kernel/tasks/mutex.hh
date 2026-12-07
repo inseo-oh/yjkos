@@ -13,10 +13,10 @@
  * Mutex that protects a shared resource.
  * @note Initialize the mutex to zero before use.
  */
-typedef struct {
+struct MUTEX {
     bool locked;                     /**< Whether the mutex is locked. */
     tb::SOURCE_LOCATION lock_source; /**< Source location that most recently acquired the mutex. */
-} MUTEX;
+};
 
 /**
  * Attempts to acquire a mutex without waiting.

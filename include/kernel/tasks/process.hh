@@ -11,11 +11,11 @@
  * A process groups threads that share an address space and scheduling priority.
  * Processes use reference counting; the process is destroyed when its reference count reaches zero.
  */
-typedef struct {
+struct PROCESS {
     krnl::VMM_ADDRSPACE *addrspace; /**< Address space owned by a user process, or a non-owning reference to the kernel address space. */
     long priority;                  /**< Scheduling priority. Lower values indicate higher priority. */
     long ref_count;                 /**< Number of references to the process. */
-} PROCESS;
+};
 
 namespace krnl {
 

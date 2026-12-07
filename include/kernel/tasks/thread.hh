@@ -14,14 +14,14 @@
 namespace krnl {
 
 /** Represents a schedulable thread and its kernel-managed state. */
-typedef struct {
+struct THREAD {
     krnl::hal::THREAD *hal_thread;                  /**< Hardware-specific thread state. */
     PROCESS *process;                               /**< Non-owning reference to the associated process. */
     MUTEX *waiting_mutex;                           /**< Non-owning reference to the mutex this thread is waiting to acquire. */
     tb::SOURCE_LOCATION waiting_mutex_requested_by; /**< Source location of the pending mutex lock request. */
     VMM_OBJECT *stack_object;                       /**< Virtual memory object used for the thread stack, or NULL. */
     bool shutdown;                                  /**< Whether the scheduler should shut down this thread. */
-} THREAD;
+};
 
 namespace thread {
 

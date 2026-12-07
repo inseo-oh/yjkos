@@ -13,13 +13,13 @@
 #include <toolbox/memory.hh>
 #include <vector.hh>
 
-typedef struct {
+struct HANDLE_SLOT {
     krnl::HANDLE_TYPE type;
     void *data;
     uint32_t generation;
     bool allocated : 1;
     bool retired : 1;
-} HANDLE_SLOT;
+};
 
 enum {
     HANDLE_INDEX_BITS = 16,

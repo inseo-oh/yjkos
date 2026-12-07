@@ -9,7 +9,7 @@
 namespace krnl {
 
 /** Result of an operation. */
-typedef enum {
+enum RESULT {
     RESULT_OK = 0,
     RESULT_ERR_TIMEOUT = 0xc000001,
     RESULT_ERR_IO = 0xc000002,
@@ -21,7 +21,7 @@ typedef enum {
     RESULT_EOF = 0xc0000008,
     RESULT_ERR_DSH_INVALID_NAME_OR_ARGS = 0xcc00001,
     RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002
-} RESULT;
+};
 
 } // namespace krnl
 

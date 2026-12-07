@@ -17,11 +17,11 @@ extern "C" {
 #include <elf/elf.h>
 }
 
-typedef struct {
+struct ALLOC_RANGE {
     uintptr_t start_page;
     uintptr_t end_page;
     krnl::VMM_MAP_FLAGS flags;
-} ALLOC_RANGE;
+};
 
 krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
     elf_t elf;

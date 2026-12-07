@@ -53,10 +53,10 @@
  * 3. Repeat 2 until neighbor is not marked as available, or there is no neighbor(i.e. The first level).
  */
 
-typedef struct {
+struct PAGE_POOL_SIZES {
     long page_count;
     long bit_count;
-} PAGE_POOL_SIZES;
+};
 
 static PAGE_POOL_SIZES calculate_page_pool_sizes(long page_count) {
     tb_assert(page_count > 0);

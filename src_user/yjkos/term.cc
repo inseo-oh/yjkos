@@ -38,7 +38,7 @@ static krnl::RESULT push_char(char **str, char c) {
     return krnl::RESULT_OK;
 }
 
-typedef enum {
+enum COLOR {
     BLACK,
     BLUE,
     GREEN,
@@ -55,7 +55,7 @@ typedef enum {
     LIGHT_MAGENTA,
     YELLOW,
     WHITE
-} COLOR;
+};
 
 static uint8_t volatile *s_screen_memory;
 static long s_cursor;

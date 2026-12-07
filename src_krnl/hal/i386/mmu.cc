@@ -334,10 +334,10 @@ void krnl::hal::i386_mmu_init(void) {
 
 /******************************************************************************/
 
-struct krnl::hal::addrspace {
+struct krnl::hal::ADDRSPACE {
     krnl::ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
-    addrspace() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
+    ADDRSPACE() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
     }
 };
 static krnl::hal::ADDRSPACE const *s_active_addrspace;

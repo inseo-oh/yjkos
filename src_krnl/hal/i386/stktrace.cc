@@ -10,10 +10,10 @@
 #include <stdint.h>
 #include <toolbox/base.hh>
 
-typedef struct {
+struct FUNCTION_STACK_FRAME {
     uint32_t next;
     uint32_t eip;
-} FUNCTION_STACK_FRAME;
+};
 
 static void with_frame(uint32_t frame_addr) {
     tb_printf("Stack Trace:\n");

@@ -9,11 +9,11 @@
 namespace krnl {
 
 /** Permissions and caching options for a virtual memory mapping. */
-typedef enum {
+enum VMM_MAP_FLAGS {
     VMM_MAP_FLAG_NONE = 0,
     VMM_MAP_FLAG_WRITE = 1 << 0,
     VMM_MAP_FLAG_USER = 1 << 1
-} VMM_MAP_FLAGS;
+};
 
 static inline VMM_MAP_FLAGS operator|(VMM_MAP_FLAGS a, VMM_MAP_FLAGS b) {
     return static_cast<VMM_MAP_FLAGS>(static_cast<unsigned int>(a) | static_cast<unsigned int>(b));

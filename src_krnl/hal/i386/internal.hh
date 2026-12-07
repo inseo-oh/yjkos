@@ -176,7 +176,7 @@ void i386_pit_init();
 /** @cond INTERNAL */
 
 /** Register state saved when a 32-bit x86 trap occurs. */
-struct trap_frame {
+struct TRAP_FRAME {
     uint32_t gs;  /**< GS register value. */
     uint32_t fs;  /**< FS register value. */
     uint32_t es;  /**< ES register value. */

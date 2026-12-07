@@ -18,7 +18,7 @@ static uint8_t const POISON_VALUES[] = {
     0xe9, 0x29, 0xf3, 0xfb,
     0xd7, 0x67, 0xaa, 0x5a};
 
-typedef struct {
+struct POOL_HEADER {
     tb::LIST_NODE_HEADER list_node_header;
     tb::MAX_ALIGN *block_pool;
     tb::BITMAP block_bitmap;
@@ -26,15 +26,15 @@ typedef struct {
     long used_block_count;
     long page_count;
     __extension__ tb::MAX_ALIGN data[0];
-} POOL_HEADER;
+};
 
-typedef struct {
+struct ALLOC_HEADER {
     tb::LIST_NODE_HEADER list_node_header;
     POOL_HEADER *pool;
     long block_count;
     long size;
     __extension__ tb::MAX_ALIGN data[0];
-} ALLOC_HEADER;
+};
 
 struct heap {
     long page_size;

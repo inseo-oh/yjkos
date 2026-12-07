@@ -13,10 +13,10 @@
 #include <vector.hh>
 
 /** A value and help text shown as a command-completion suggestion. */
-typedef struct {
+struct SUGGESTION {
     char *value;      /**< Suggested command name or parameter value. The caller frees this string. */
     char const *help; /**< Description shown with the suggestion. The caller does not free this string. */
-} SUGGESTION;
+};
 
 /** Owns the strings passed as arguments to a diagnostic command. */
 struct ARG_LIST {
@@ -52,7 +52,7 @@ private:
  * Interface for values that provide context-sensitive completion suggestions.
  * Embed this structure as the first member of the completion context.
  */
-typedef struct {
+struct COMPLETABLE_HEADER {
     /**
      * Returns suggestions for the current context.
      * @param sugg_out Output parameter that receives the suggestion array.
@@ -61,10 +61,10 @@ typedef struct {
      * @note The callback allocates the suggestion array and each `value` string. The caller frees them.
      */
     void (*choices)(tb::VECTOR<SUGGESTION> *sugg_out, void *self_);
-} COMPLETABLE_HEADER;
+};
 
 /** Describes a diagnostic shell command and its arguments. */
-typedef struct {
+struct COMMAND {
     char const *name; /**< Command name. */
     char const *help; /**< Short description shown in command help. */
 
@@ -85,13 +85,13 @@ typedef struct {
      * @param args Command arguments, excluding the command name.
      */
     void (*execute)(ARG_LIST const &args);
-} COMMAND;
+};
 
 /** A keyword value available for command completion. */
-typedef struct {
+struct KEYWORD {
     char const *name; /**< Keyword value. */
     char const *help; /**< Description shown with the keyword. */
-} KEYWORD;
+};
 
 /** @cond INTERNAL */
 krnl::RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWORD const *keywords, long keywords_len);

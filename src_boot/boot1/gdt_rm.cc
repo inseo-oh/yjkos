@@ -58,11 +58,11 @@ static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit,
 
 /* Global Descriptor Table ****************************************************/
 
-typedef struct {
+struct GLOBAL_DESCRIPTOR_TABLE {
     SEGMENT_DESCRIPTOR null;
     SEGMENT_DESCRIPTOR kernel_code;
     SEGMENT_DESCRIPTOR kernel_data;
-} GLOBAL_DESCRIPTOR_TABLE;
+};
 
 static const size_t kernel_cs = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code);
 static const size_t kernel_ds = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data);
@@ -83,10 +83,10 @@ static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt) {
 
 /* GDTR ***********************************************************************/
 
-typedef struct {
+struct GDTR {
     uint16_t size;
     uint32_t offset;
-} __attribute__((packed)) GDTR;
+} __attribute__((packed));
 
 static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
     volatile GDTR gdtr;

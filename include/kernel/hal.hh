@@ -19,25 +19,23 @@ namespace krnl {
 
 namespace hal {
 
-/** Opaque processor trap frame type. */
-struct trap_frame;
 /** Opaque processor trap frame. */
-typedef trap_frame TRAP_FRAME;
+struct TRAP_FRAME;
 
 /** I/O port address. */
 typedef uint16_t PORT_ADDR;
 
 /** Hardware-specific address space information. */
-typedef struct addrspace ADDRSPACE;
+struct ADDRSPACE;
 
 /** Hardware serial port configuration. */
-typedef struct {
+struct SERIAL {
     long master_clock;   /**< Master clock of the serial port. */
     PORT_ADDR base_addr; /**< Base port address of the serial port. */
-} SERIAL;
+};
 
 /** Hardware-specific thread context. */
-typedef struct thread_context THREAD;
+struct THREAD;
 
 /* hal_console ****************************************************************/
 

@@ -23,11 +23,11 @@ static COMMAND const *s_commands[] = {
 
 /******************************************************************************/
 
-typedef struct {
+struct KEYWORD_PARAMETER {
     COMPLETABLE_HEADER completable_header;
     KEYWORD const *keywords;
     long keywords_len;
-} KEYWORD_PARAMETER;
+};
 
 static void keyword_parameter_choices(tb::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     KEYWORD_PARAMETER *self = static_cast<KEYWORD_PARAMETER *>(self_);
@@ -58,11 +58,11 @@ krnl::RESULT diagshell_keyword_parameter__(COMPLETABLE_HEADER **compl_out, KEYWO
 
 /******************************************************************************/
 
-typedef struct {
+struct COMMAND_NAME_COMPLETION {
     COMPLETABLE_HEADER completable_header;
     COMMAND const **commands;
     long commands_len;
-} COMMAND_NAME_COMPLETION;
+};
 
 static void command_name_completion_choices(tb::VECTOR<SUGGESTION> *sugg_out, void *self_) {
     COMMAND_NAME_COMPLETION *self = static_cast<COMMAND_NAME_COMPLETION *>(self_);
@@ -89,10 +89,10 @@ static COMMAND_NAME_COMPLETION command_name_completion__(COMMAND const **command
 
 /******************************************************************************/
 
-typedef struct {
+struct TOKEN {
     char const *str;
     long len;
-} TOKEN;
+};
 
 ARG_LIST::ARG_LIST() {}
 ARG_LIST::~ARG_LIST() {

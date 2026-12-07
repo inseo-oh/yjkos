@@ -13,7 +13,7 @@
 #include <toolbox/base.hh>
 #include <toolbox/util.hh>
 
-struct krnl::hal::thread_context {
+struct krnl::hal::THREAD {
     uint8_t esp0_stack[HAL_I386_ESP0_STACK_SIZE] __attribute__((aligned(16)));
     void *saved_esp;
     bool restore_with_iret;

@@ -17,7 +17,7 @@
 namespace krnl {
 
 /** Opaque virtual memory address space type. */
-typedef struct vmm_addrspace VMM_ADDRSPACE;
+struct VMM_ADDRSPACE;
 
 /** Sentinel indicating that a VMM object does not specify physical memory. */
 static const krnl::PHYS_PTR VMM_OBJECT_NO_PHYS = krnl::PHYS_PTR(0xffffffff);
@@ -38,23 +38,23 @@ struct VMM_OBJECT {
  * Tracks pages in a virtual memory object that have not yet been mapped to physical memory.
  * A page is committed on its first valid access.
  */
-typedef struct {
+struct UNCOMMITTED_OBJECT {
     VMM_OBJECT *object; /**< Non-owning reference to the virtual memory object. */
     tb::BITMAP bitmap;  /**< Bitmap with set bits for uncommitted pages. */
-} UNCOMMITTED_OBJECT;
+};
 
 /**
  * Holds the virtual memory state for an address space.
  * The kernel uses one address space, and each user process has its own.
  */
-struct vmm_addrspace {
+struct VMM_ADDRSPACE {
     krnl::hal::ADDRSPACE *hal_addrspace;                /**< Hardware-specific address space state. */
     tb::VECTOR<VMM_OBJECT> avail_objects;               /**< List of available virtual memory ranges. */
     tb::VECTOR<VMM_OBJECT> allocated_objects;           /**< List of allocated virtual memory objects. */
     tb::VECTOR<UNCOMMITTED_OBJECT> uncommitted_objects; /**< List of objects with uncommitted pages. */
     bool is_user;                                       /**< Whether this address space is for user mode. */
 
-    vmm_addrspace()
+    VMM_ADDRSPACE()
         : hal_addrspace(NULL), avail_objects(), allocated_objects(), uncommitted_objects(), is_user(false) {}
 };
 

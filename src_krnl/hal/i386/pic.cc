@@ -90,9 +90,9 @@ void krnl::hal::i386_pic_unmask_irq(int irq) {
     set_irq_mask(get_irq_mask() & ~(1 << irq));
 }
 
-typedef struct {
+struct IRQ_CONTEXT {
     tb::VECTOR<krnl::hal::HAL_I386_IRQ_HANDLER *> handlers;
-} IRQ_CONTEXT;
+};
 
 static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
 static uint32_t s_irq_state;

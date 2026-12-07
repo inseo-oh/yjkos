@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct __attribute__((packed)) {
+struct __attribute__((packed)) BPB {
     char oem_id[8];
     uint16_t bytes_per_sector;
     uint8_t sectors_per_cluster;
@@ -24,9 +24,9 @@ typedef struct __attribute__((packed)) {
     uint16_t num_of_heads;
     uint32_t hidden_sectors;
     uint32_t large_sectors;
-} BPB;
+};
 
-typedef struct __attribute__((packed)) {
+struct __attribute__((packed)) FAT_DIRENT {
     char file_name[11];
     uint8_t attributes;
     uint8_t reserved0;
@@ -39,7 +39,7 @@ typedef struct __attribute__((packed)) {
     uint16_t last_modified_date;
     uint16_t cluster_number; /* NOTE: cluster_number_low on FAT32 */
     uint32_t size_in_bytes;
-} FAT_DIRENT;
+};
 
 BPB boot_bpb;
 FAT_DIRENT boot_root_dir[16];

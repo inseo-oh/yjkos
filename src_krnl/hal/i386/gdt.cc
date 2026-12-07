@@ -14,7 +14,7 @@
 
 /* Task state segment *********************************************************/
 
-typedef struct {
+struct TASK_STATE_SEGMENT {
     uint16_t link, _reserved0;
     uint32_t esp0;
     uint16_t ss0, _reserved1;
@@ -43,7 +43,7 @@ typedef struct {
     uint16_t _reserved11, iopb;
     uint16_t ssp;
     tb::BITMAP_WORD io_bitmap[(65536 + tb::bits_per_word - 1) / tb::bits_per_word];
-} TASK_STATE_SEGMENT;
+};
 
 static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
     tb::memory::set(tss, 0, sizeof(*tss));
@@ -54,10 +54,10 @@ static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
 
 /* Segment descriptor (SD for short below) ************************************/
 
-typedef struct {
+struct SEGMENT_DESCRIPTOR {
     uint16_t limit_b15_to_b0, base_b15_to_b0;
     uint8_t base_b23_to_b16, access_byte, limit_b19_to_b16_and_flags, base_b31_to_b24;
-} __attribute__((aligned(4))) SEGMENT_DESCRIPTOR;
+} __attribute__((aligned(4)));
 
 /* Access byte flags */
 enum {
@@ -97,14 +97,14 @@ static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit,
 
 /* Global Descriptor Table ****************************************************/
 
-typedef struct {
+struct GLOBAL_DESCRIPTOR_TABLE {
     SEGMENT_DESCRIPTOR null;
     SEGMENT_DESCRIPTOR kernel_code;
     SEGMENT_DESCRIPTOR kernel_data;
     SEGMENT_DESCRIPTOR user_code;
     SEGMENT_DESCRIPTOR user_data;
     SEGMENT_DESCRIPTOR tss;
-} GLOBAL_DESCRIPTOR_TABLE;
+};
 
 static const size_t kernel_cs = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code);
 static const size_t kernel_ds = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data);
@@ -143,10 +143,10 @@ static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt, TASK_STATE_SEGMENT *tss_base)
 
 /* GDTR ***********************************************************************/
 
-typedef struct {
+struct GDTR {
     uint16_t size;
     uint32_t offset;
-} __attribute__((packed)) GDTR;
+} __attribute__((packed));
 
 static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
     volatile GDTR gdtr;

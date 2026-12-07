@@ -11,12 +11,12 @@
 
 /* Gate descriptor (GD for short below) ****************************************/
 
-typedef struct {
+struct GATE_DESCRIPTOR {
     uint16_t offset_b15_to_b0;
     uint16_t segment_selector;
     uint8_t _reserved0, flags;
     uint16_t offset_b31_to_b16;
-} __attribute__((aligned(4))) GATE_DESCRIPTOR;
+} __attribute__((aligned(4)));
 
 enum {
     GD_FLAG_TYPE_INT32 = (0xe << 0),  /* Type = Interrupt(32-bit) */
@@ -306,9 +306,9 @@ static HANDLER *KERNEL_INTERRUPT_HANDLERS[] = {
 
 /* Interrupt Descriptor Table *************************************************/
 
-typedef struct {
+struct INTERRUPT_DESCRIPTOR_TABLE {
     GATE_DESCRIPTOR gates[256];
-} __attribute__((aligned(4))) INTERRUPT_DESCRIPTOR_TABLE;
+} __attribute__((aligned(4)));
 
 static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
     enum {
@@ -329,10 +329,10 @@ static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
 
 /* IDTR ***********************************************************************/
 
-typedef struct {
+struct IDTR {
     uint16_t size;
     uint32_t offset;
-} __attribute__((packed)) IDTR;
+} __attribute__((packed));
 
 static void lidt(INTERRUPT_DESCRIPTOR_TABLE *idt, uint16_t size) {
     volatile IDTR idtr;

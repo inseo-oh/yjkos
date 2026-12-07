@@ -84,10 +84,10 @@ enum {
 };
 
 /** Hardware serial port configuration. */
-typedef struct {
+struct SERIAL {
     long master_clock;   /**< Master clock of the serial port. */
     PORT_ADDR base_addr; /**< Base port address of the serial port. */
-} SERIAL;
+};
 
 static inline uint16_t serial_get_divisor(SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
