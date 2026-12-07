@@ -18,9 +18,14 @@ Other than above, I usually write the code myself, because this is **my** OS, no
 
 ## System requirements
 
-- Intel 386 or later (untested on 386SX)
+- Intel 386 or later (only tested on 386DX, not 386SX)
 - 5MiB of RAM
+- Serial port(COM1)
+- VGA card
+- 3.5inch 1.44M floppy drive
 - Legacy BIOS (though if this isn't the case your machine is probably too new anyway)
+
+Note that OS may or may not boot on 486 or later. If it doesn't, check if cache memory can be disabled from the BIOS.
 
 ## Building
 
