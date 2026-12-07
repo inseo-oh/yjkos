@@ -4,6 +4,7 @@
  * See LICENSE for details.
  */
 #include "boot1_rm.hh"
+#include "boot1.hh"
 #include "serial.hh"
 #include <stdbool.h>
 #include <stddef.h>
@@ -114,6 +115,79 @@ static uint32_t detect_memory_size(uint32_t *size_kb) {
     return true;
 }
 
+static void print(char const *string);
+
+static bool a20_is_enabled(void) {
+    uint8_t enabled;
+    __asm__ volatile(
+        "pushw %%es\n"
+        "pushl %%ebx\n"
+        "pushl %%edx\n"
+        /* 0x07c0:0 and 0xffff:0x7c10 address 0x7c00 and 0x107c00. */
+        "movw $0x07c0, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl %%es:0, %%edx\n"
+        "movw $0xffff, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl %%es:0x7c10, %%ebx\n"
+        "movw $0x07c0, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl $0x87654321, %%es:0\n"
+        "movw $0xffff, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl $0x13572468, %%es:0x7c10\n"
+        "movw $0x07c0, %%ax\n"
+        "movw %%ax, %%es\n"
+        "cmpl $0x87654321, %%es:0\n"
+        "sete %0\n"
+        /* Restore the high address first, then the low address. */
+        "movw $0xffff, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl %%ebx, %%es:0x7c10\n"
+        "movw $0x07c0, %%ax\n"
+        "movw %%ax, %%es\n"
+        "movl %%edx, %%es:0\n"
+        "popl %%edx\n"
+        "popl %%ebx\n"
+        "popw %%es"
+        : "=m"(enabled)
+        :
+        : "eax", "cc", "memory");
+    return enabled != 0;
+}
+
+static void send_kbc_command(int cmd) {
+    while ((io_in8(0x64) & 0x2) != 0) {
+    }
+    io_out8(0x64, cmd);
+}
+
+static int kbc_recv_data(void) {
+    while ((io_in8(0x64) & 0x1) == 0) {
+    }
+    return io_in8(0x60);
+}
+
+static void kbc_send_data(int data) {
+    while ((io_in8(0x64) & 0x2) != 0) {
+    }
+    io_out8(0x60, data);
+}
+
+static void enable_a20(void) {
+    print("[....] Test and enable A20...");
+    while (!a20_is_enabled()) {
+        /* Enable the keyboard controller output port's A20 bit. */
+        send_kbc_command(0xad); /* Disable keyboard interface */
+        send_kbc_command(0xd0); /* Read output port */
+        unsigned old = kbc_recv_data();
+        send_kbc_command(0xd1); /* Write output port */
+        kbc_send_data(old | 0x02);
+        send_kbc_command(0xae); /* Enable keyboard interface */
+    }
+    print(" \r[DONE]\n");
+}
+
 #define SERIAL_BAUD_RATE 115200
 static SERIAL s_serial;
 
@@ -206,6 +280,9 @@ extern "C" void boot1_main(void) {
     } else {
         print(" \r[ OK ]\n");
     }
+
+    /* Enable A20 while still in real mode. */
+    enable_a20();
 
     /* Prepare 32-bit transition **********************************************/
     gdt_init();
