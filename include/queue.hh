@@ -18,6 +18,8 @@ template <typename T>
 struct QUEUE {
     VECTOR<T> inner; /**< Queue elements, with the front at index zero. */
 
+    QUEUE() {}
+
     /** @return true if the queue has no elements. */
     bool is_empty() const { return inner.len() == 0; }
 
