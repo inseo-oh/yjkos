@@ -4,7 +4,17 @@ This is my 32-bit OS project, mostly targetting 386 x86 based PCs. I don't have 
 
 ## AI Disclaimer
 
-I do use AI chatbots for developemnt, but only as a companion (i.e. this isn't a vibecoded OS). I do review code changes it makes before commiting to Git (yes they sometimes do stupid things and I have to correct them).
+I do use AI chatbots for developemnt, but only as a companion (i.e. this isn't a vibecoded OS). I do review code changes it makes before commiting to Git (yes they sometimes do stupid things and I have to correct them), though sometimes I miss some really bad ones and have to fix it afterwards.
+
+Here's some example of what I use it for:
+
+- Code refactoring
+- Writing documentation comments
+- **Helping** me implement a feature
+- Difficult or error-prone tasks if I did it myself.
+- Writing commit message (sometimes)
+
+Other than above, I usually write the code myself, because this is **my** OS, not chatbot's.
 
 ## System requirements
 
@@ -42,4 +52,3 @@ To run the OS under QEMU:
 
 - This will also build the OS before running, which includes relinking the kernel at very minimum that can take some time. You can run `support/tools/run.py` directly if you want to avoid rebuilding the OS.
 - For 86Box config that this was tested on, see `docs/86box.md`
-
