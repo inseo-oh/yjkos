@@ -21,6 +21,7 @@ namespace hal {
 
 /** Opaque processor trap frame type. */
 struct trap_frame;
+/** Opaque processor trap frame. */
 typedef trap_frame TRAP_FRAME;
 
 /** I/O port address. */
@@ -306,6 +307,11 @@ void thread_switch_to(THREAD *from, THREAD *to);
 
 /* PIC ************************************************************************/
 
+/**
+ * Returns and clears pending IRQs selected by `irq_mask`.
+ * @param irq_mask Bit N selects IRQ line N, for IRQ lines 0 through 15.
+ * @return Bits set for selected IRQ lines that were pending.
+ */
 uint32_t pic_poll_irq(uint32_t irq_mask);
 
 /* Misc ***********************************************************************/

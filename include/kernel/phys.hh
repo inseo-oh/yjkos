@@ -13,6 +13,10 @@ namespace krnl {
 struct PHYS_PTR {
     uintptr_t addr; /**< Physical address in bytes. */
 
+    /**
+     * Creates a physical address from its byte address.
+     * @param addr Physical address in bytes.
+     */
     PHYS_PTR(uintptr_t addr) : addr(addr) {}
 };
 
