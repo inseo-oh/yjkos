@@ -934,7 +934,7 @@ static void release_all_keys_except(u::kbd::KEY except) {
     }
 }
 
-bool kbd_pull_event(u::kbd::KEY_EVENT *out) {
+bool u::kbd::pull_event(u::kbd::KEY_EVENT *out) {
     return s_event_queue.dequeue(out);
 }
 
