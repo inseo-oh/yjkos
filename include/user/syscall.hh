@@ -27,14 +27,14 @@ uint32_t ticktime_load(void);
  * @param irq_mask Bit N selects IRQ line N, for IRQ lines 0 through 15.
  * @return Bits set for selected IRQ lines that were pending.
  */
-uint32_t PIC_POLL_IRQ(uint32_t irq_mask);
+uint32_t pic_poll_irq(uint32_t irq_mask);
 
 /**
  * Unmasks a PIC IRQ line.
  * @param irq_num IRQ line, from 0 through 15.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT PIC_UNMASK_IRQ(uint32_t irq_num);
+krnl::RESULT pic_unmask_irq(uint32_t irq_num);
 
 /**
  * Allocates a virtual memory object backed by physical memory.
@@ -47,7 +47,7 @@ krnl::RESULT PIC_UNMASK_IRQ(uint32_t irq_num);
  * @param flags Permissions and caching options for the mapping.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT VMM_ALLOC_OBJECT(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags);
+krnl::RESULT vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags);
 
 /**
  * Allocates a virtual memory object at a specified address, backed by physical memory.
@@ -61,13 +61,13 @@ krnl::RESULT VMM_ALLOC_OBJECT(void **ptr_out, krnl::PHYS_PTR phys_base, long siz
  * @param flags Permissions and caching options for the mapping.
  * @return krnl::RESULT_OK on success; otherwise, an error code.
  */
-krnl::RESULT VMM_ALLOC_OBJECT_AT(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags);
+krnl::RESULT vmm_alloc_object_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags);
 
 /**
  * Frees the virtual memory object whose base address is `ptr`.
  * @param ptr Base address of the object to free.
  */
-void VMM_FREE(void *ptr);
+void vmm_free(void *ptr);
 
 /**
  * Allocates virtual memory at a specified address, with physical pages allocated on demand.
@@ -143,37 +143,37 @@ void *vmm_map_unaligned_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_
  * @param port Port number.
  * @param value Value to write.
  */
-void IO_OUT8(uint16_t port, uint8_t value);
+void io_out8(uint16_t port, uint8_t value);
 /**
  * Writes a 16-bit value to an I/O port.
  * @param port Port number.
  * @param value Value to write.
  */
-void IO_OUT16(uint16_t port, uint16_t value);
+void io_out16(uint16_t port, uint16_t value);
 /**
  * Writes a 32-bit value to an I/O port.
  * @param port Port number.
  * @param value Value to write.
  */
-void IO_OUT32(uint16_t port, uint32_t value);
+void io_out32(uint16_t port, uint32_t value);
 /**
  * Reads an 8-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint8_t IO_IN8(uint16_t port);
+uint8_t io_in8(uint16_t port);
 /**
  * Reads a 16-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint16_t IO_IN16(uint16_t port);
+uint16_t io_in16(uint16_t port);
 /**
  * Reads a 32-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.
  */
-uint32_t IO_IN32(uint16_t port);
+uint32_t io_in32(uint16_t port);
 
 } // namespace syscall
 

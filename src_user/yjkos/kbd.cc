@@ -546,6 +546,7 @@ static krnl::RESULT request_cmd(uint8_t *result_out, u::kbd::CONTEXT *ctx, uint8
     }
     if (!async) {
         while ((cmd->state != CMD_STATE_SUCCESS) && (cmd->state != CMD_STATE_FAILED)) {
+            u::ps2::check_and_handle_irqs();
         }
         if (cmd->state == CMD_STATE_FAILED) {
             res = krnl::RESULT_ERR_IO;
@@ -632,6 +633,7 @@ static tb::VECTOR<u::kbd::CONTEXT *> s_keyboards;
 
 krnl::RESULT u::kbd::add(u::ps2::PORT *port) {
     krnl::RESULT res;
+    bool is_registered = false;
     bool scancodes_supported[3] = {false, false, false};
     CONTEXT *ctx = new (NOTHROW) CONTEXT;
     if (ctx == NULL) {
@@ -641,6 +643,12 @@ krnl::RESULT u::kbd::add(u::ps2::PORT *port) {
     ctx->state = INPUT_STATE_DEFAULT;
     ctx->port = port;
     ctx->flags = 0;
+
+    res = s_keyboards.push(&ctx);
+    if (res != krnl::RESULT_OK) {
+        goto fail;
+    }
+    is_registered = true;
 
     tb_printf("kbd: testing echo\n");
     res = echo(ctx, false);
@@ -682,13 +690,17 @@ krnl::RESULT u::kbd::add(u::ps2::PORT *port) {
             tb_printf("kbd: WARNING: couldn't set scancode set to 2.\n");
         }
     }
-    res = s_keyboards.push(&ctx);
-    if (res != krnl::RESULT_OK) {
-        goto fail;
-    }
     /* We can't undo kbd_register as of writing this code, so no further errors are allowed. */
     goto out;
 fail:
+    if (is_registered) {
+        for (long i = 0; i < s_keyboards.len(); i++) {
+            if (s_keyboards[i] == ctx) {
+                s_keyboards.remove_by_index(i);
+                break;
+            }
+        }
+    }
     delete ctx;
 out:
     return res;

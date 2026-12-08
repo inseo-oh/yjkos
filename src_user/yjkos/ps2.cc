@@ -57,13 +57,13 @@ enum {
 
 bool u::ps2::PORT::is_byte_available(void) {
     tb_assert(this->port_idx < 2);
-    uint8_t status = u::syscall::IO_IN8(STATUS_PORT);
+    uint8_t status = u::syscall::io_in8(STATUS_PORT);
     if (!(status & STATUS_FLAG_OUTBUF_FULL)) {
         return false;
     }
     bool from_port1 = (status & STATUS_FLAG_PORT1_DATA) != 0;
     if (status & (STATUS_TIMEOUT_ERR | STATUS_PARITY_ERR)) {
-        u::syscall::IO_IN8(DATA_PORT); /* Drain the bad byte. */
+        u::syscall::io_in8(DATA_PORT); /* Drain the bad byte. */
         return false;
     }
     if (from_port1 != (this->port_idx == 1)) {
@@ -77,16 +77,16 @@ static krnl::RESULT wait_for_recv(void) {
     uint64_t oldtime = u::syscall::ticktime_load();
     bool timeout = true;
     while ((u::syscall::ticktime_load() - oldtime) < PS2_TIMEOUT) {
-        uint8_t status = u::syscall::IO_IN8(STATUS_PORT);
+        uint8_t status = u::syscall::io_in8(STATUS_PORT);
         if (!(status & STATUS_FLAG_OUTBUF_FULL)) {
             continue;
         }
         if (status & (STATUS_TIMEOUT_ERR | STATUS_PARITY_ERR)) {
-            u::syscall::IO_IN8(DATA_PORT); /* Drain the bad byte. */
+            u::syscall::io_in8(DATA_PORT); /* Drain the bad byte. */
             return krnl::RESULT_ERR_IO;
         }
         if (status & STATUS_FLAG_PORT1_DATA) {
-            u::syscall::IO_IN8(DATA_PORT); /* Discard device data while awaiting a controller response. */
+            u::syscall::io_in8(DATA_PORT); /* Discard device data while awaiting a controller response. */
             continue;
         }
         timeout = false;
@@ -102,7 +102,7 @@ static krnl::RESULT wait_for_send(void) {
     uint64_t oldtime = u::syscall::ticktime_load();
     bool timeout = true;
     while ((u::syscall::ticktime_load() - oldtime) < PS2_TIMEOUT) {
-        uint8_t ctrl_status = u::syscall::IO_IN8(STATUS_PORT);
+        uint8_t ctrl_status = u::syscall::io_in8(STATUS_PORT);
         if (!(ctrl_status & STATUS_FLAG_INBUF_FULL)) {
             timeout = false;
             break;
@@ -119,7 +119,7 @@ static krnl::RESULT recv_from_ctrl(uint8_t *out) {
     if (res) {
         return res;
     }
-    *out = u::syscall::IO_IN8(DATA_PORT);
+    *out = u::syscall::io_in8(DATA_PORT);
     return krnl::RESULT_OK;
 }
 static krnl::RESULT send_to_ctrl(uint8_t cmd) {
@@ -127,7 +127,7 @@ static krnl::RESULT send_to_ctrl(uint8_t cmd) {
     if (res != krnl::RESULT_OK) {
         return res;
     }
-    u::syscall::IO_OUT8(CMD_PORT, cmd);
+    u::syscall::io_out8(CMD_PORT, cmd);
     return krnl::RESULT_OK;
 }
 static krnl::RESULT send_data_to_ctrl(uint8_t data) {
@@ -135,7 +135,7 @@ static krnl::RESULT send_data_to_ctrl(uint8_t data) {
     if (res != krnl::RESULT_OK) {
         return res;
     }
-    u::syscall::IO_OUT8(DATA_PORT, data);
+    u::syscall::io_out8(DATA_PORT, data);
     return krnl::RESULT_OK;
 }
 krnl::RESULT u::ps2::PORT::send_byte(uint8_t byte) {
@@ -213,8 +213,8 @@ static krnl::RESULT disable_all(void) {
 }
 
 static void empty_output_buffer(void) {
-    while (u::syscall::IO_IN8(STATUS_PORT) & STATUS_FLAG_OUTBUF_FULL) {
-        u::syscall::IO_IN8(DATA_PORT);
+    while (u::syscall::io_in8(STATUS_PORT) & STATUS_FLAG_OUTBUF_FULL) {
+        u::syscall::io_in8(DATA_PORT);
     }
 }
 
@@ -456,7 +456,7 @@ static krnl::RESULT wait_byte(uint8_t *out, u::ps2::PORT &port, uint64_t timeout
             return krnl::RESULT_ERR_TIMEOUT;
         }
         if (port.is_byte_available()) {
-            *out = u::syscall::IO_IN8(DATA_PORT);
+            *out = u::syscall::io_in8(DATA_PORT);
             return krnl::RESULT_OK;
         }
     }
@@ -650,18 +650,18 @@ static krnl::RESULT register_port(u::ps2::PORT *port) {
 
 void u::ps2::check_and_handle_irqs(void) {
     uint32_t irq_mask = (1U << IRQ_PORT0) | (1U << IRQ_PORT1);
-    uint32_t pending_irqs = u::syscall::PIC_POLL_IRQ(irq_mask);
+    uint32_t pending_irqs = u::syscall::pic_poll_irq(irq_mask);
     if (pending_irqs == 0) {
         return;
     }
 
     while (1) {
-        uint8_t status = u::syscall::IO_IN8(STATUS_PORT);
+        uint8_t status = u::syscall::io_in8(STATUS_PORT);
         if (!(status & STATUS_FLAG_OUTBUF_FULL)) {
             break;
         }
         uint8_t port_idx = (status & STATUS_FLAG_PORT1_DATA) ? 1 : 0;
-        uint8_t value = u::syscall::IO_IN8(DATA_PORT);
+        uint8_t value = u::syscall::io_in8(DATA_PORT);
         for (long i = 0; i < s_ports.len(); i++) {
             if (s_ports[i].port_idx == port_idx) {
                 received_byte_from_port(&s_ports[i], value);
@@ -673,9 +673,19 @@ void u::ps2::check_and_handle_irqs(void) {
 
 void u::ps2::init(void) {
     init_controller();
+    krnl::RESULT res = u::syscall::pic_unmask_irq(IRQ_PORT0);
+    if (res != krnl::RESULT_OK) {
+        tb_printf("ps2: failed to enable IRQ %d (error %08x)\n", IRQ_PORT0, res);
+        return;
+    }
+    res = u::syscall::pic_unmask_irq(IRQ_PORT1);
+    if (res != krnl::RESULT_OK) {
+        tb_printf("ps2: failed to enable IRQ %d (error %08x)\n", IRQ_PORT1, res);
+        return;
+    }
     for (long i = 0; i < s_ports.len(); i++) {
         PORT &port = s_ports[i];
-        krnl::RESULT res = init_device(&port);
+        res = init_device(&port);
         if (res != krnl::RESULT_OK) {
             tb_printf("%s: failed to initialize (error %08x)\n", __PRETTY_FUNCTION__, res);
         }
