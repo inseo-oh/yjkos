@@ -14,17 +14,17 @@
 #include <toolbox/base.hh>
 #include <vector.hh>
 
-typedef enum {
+enum INPUT_STATE {
     INPUT_STATE_DEFAULT,
     INPUT_STATE_WAITING_RESPONSE_DATA,
     INPUT_STATE_WAITING_E0EXT,
     INPUT_STATE_WAITING_E1EXT1,
     INPUT_STATE_WAITING_E1EXT2,
-    INPUT_STATE_WAITING_NORMALRELEASE,
-    INPUT_STATE_WAITING_E0RELEASE,
-    INPUT_STATE_WAITING_E1RELEASE1,
-    INPUT_STATE_WAITING_E1RELEASE2
-} INPUT_STATE;
+    INPUT_STATE_WAITING_NORMAL_RELEASE,
+    INPUT_STATE_WAITING_E0_RELEASE,
+    INPUT_STATE_WAITING_E1_RELEASE1,
+    INPUT_STATE_WAITING_E1_RELEASE2
+};
 
 #define MAX_RESEND_COUNT 3
 
@@ -379,7 +379,7 @@ static void e0_ext_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
     ctx->state = INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E0RELEASE;
+        ctx->state = INPUT_STATE_WAITING_E0_RELEASE;
         break;
     case 0x12:
         ctx->flags |= FLAG_FAKELSHIFT_DOWN;
@@ -416,7 +416,7 @@ static void e1_ext1_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
     ctx->state = INPUT_STATE_WAITING_E1EXT2;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E1RELEASE1;
+        ctx->state = INPUT_STATE_WAITING_E1_RELEASE1;
         break;
     case 0x14:
         ctx->flags |= FLAG_FAKELCTRL_DOWN;
@@ -449,7 +449,7 @@ static void e1_ext2_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
     ctx->state = INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E1RELEASE2;
+        ctx->state = INPUT_STATE_WAITING_E1_RELEASE2;
         break;
     case 0x14:
         ctx->flags |= FLAG_FAKELCTRL_DOWN;
@@ -496,7 +496,7 @@ static void scancode_first_byte_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
         ctx->state = INPUT_STATE_WAITING_E1EXT1;
         break;
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_NORMALRELEASE;
+        ctx->state = INPUT_STATE_WAITING_NORMAL_RELEASE;
         break;
     default:
         key_pressed(ctx, lookup_scancode(KEYMAP_DEFAULT, sizeof(KEYMAP_DEFAULT) / sizeof(KEYMAP_DEFAULT[0]), byte));
@@ -744,22 +744,22 @@ krnl::RESULT u::kbd::ps2_byte_received(u::ps2::PORT *port, uint8_t byte) {
     case INPUT_STATE_WAITING_E0EXT:
         e0_ext_received(ctx, byte);
         break;
-    case INPUT_STATE_WAITING_E0RELEASE:
+    case INPUT_STATE_WAITING_E0_RELEASE:
         e0_release_received(ctx, byte);
         break;
     case INPUT_STATE_WAITING_E1EXT1:
         e1_ext1_received(ctx, byte);
         break;
-    case INPUT_STATE_WAITING_E1RELEASE1:
+    case INPUT_STATE_WAITING_E1_RELEASE1:
         e1_release1_received(ctx, byte);
         break;
     case INPUT_STATE_WAITING_E1EXT2:
         e1_ext2_received(ctx, byte);
         break;
-    case INPUT_STATE_WAITING_E1RELEASE2:
+    case INPUT_STATE_WAITING_E1_RELEASE2:
         e1_release2_received(ctx, byte);
         break;
-    case INPUT_STATE_WAITING_NORMALRELEASE:
+    case INPUT_STATE_WAITING_NORMAL_RELEASE:
         normal_release_received(ctx, byte);
         break;
     case INPUT_STATE_DEFAULT:
@@ -789,15 +789,15 @@ struct KEYMAP_ENTRY {
 
 /* KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well. */
 #define KEY_NOCHAR() \
-    { u::kbd::KEY_INVALID, 0, 0, 0 }
+    {u::kbd::KEY_INVALID, 0, 0, 0}
 #define KEY_CHAR(_chr) \
-    { u::kbd::KEY_INVALID, (_chr), (_chr), 0 }
+    {u::kbd::KEY_INVALID, (_chr), (_chr), 0}
 #define KEY_CHAR_WITH_SHIFT(_chr, _chralt) \
-    { u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT }
+    {u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT}
 #define KEY_CHAR_WITH_CAPSLOCK(_chr, _chralt) \
-    { u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK }
+    {u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK}
 #define KEY_CHAR_WITH_NUMLOCK(_numlock_off_k, _chr) \
-    { (_numlock_off_k), (_chr), (_chr), KEYMAP_FLAG_NUMLOCK }
+    {(_numlock_off_k), (_chr), (_chr), KEYMAP_FLAG_NUMLOCK}
 
 static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
     KEY_NOCHAR(),                                      /* KEY_INVALID */
