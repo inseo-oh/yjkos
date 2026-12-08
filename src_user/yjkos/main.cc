@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include "command/command.hh"
 #include "kbd.hh"
 #include "ps2.hh"
 #include <toolbox/base.hh>
@@ -26,14 +27,10 @@ static void test_keyboard_events(void) {
 extern "C" void _start(void) {
     u::term::init();
     tb_printf("Starting YJK/OS...\n");
-    tb_printf("C:\\>");
     u::term::flush();
     u::ps2::init();
-    tb_printf("\nKeyboard test: type to echo; special keys print their key ID.\n");
     u::term::flush();
-
+    u::command::run();
     while (1) {
-        u::ps2::check_and_handle_irqs();
-        test_keyboard_events();
     }
 }
