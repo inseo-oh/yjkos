@@ -47,6 +47,9 @@ uint32_t u::syscall::ticktime_load(void) {
 uint32_t u::syscall::PIC_POLL_IRQ(uint32_t irq_mask) {
     return syscall1(krnl::syscall::PIC_POLL_IRQ, irq_mask);
 }
+krnl::RESULT u::syscall::PIC_UNMASK_IRQ(uint32_t irq_num) {
+    return static_cast<krnl::RESULT>(syscall1(krnl::syscall::PIC_UNMASK_IRQ, irq_num));
+}
 
 /*******************************************************************************
  * Printing

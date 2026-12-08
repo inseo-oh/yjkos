@@ -30,6 +30,13 @@ uint32_t ticktime_load(void);
 uint32_t PIC_POLL_IRQ(uint32_t irq_mask);
 
 /**
+ * Unmasks a PIC IRQ line.
+ * @param irq_num IRQ line, from 0 through 15.
+ * @return krnl::RESULT_OK on success; otherwise, an error code.
+ */
+krnl::RESULT PIC_UNMASK_IRQ(uint32_t irq_num);
+
+/**
  * Allocates a virtual memory object backed by physical memory.
  * Pages are mapped when first accessed.
  * @param ptr_out Output parameter that receives the object's base address.

@@ -15,6 +15,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
+#include "hal/i386/internal.hh"
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
@@ -167,6 +168,21 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      **************************************************************************/
     case krnl::syscall::PIC_POLL_IRQ: {
         uint32_t res = krnl::hal::PIC_POLL_IRQ(input.args[0]);
+        krnl::hal::syscall_prepare_return(frame, res);
+        break;
+    }
+
+    /***************************************************************************
+     * krnl::syscall::PIC_UNMASK_IRQ(irq_num)
+     **************************************************************************/
+    case krnl::syscall::PIC_UNMASK_IRQ: {
+        uint32_t irq_num = input.args[0];
+        krnl::RESULT res = krnl::RESULT_OK;
+        if (irq_num >= 16) {
+            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+        } else {
+            krnl::hal::i386_pic_unmask_irq(irq_num);
+        }
         krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
