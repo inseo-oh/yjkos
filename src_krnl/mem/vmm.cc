@@ -91,7 +91,7 @@ static void mark_page_committed(krnl::UNCOMMITTED_OBJECT *uobject, long page_ind
 static bool has_uncommitted_pages(krnl::UNCOMMITTED_OBJECT const *uobject) {
     return tb::bitmap::find_first_set_bit(&uobject->bitmap, 0) != tb::bitmap_not_found;
 }
-static bool get_uncommited_count(krnl::UNCOMMITTED_OBJECT const *uobject) {
+static long get_uncommited_count(krnl::UNCOMMITTED_OBJECT const *uobject) {
     long count = 0;
     for (long i = 0; i < uobject->object->size / krnl::hal::mmu_page_size; i++) {
         if (is_page_uncommitted(uobject, i)) {
