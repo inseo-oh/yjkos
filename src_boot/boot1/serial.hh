@@ -93,10 +93,10 @@ static inline uint16_t serial_get_divisor(SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
 static inline void serial_write_reg(SERIAL const *self, int reg_index, int value) {
-    IO_OUT8(self->base_addr + reg_index, value);
+    io_out8(self->base_addr + reg_index, value);
 }
 static inline int serial_read_reg(SERIAL const *self, int reg_index) {
-    return IO_IN8(self->base_addr + reg_index);
+    return io_in8(self->base_addr + reg_index);
 }
 static inline void serial_set_dlab(SERIAL const *self) {
     serial_write_reg(self, REG_LCR, serial_read_reg(self, REG_LCR) | LCR_FLAG_DLAB);

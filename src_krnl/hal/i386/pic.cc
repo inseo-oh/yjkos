@@ -34,9 +34,9 @@ enum {
 };
 
 static uint16_t read_irq_reg(int read_cmd) {
-    krnl::hal::IO_OUT8(CMD_PORT_MASTER, read_cmd);
-    krnl::hal::IO_OUT8(CMD_PORT_SLAVE, read_cmd);
-    return ((uint16_t)krnl::hal::IO_IN8(CMD_PORT_SLAVE) << 8) | krnl::hal::IO_IN8(CMD_PORT_MASTER);
+    krnl::hal::io_out8(CMD_PORT_MASTER, read_cmd);
+    krnl::hal::io_out8(CMD_PORT_SLAVE, read_cmd);
+    return ((uint16_t)krnl::hal::io_in8(CMD_PORT_SLAVE) << 8) | krnl::hal::io_in8(CMD_PORT_MASTER);
 }
 static uint16_t read_irr() {
     return read_irq_reg(CMD_READ_IRR);
@@ -45,13 +45,13 @@ static uint16_t read_isr() {
     return read_irq_reg(CMD_READ_ISR);
 }
 static uint16_t get_irq_mask() {
-    uint16_t master_mask = krnl::hal::IO_IN8(DATA_PORT_MASTER);
-    uint16_t slave_mask = krnl::hal::IO_IN8(DATA_PORT_SLAVE);
+    uint16_t master_mask = krnl::hal::io_in8(DATA_PORT_MASTER);
+    uint16_t slave_mask = krnl::hal::io_in8(DATA_PORT_SLAVE);
     return ((slave_mask) << 8) | master_mask;
 }
 static void set_irq_mask(uint16_t mask) {
-    krnl::hal::IO_OUT8(DATA_PORT_MASTER, mask);
-    krnl::hal::IO_OUT8(DATA_PORT_SLAVE, (mask >> 8));
+    krnl::hal::io_out8(DATA_PORT_MASTER, mask);
+    krnl::hal::io_out8(DATA_PORT_SLAVE, (mask >> 8));
 }
 static bool check_spurious_irq(int irq) {
     bool is_real = (read_isr() & (1 << irq)) != 0;
@@ -76,9 +76,9 @@ static bool check_spurious_irq(int irq) {
 }
 void krnl::hal::i386_pic_send_eoi(int irq) {
     if (IRQS_PER_PIC <= irq) {
-        krnl::hal::IO_OUT8(CMD_PORT_SLAVE, CMD_EOI);
+        krnl::hal::io_out8(CMD_PORT_SLAVE, CMD_EOI);
     }
-    krnl::hal::IO_OUT8(CMD_PORT_MASTER, CMD_EOI);
+    krnl::hal::io_out8(CMD_PORT_MASTER, CMD_EOI);
 }
 bool krnl::hal::i386_pic_is_irq_masked(int irq) {
     return (get_irq_mask() & (1 << irq)) != 0;
@@ -113,7 +113,7 @@ static void irq_trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         }
     }
 }
-uint32_t krnl::hal::PIC_POLL_IRQ(uint32_t irq_mask) {
+uint32_t krnl::hal::pic_poll_irq(uint32_t irq_mask) {
     uint32_t res = s_irq_state & irq_mask;
     s_irq_state &= ~irq_mask;
     return res;
@@ -121,17 +121,17 @@ uint32_t krnl::hal::PIC_POLL_IRQ(uint32_t irq_mask) {
 
 void krnl::hal::i386_pic_init(void) {
     /* ICW1 *******************************************************************/
-    krnl::hal::IO_OUT8(CMD_PORT_MASTER, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
-    krnl::hal::IO_OUT8(CMD_PORT_SLAVE, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
+    krnl::hal::io_out8(CMD_PORT_MASTER, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
+    krnl::hal::io_out8(CMD_PORT_SLAVE, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
     /* ICW2 *******************************************************************/
-    krnl::hal::IO_OUT8(DATA_PORT_MASTER, PIC_VECTOR_BASE);
-    krnl::hal::IO_OUT8(DATA_PORT_SLAVE, PIC_VECTOR_BASE + IRQS_PER_PIC);
+    krnl::hal::io_out8(DATA_PORT_MASTER, PIC_VECTOR_BASE);
+    krnl::hal::io_out8(DATA_PORT_SLAVE, PIC_VECTOR_BASE + IRQS_PER_PIC);
     /* ICW3 *******************************************************************/
-    krnl::hal::IO_OUT8(DATA_PORT_MASTER, 1 << SLAVEPIN_ON_MASTER);
-    krnl::hal::IO_OUT8(DATA_PORT_SLAVE, SLAVEPIN_ON_MASTER);
+    krnl::hal::io_out8(DATA_PORT_MASTER, 1 << SLAVEPIN_ON_MASTER);
+    krnl::hal::io_out8(DATA_PORT_SLAVE, SLAVEPIN_ON_MASTER);
     /* ICW4 *******************************************************************/
-    krnl::hal::IO_OUT8(DATA_PORT_MASTER, PIC_ICW4_FLAG_8086_MODE);
-    krnl::hal::IO_OUT8(DATA_PORT_SLAVE, PIC_ICW4_FLAG_8086_MODE);
+    krnl::hal::io_out8(DATA_PORT_MASTER, PIC_ICW4_FLAG_8086_MODE);
+    krnl::hal::io_out8(DATA_PORT_SLAVE, PIC_ICW4_FLAG_8086_MODE);
     /* Setup handlers *********************************************************/
     for (int i = 0; i < 8; i++) {
         krnl::traps_register_handler(PIC_VECTOR_BASE + i, irq_trap_handler);

@@ -86,10 +86,10 @@ static uint16_t get_divisor(krnl::hal::SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
 static void write_reg(krnl::hal::SERIAL const *self, int reg_index, int value) {
-    krnl::hal::IO_OUT8(self->base_addr + reg_index, value);
+    krnl::hal::io_out8(self->base_addr + reg_index, value);
 }
 static int read_reg(krnl::hal::SERIAL const *self, int reg_index) {
-    return krnl::hal::IO_IN8(self->base_addr + reg_index);
+    return krnl::hal::io_in8(self->base_addr + reg_index);
 }
 static void set_dlab(krnl::hal::SERIAL const *self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);

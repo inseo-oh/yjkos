@@ -157,28 +157,28 @@ static bool a20_is_enabled(void) {
 }
 
 static void send_kbc_command(int cmd) {
-    while ((IO_IN8(0x64) & 0x2) != 0) {
+    while ((io_in8(0x64) & 0x2) != 0) {
     }
-    IO_OUT8(0x64, cmd);
+    io_out8(0x64, cmd);
 }
 
 static int kbc_recv_data(void) {
-    while ((IO_IN8(0x64) & 0x1) == 0) {
+    while ((io_in8(0x64) & 0x1) == 0) {
     }
-    return IO_IN8(0x60);
+    return io_in8(0x60);
 }
 
 static void kbc_discard_pending_data(void) {
     /* The BIOS may have left a scan code in the output buffer. */
-    while ((IO_IN8(0x64) & 0x1) != 0) {
-        (void)IO_IN8(0x60);
+    while ((io_in8(0x64) & 0x1) != 0) {
+        (void)io_in8(0x60);
     }
 }
 
 static void kbc_send_data(int data) {
-    while ((IO_IN8(0x64) & 0x2) != 0) {
+    while ((io_in8(0x64) & 0x2) != 0) {
     }
-    IO_OUT8(0x60, data);
+    io_out8(0x60, data);
 }
 
 static void enable_a20(void) {

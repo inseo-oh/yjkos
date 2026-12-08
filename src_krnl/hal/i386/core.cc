@@ -98,26 +98,26 @@ int krnl::hal::console_read(void) {
 
 /* hal_io *********************************************************************/
 
-void krnl::hal::IO_OUT8(krnl::hal::PORT_ADDR port, uint8_t value) {
+void krnl::hal::io_out8(krnl::hal::PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::IO_OUT16(krnl::hal::PORT_ADDR port, uint16_t value) {
+void krnl::hal::io_out16(krnl::hal::PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
-void krnl::hal::IO_OUT32(krnl::hal::PORT_ADDR port, uint32_t value) {
+void krnl::hal::io_out32(krnl::hal::PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
-uint8_t krnl::hal::IO_IN8(krnl::hal::PORT_ADDR port) {
+uint8_t krnl::hal::io_in8(krnl::hal::PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
 }
-uint16_t krnl::hal::IO_IN16(krnl::hal::PORT_ADDR port) {
+uint16_t krnl::hal::io_in16(krnl::hal::PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
 }
-uint32_t krnl::hal::IO_IN32(krnl::hal::PORT_ADDR port) {
+uint32_t krnl::hal::io_in32(krnl::hal::PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;
@@ -141,14 +141,14 @@ void krnl::hal::system_reboot(void) {
 
     krnl::hal::cpu_cli();
     while (1) {
-        if (krnl::hal::IO_IN8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
-            krnl::hal::IO_IN8(KBC_DATA);
+        if (krnl::hal::io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+            krnl::hal::io_in8(KBC_DATA);
         }
-        if (!(krnl::hal::IO_IN8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(krnl::hal::io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
             break;
         }
     }
-    krnl::hal::IO_OUT8(KBC_CTRL, KBC_RESET_SYSTEM);
+    krnl::hal::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
 
     /* Halt CPU if it didn't work *********************************************/
     krnl::halt_cpu();

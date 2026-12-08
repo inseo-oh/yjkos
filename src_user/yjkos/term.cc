@@ -146,7 +146,7 @@ static void scroll(void) {
     set_cursor_pos(0, SCREEN_HEIGHT - 1);
     clear_line();
 }
-static void WRITE_CHAR(char c) {
+static void write_char(char c) {
     bool auto_newline = false;
     switch (c) {
     case '\n': {
@@ -219,6 +219,6 @@ void u::term::write(char const *str) {
         return;
     }
     for (char const *next_chr = str; *next_chr != 0; next_chr++) {
-        WRITE_CHAR(*next_chr);
+        write_char(*next_chr);
     }
 }

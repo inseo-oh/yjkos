@@ -22,7 +22,7 @@ typedef uint16_t PORT_ADDR;
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-static inline void IO_OUT8(PORT_ADDR port, uint8_t value) {
+static inline void io_out8(PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
 }
 
@@ -31,7 +31,7 @@ static inline void IO_OUT8(PORT_ADDR port, uint8_t value) {
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-static inline void IO_OUT16(PORT_ADDR port, uint16_t value) {
+static inline void io_out16(PORT_ADDR port, uint16_t value) {
     __asm__ volatile("out %%ax, %%dx" ::"d"(port), "a"(value));
 }
 
@@ -40,7 +40,7 @@ static inline void IO_OUT16(PORT_ADDR port, uint16_t value) {
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-static inline void IO_OUT32(PORT_ADDR port, uint32_t value) {
+static inline void io_out32(PORT_ADDR port, uint32_t value) {
     __asm__ volatile("out %%eax, %%dx" ::"d"(port), "a"(value));
 }
 
@@ -49,7 +49,7 @@ static inline void IO_OUT32(PORT_ADDR port, uint32_t value) {
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-static inline uint8_t IO_IN8(PORT_ADDR port) {
+static inline uint8_t io_in8(PORT_ADDR port) {
     uint8_t result = 0;
     __asm__ volatile("in %%dx, %%al" : "=a"(result) : "d"(port));
     return result;
@@ -60,7 +60,7 @@ static inline uint8_t IO_IN8(PORT_ADDR port) {
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-static inline uint16_t IO_IN16(PORT_ADDR port) {
+static inline uint16_t io_in16(PORT_ADDR port) {
     uint16_t result = 0;
     __asm__ volatile("in %%dx, %%ax" : "=a"(result) : "d"(port));
     return result;
@@ -71,7 +71,7 @@ static inline uint16_t IO_IN16(PORT_ADDR port) {
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-static inline uint32_t IO_IN32(PORT_ADDR port) {
+static inline uint32_t io_in32(PORT_ADDR port) {
     uint32_t result = 0;
     __asm__ volatile("in %%dx, %%eax" : "=a"(result) : "d"(port));
     return result;

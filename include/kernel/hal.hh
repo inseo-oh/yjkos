@@ -58,42 +58,42 @@ int console_read(void);
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void IO_OUT8(PORT_ADDR port, uint8_t val);
+void io_out8(PORT_ADDR port, uint8_t val);
 
 /**
  * Writes a 16-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void IO_OUT16(PORT_ADDR port, uint16_t val);
+void io_out16(PORT_ADDR port, uint16_t val);
 
 /**
  * Writes a 32-bit value to a hardware I/O port.
  * @param port Address of the I/O port.
  * @param val Value to write.
  */
-void IO_OUT32(PORT_ADDR port, uint32_t val);
+void io_out32(PORT_ADDR port, uint32_t val);
 
 /**
  * Reads an 8-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint8_t IO_IN8(PORT_ADDR port);
+uint8_t io_in8(PORT_ADDR port);
 
 /**
  * Reads a 16-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint16_t IO_IN16(PORT_ADDR port);
+uint16_t io_in16(PORT_ADDR port);
 
 /**
  * Reads a 32-bit value from a hardware I/O port.
  * @param port Address of the I/O port.
  * @return Value read from the I/O port.
  */
-uint32_t IO_IN32(PORT_ADDR port);
+uint32_t io_in32(PORT_ADDR port);
 
 /**
  * Reads a sequence of 16-bit values from an I/O port.
@@ -310,7 +310,7 @@ void thread_switch_to(THREAD *from, THREAD *to);
  * @param irq_mask Bit N selects IRQ line N, for IRQ lines 0 through 15.
  * @return Bits set for selected IRQ lines that were pending.
  */
-uint32_t PIC_POLL_IRQ(uint32_t irq_mask);
+uint32_t pic_poll_irq(uint32_t irq_mask);
 
 /* Misc ***********************************************************************/
 
