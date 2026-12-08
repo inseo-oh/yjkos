@@ -5,6 +5,7 @@
  */
 
 #include "ps2.hh"
+#include "kbd.hh"
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -54,27 +55,7 @@ enum {
     STATUS_FLAG_PORT1_DATA = 1U << 5
 };
 
-struct PORT {
-    /* Low-level operations ***************************************************/
-    uint8_t port_idx;
-
-    krnl::RESULT byte_received(uint8_t byte);
-    bool is_byte_available(void);
-    uint8_t receive_byte(void);
-    krnl::RESULT send_byte(uint8_t byte);
-
-    /* High-level operations **************************************************/
-    krnl::RESULT register_port(void);
-    /** Processes a byte received for this registered port. */
-    void received_byte(uint8_t byte);
-};
-
-krnl::RESULT PORT::byte_received(uint8_t byte) {
-    (void)byte;
-    return krnl::RESULT_OK;
-}
-
-bool PORT::is_byte_available(void) {
+bool u::ps2::PORT::is_byte_available(void) {
     tb_assert(this->port_idx < 2);
     uint8_t status = u::syscall::IO_IN8(STATUS_PORT);
     if (!(status & STATUS_FLAG_OUTBUF_FULL)) {
@@ -90,10 +71,6 @@ bool PORT::is_byte_available(void) {
         return false;
     }
     return true;
-}
-
-uint8_t PORT::receive_byte(void) {
-    return u::syscall::IO_IN8(DATA_PORT);
 }
 
 static krnl::RESULT wait_for_recv(void) {
@@ -161,7 +138,7 @@ static krnl::RESULT send_data_to_ctrl(uint8_t data) {
     u::syscall::IO_OUT8(DATA_PORT, data);
     return krnl::RESULT_OK;
 }
-krnl::RESULT PORT::send_byte(uint8_t byte) {
+krnl::RESULT u::ps2::PORT::send_byte(uint8_t byte) {
     tb_assert(this->port_idx < 2);
     if (this->port_idx == 1) {
         krnl::RESULT res = send_to_ctrl(CMD_WRITE_PORT1);
@@ -176,10 +153,11 @@ krnl::RESULT PORT::send_byte(uint8_t byte) {
     return krnl::RESULT_OK;
 }
 
+static krnl::RESULT register_port(u::ps2::PORT *port);
 static krnl::RESULT discovered_port(size_t port_index) {
     tb_assert(port_index < 2);
     krnl::RESULT res;
-    PORT *port = new (NOTHROW) PORT;
+    u::ps2::PORT *port = new (NOTHROW) u::ps2::PORT;
     if (port == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
@@ -195,7 +173,7 @@ static krnl::RESULT discovered_port(size_t port_index) {
     if (res != krnl::RESULT_OK) {
         goto out;
     }
-    res = port->register_port();
+    res = register_port(port);
     delete port;
     if (res != krnl::RESULT_OK) {
         uint8_t disable_cmd;
@@ -463,10 +441,7 @@ enum {
     PS2_CMD_IDENTIFY = 0xf2,
     PS2_CMD_ENABLE_SCANNING = 0xf4,
     PS2_CMD_DISABLE_SCANNING = 0xf5,
-    PS2_CMD_RESET = 0xff,
-
-    PS2_RESPONSE_ACK = 0xfa,
-    PS2_RESPONSE_RESEND = 0xfe
+    PS2_CMD_RESET = 0xff
 };
 
 enum DEVICE_TYPE {
@@ -474,19 +449,19 @@ enum DEVICE_TYPE {
     DEVICE_TYPE_MOUSE = 'M'
 };
 
-static krnl::RESULT wait_byte(uint8_t *out, PORT &port, uint64_t timeout) {
+static krnl::RESULT wait_byte(uint8_t *out, u::ps2::PORT &port, uint64_t timeout) {
     uint64_t start_time = u::syscall::ticktime_load();
     while (1) {
         if ((timeout != 0) && (timeout <= (u::syscall::ticktime_load() - start_time))) {
             return krnl::RESULT_ERR_TIMEOUT;
         }
         if (port.is_byte_available()) {
-            *out = port.receive_byte();
+            *out = u::syscall::IO_IN8(DATA_PORT);
             return krnl::RESULT_OK;
         }
     }
 }
-static krnl::RESULT send_and_wait_ack(PORT &port, uint8_t cmd) {
+static krnl::RESULT send_and_wait_ack(u::ps2::PORT &port, uint8_t cmd) {
     for (int try_cnt = 0; try_cnt < 3; try_cnt++) {
         krnl::RESULT res = port.send_byte(cmd);
         if (res != krnl::RESULT_OK) {
@@ -497,13 +472,13 @@ static krnl::RESULT send_and_wait_ack(PORT &port, uint8_t cmd) {
         if (res != krnl::RESULT_OK) {
             return res;
         }
-        if (byte == PS2_RESPONSE_RESEND) {
+        if (byte == u::ps2::RESPONSE_RESEND) {
             if (try_cnt == 2) {
                 return krnl::RESULT_ERR_IO;
             }
             tb_printf("%s: command %#x - got RESEND. Trying again(Try %d/3)...\n", __PRETTY_FUNCTION__, cmd, try_cnt + 1);
             continue;
-        } else if (byte != PS2_RESPONSE_ACK) {
+        } else if (byte != u::ps2::RESPONSE_ACK) {
             tb_printf("%s: command %#x - expected ACK(0xfa), got %#x\n", __PRETTY_FUNCTION__, cmd, byte);
             return krnl::RESULT_ERR_IO;
         }
@@ -511,7 +486,7 @@ static krnl::RESULT send_and_wait_ack(PORT &port, uint8_t cmd) {
     }
     return krnl::RESULT_OK;
 }
-static krnl::RESULT identify_device(DEVICE_TYPE *out, PORT &port) {
+static krnl::RESULT identify_device(DEVICE_TYPE *out, u::ps2::PORT &port) {
     krnl::RESULT res = send_and_wait_ack(port, PS2_CMD_DISABLE_SCANNING);
     DEVICE_TYPE type;
     long ident_len = 0;
@@ -561,12 +536,12 @@ static krnl::RESULT identify_device(DEVICE_TYPE *out, PORT &port) {
 out: {
     krnl::RESULT temp_res = send_and_wait_ack(port, PS2_CMD_ENABLE_SCANNING);
     if (temp_res != krnl::RESULT_OK) {
-        tb_printf("%s: scanning couldn't be enabled(error %08x)\n", __PRETTY_FUNCTION__, res);
+        tb_printf("%s: scanning couldn't be enabled(error %08x)\n", __PRETTY_FUNCTION__, temp_res);
     }
 }
     return res;
 }
-static krnl::RESULT reset_device(PORT &port) {
+static krnl::RESULT reset_device(u::ps2::PORT &port) {
     krnl::RESULT res;
     /* Send reset command *****************************************************/
     bool reset_ack = false;
@@ -583,7 +558,7 @@ static krnl::RESULT reset_device(PORT &port) {
         if (res != krnl::RESULT_OK) {
             goto fail_bad_ret;
         }
-        if (byte == PS2_RESPONSE_ACK) {
+        if (byte == u::ps2::RESPONSE_ACK) {
             if (reset_ack) {
                 bad_response = true;
                 break;
@@ -613,17 +588,17 @@ fail_io:
 out:
     return res;
 }
-static krnl::RESULT init_device(PORT &port) {
+static krnl::RESULT init_device(u::ps2::PORT *port) {
     DEVICE_TYPE type;
     /* Send reset command *****************************************************/
-    krnl::RESULT res = reset_device(port);
+    krnl::RESULT res = reset_device(*port);
     if (res != krnl::RESULT_OK) {
         goto fail_bad_ret;
     }
     /* Some devices also send its ID when it resets. We throw that away here. */
     while (1) {
         uint8_t byte;
-        res = wait_byte(&byte, port, PS2_TIMEOUT);
+        res = wait_byte(&byte, *port, PS2_TIMEOUT);
         if (res == krnl::RESULT_ERR_TIMEOUT) {
             break;
         } else if (res != krnl::RESULT_OK) {
@@ -633,7 +608,7 @@ static krnl::RESULT init_device(PORT &port) {
     /* Identify device ********************************************************/
     type = DEVICE_TYPE_KEYBOARD;
     {
-        res = identify_device(&type, port);
+        res = identify_device(&type, *port);
         if (res == krnl::RESULT_ERR_IO) {
             type = DEVICE_TYPE_KEYBOARD;
             tb_printf("%s: identification failed due to I/O error. assuming it's keyboard.\n", __PRETTY_FUNCTION__);
@@ -643,11 +618,10 @@ static krnl::RESULT init_device(PORT &port) {
     }
     switch (type) {
     case DEVICE_TYPE_KEYBOARD:
-        tb_printf("%s: keyboard is not supported yet\n", __PRETTY_FUNCTION__);
-        // res = ps2kbd_init(port);
-        // if (res != krnl::RESULT_OK) {
-        // goto fail_bad_ret;
-        // }
+        res = u::kbd::add(port);
+        if (res != krnl::RESULT_OK) {
+            goto fail_bad_ret;
+        }
         break;
     case DEVICE_TYPE_MOUSE:
         tb_printf("%s: mouse is not supported yet\n", __PRETTY_FUNCTION__);
@@ -662,19 +636,16 @@ fail_bad_ret:
 out:
     return res;
 }
-void PORT::received_byte(uint8_t byte) {
-    krnl::RESULT res = this->byte_received(byte);
-    if (res != krnl::RESULT_OK) {
-        tb_printf("%s: error occured while processing received data from the device (error %08x)\n", __PRETTY_FUNCTION__, res);
-    }
+void received_byte_from_port(u::ps2::PORT *port, uint8_t byte) {
+    u::kbd::ps2_byte_received(port, byte);
 }
 
 /******************************************************************************/
 
-static tb::VECTOR<PORT> s_ports;
+static tb::VECTOR<u::ps2::PORT> s_ports;
 
-krnl::RESULT PORT::register_port(void) {
-    return s_ports.push(this);
+static krnl::RESULT register_port(u::ps2::PORT *port) {
+    return s_ports.push(port);
 }
 
 void u::ps2::check_and_handle_irqs(void) {
@@ -693,7 +664,7 @@ void u::ps2::check_and_handle_irqs(void) {
         uint8_t value = u::syscall::IO_IN8(DATA_PORT);
         for (long i = 0; i < s_ports.len(); i++) {
             if (s_ports[i].port_idx == port_idx) {
-                s_ports[i].received_byte(value);
+                received_byte_from_port(&s_ports[i], value);
                 break;
             }
         }
@@ -704,7 +675,7 @@ void u::ps2::init(void) {
     init_controller();
     for (long i = 0; i < s_ports.len(); i++) {
         PORT &port = s_ports[i];
-        krnl::RESULT res = init_device(port);
+        krnl::RESULT res = init_device(&port);
         if (res != krnl::RESULT_OK) {
             tb_printf("%s: failed to initialize (error %08x)\n", __PRETTY_FUNCTION__, res);
         }

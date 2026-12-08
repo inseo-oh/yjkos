@@ -16,5 +16,6 @@ extern "C" void _start(void) {
     u::ps2::init();
 
     while (1) {
+        u::ps2::check_and_handle_irqs();
     }
 }
