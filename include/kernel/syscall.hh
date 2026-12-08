@@ -24,8 +24,8 @@ enum {
     IO_IN16 = 0x08,             /**< Reads a 16-bit value from an I/O port. */
     IO_IN32 = 0x09,             /**< Reads a 32-bit value from an I/O port. */
     GET_TICKTIME = 0x0a,        /**< Reads the system time in milliseconds. */
-    PIC_POLL_IRQ = 0x0b,         /**< Returns and clears pending PIC IRQs selected by a bitmask. */
-    PIC_UNMASK_IRQ = 0x0c        /**< Unmasks a PIC IRQ line. */
+    PIC_POLL_IRQ = 0x0b,        /**< Returns and clears pending PIC IRQs selected by a bitmask. */
+    PIC_UNMASK_IRQ = 0x0c       /**< Unmasks a PIC IRQ line. */
 };
 
 } // namespace syscall

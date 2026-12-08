@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include "hal/i386/internal.hh"
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
@@ -15,7 +16,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
-#include "hal/i386/internal.hh"
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
