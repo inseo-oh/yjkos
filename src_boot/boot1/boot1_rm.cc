@@ -168,6 +168,13 @@ static int kbc_recv_data(void) {
     return IO_IN8(0x60);
 }
 
+static void kbc_discard_pending_data(void) {
+    /* The BIOS may have left a scan code in the output buffer. */
+    while ((IO_IN8(0x64) & 0x1) != 0) {
+        (void)IO_IN8(0x60);
+    }
+}
+
 static void kbc_send_data(int data) {
     while ((IO_IN8(0x64) & 0x2) != 0) {
     }
@@ -181,6 +188,7 @@ static void enable_a20(void) {
     while (!a20_is_enabled()) {
         /* Enable the keyboard controller output port's A20 bit. */
         send_kbc_command(0xad); /* Disable keyboard interface */
+        kbc_discard_pending_data();
         send_kbc_command(0xd0); /* Read output port */
         unsigned old = kbc_recv_data();
         send_kbc_command(0xd1); /* Write output port */
