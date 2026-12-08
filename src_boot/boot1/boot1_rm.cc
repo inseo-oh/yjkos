@@ -176,6 +176,8 @@ static void kbc_send_data(int data) {
 
 static void enable_a20(void) {
     print("[....] Test and enable A20...");
+    /* Keep the BIOS keyboard IRQ handler from consuming the 8042 response. */
+    __asm__ volatile("pushf\n cli" ::: "memory");
     while (!a20_is_enabled()) {
         /* Enable the keyboard controller output port's A20 bit. */
         send_kbc_command(0xad); /* Disable keyboard interface */
@@ -185,6 +187,7 @@ static void enable_a20(void) {
         kbc_send_data(old | 0x02);
         send_kbc_command(0xae); /* Enable keyboard interface */
     }
+    __asm__ volatile("popf" ::: "cc", "memory");
     print(" \r[DONE]\n");
 }
 
