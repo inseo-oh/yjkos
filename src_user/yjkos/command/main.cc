@@ -8,7 +8,6 @@
 #include "cmds.hh"
 #include "command.hh"
 #include "user/term.hh"
-#include <kernel/core.hh>
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -559,7 +558,7 @@ void u::command::run(void) {
     while (1) {
         krnl::RESULT res = prompt();
         if (res != krnl::RESULT_OK) {
-            tb_printf("Error %lX\n", (long)res);
+            tb_printf("Error %lX: %s\n", (long)res, krnl::strerror(res));
         }
     }
 }

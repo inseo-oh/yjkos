@@ -12,7 +12,6 @@ namespace krnl {
 
 #ifdef YJKERNEL_SOURCE
 void kmain(void) __attribute__((noreturn));
-char const *strerror(RESULT result);
 void halt_cpu(void) __attribute__((noreturn));
 void panic(char const *msg) __attribute__((noreturn));
 uint64_t load_ticktime(void);

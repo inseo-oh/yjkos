@@ -53,34 +53,6 @@ void krnl::kmain(void) {
     krnl::dsh::run();
 }
 
-char const *krnl::strerror(krnl::RESULT result) {
-    switch (result) {
-    case krnl::RESULT_OK:
-        return "Operation completed successfully";
-    case krnl::RESULT_ERR_TIMEOUT:
-        return "Operation timed out";
-    case krnl::RESULT_ERR_IO:
-        return "An input or output operation failed";
-    case krnl::RESULT_ERR_NON_PRESENT_PAGE:
-        return "The requested memory page is not present";
-    case krnl::RESULT_ERR_ACCESS_VIOLATION:
-        return "The requested access was denied";
-    case krnl::RESULT_ERR_NOT_ENOUGH_MEMORY:
-        return "Insufficient memory is available";
-    case krnl::RESULT_ERR_INVALID_EXECUTABLE:
-        return "The executable image is invalid";
-    case krnl::RESULT_ERR_ILLEGAL_POINTER:
-        return "The pointer value is invalid";
-    case krnl::RESULT_EOF:
-        return "End of input or data was reached";
-    case krnl::RESULT_ERR_DSH_INVALID_NAME_OR_ARGS:
-        return "The command name or its operands are not recognized";
-    case krnl::RESULT_ERR_DSH_AMBIGUOUS_COMMAND:
-        return "The command name or an operand is ambiguous";
-    }
-    return "Unrecognized error code";
-}
-
 /* ticktime *******************************************************************/
 static volatile uint64_t s_ticktime;
 
