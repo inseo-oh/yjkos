@@ -141,10 +141,10 @@ static krnl::RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const
     if (res != krnl::RESULT_OK) {
         goto out;
     } else if (sugg.len() == 0) {
-        res = krnl::RESULT_ERR_DSH_INVALID_NAME_OR_ARGS;
+        res = krnl::RESULT_ERR_SH_INVALID_NAME_OR_ARGS;
         goto out;
     } else if (sugg.len() != 1) {
-        res = krnl::RESULT_ERR_DSH_AMBIGUOUS_COMMAND;
+        res = krnl::RESULT_ERR_SH_AMBIGUOUS_COMMAND;
         goto out;
     }
     *sugg_out = sugg[0];
@@ -211,7 +211,6 @@ static char *s_command_buf;
 static inline COMMAND_NAME_COMPLETION command_name_completion() {
     return command_name_completion__(s_commands, sizeof(s_commands) / sizeof(*s_commands));
 }
-
 static krnl::RESULT push_command_buf_char(char c) {
     krnl::RESULT res = push_char(&s_command_buf, c);
     return res;
@@ -333,107 +332,26 @@ out:
 
     return res;
 }
-static krnl::RESULT try_autocomplete(char **str_out) {
-
+static krnl::RESULT execute(void) {
     krnl::RESULT res;
     tb::VECTOR<TOKEN> tokens;
     ARG_LIST args;
-    char *str = NULL;
     long param_idx = 0;
     COMMAND const *command = NULL;
     res = command_tokens(&tokens);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
-    {
-        SUGGESTION cmd_sugg;
-        cmd_sugg.value = NULL;
-        COMMAND_NAME_COMPLETION complt = command_name_completion();
-        res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
-        if (res != krnl::RESULT_OK) {
-            goto out;
-        }
-        for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (tb::string::strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
-                command = s_commands[i];
-                break;
-            }
-        }
-        tb_assert(command != NULL);
-        delete[] cmd_sugg.value;
-    }
-    while (param_idx + 1 < tokens.len()) {
-        COMPLETABLE_HEADER *param;
-        res = command->parameter(&param, args, param_idx);
-        if (res != krnl::RESULT_OK) {
-            goto out;
-        }
-        if (param == NULL) {
+    for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
+        char const *name = s_commands[i]->name;
+        if (tb::string::strlen(name) == (size_t)tokens[0].len && tb::string::strncmp(name, tokens[0].str, tokens[0].len) == 0) {
+            command = s_commands[i];
             break;
         }
-        SUGGESTION arg_sugg = {0, NULL};
-        res = try_autocomplete_for_token(&arg_sugg, &tokens[param_idx + 1], param, param);
-        if (res != krnl::RESULT_OK) {
-            goto out;
-        }
-        res = args.append_owned(arg_sugg.value);
-        arg_sugg.value = NULL;
-        if (res != krnl::RESULT_OK) {
-            goto out;
-        }
-        param_idx++;
     }
-
-    res = push_str(&str, command->name);
-    if (res != krnl::RESULT_OK) {
-        delete[] str;
+    if (command == NULL) {
+        res = krnl::RESULT_ERR_SH_INVALID_NAME_OR_ARGS;
         goto out;
-    }
-
-    for (long i = 0; i < args.len(); i++) {
-        res = push_char(&str, ' ');
-        if (res != krnl::RESULT_OK) {
-            delete[] str;
-            goto out;
-        }
-        res = push_str(&str, args[i]);
-        if (res != krnl::RESULT_OK) {
-            delete[] str;
-            goto out;
-        }
-    }
-    *str_out = str;
-out:
-
-    return res;
-}
-static krnl::RESULT execute(void) {
-
-    krnl::RESULT res;
-    tb::VECTOR<TOKEN> tokens;
-    ARG_LIST args;
-    long param_idx = 0;
-    COMMAND const *command = NULL;
-    res = command_tokens(&tokens);
-    if (res != krnl::RESULT_OK) {
-        goto out;
-    }
-    {
-        SUGGESTION cmd_sugg;
-        cmd_sugg.value = NULL;
-        COMMAND_NAME_COMPLETION complt = command_name_completion();
-        res = try_autocomplete_for_token(&cmd_sugg, &tokens[0], &complt.completable_header, &complt);
-        if (res != krnl::RESULT_OK) {
-            goto out;
-        }
-        for (size_t i = 0; i < sizeof(s_commands) / sizeof(*s_commands); i++) {
-            if (tb::string::strcmp(s_commands[i]->name, cmd_sugg.value) == 0) {
-                command = s_commands[i];
-                break;
-            }
-        }
-        tb_assert(command != NULL);
-        delete[] cmd_sugg.value;
     }
     while (param_idx + 1 < tokens.len()) {
         TOKEN const *token = &tokens[param_idx + 1];
@@ -473,14 +391,6 @@ static krnl::RESULT prompt(void) {
             case '\n':
                 tb_printf("\n");
                 if (!is_empty_trimmed(s_command_buf)) {
-                    char *completed_str = NULL;
-                    res = try_autocomplete(&completed_str);
-                    if (res != krnl::RESULT_OK) {
-                        reset_command_buf();
-                        return res;
-                    }
-                    delete[] s_command_buf;
-                    s_command_buf = completed_str;
                     res = execute();
                     reset_command_buf();
                     return res;

@@ -141,10 +141,10 @@ static krnl::RESULT try_autocomplete_for_token(SUGGESTION *sugg_out, TOKEN const
     if (res != krnl::RESULT_OK) {
         goto out;
     } else if (sugg.len() == 0) {
-        res = krnl::RESULT_ERR_DSH_INVALID_NAME_OR_ARGS;
+        res = krnl::RESULT_ERR_SH_INVALID_NAME_OR_ARGS;
         goto out;
     } else if (sugg.len() != 1) {
-        res = krnl::RESULT_ERR_DSH_AMBIGUOUS_COMMAND;
+        res = krnl::RESULT_ERR_SH_AMBIGUOUS_COMMAND;
         goto out;
     }
     *sugg_out = sugg[0];

@@ -19,8 +19,8 @@ enum RESULT {
     RESULT_ERR_INVALID_EXECUTABLE = 0xc000006,
     RESULT_ERR_ILLEGAL_POINTER = 0xc000007,
     RESULT_EOF = 0xc0000008,
-    RESULT_ERR_DSH_INVALID_NAME_OR_ARGS = 0xcc00001,
-    RESULT_ERR_DSH_AMBIGUOUS_COMMAND = 0xcc00002
+    RESULT_ERR_SH_INVALID_NAME_OR_ARGS = 0xcc00001,
+    RESULT_ERR_SH_AMBIGUOUS_COMMAND = 0xcc00002
 };
 
 inline char const *strerror(RESULT result) {
@@ -43,9 +43,9 @@ inline char const *strerror(RESULT result) {
         return "The pointer value is invalid";
     case RESULT_EOF:
         return "End of input or data was reached";
-    case RESULT_ERR_DSH_INVALID_NAME_OR_ARGS:
+    case RESULT_ERR_SH_INVALID_NAME_OR_ARGS:
         return "The command name or its operands are not recognized";
-    case RESULT_ERR_DSH_AMBIGUOUS_COMMAND:
+    case RESULT_ERR_SH_AMBIGUOUS_COMMAND:
         return "The command name or an operand is ambiguous";
     }
     return "Unrecognized error code";
