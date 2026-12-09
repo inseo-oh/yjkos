@@ -1,7 +1,6 @@
 ARCH            ?= i386
 OUTDIR           = out/$(ARCH)
 BOOTROOT         = $(OUTDIR)/bootroot
-ISO_NAME         = $(OUTDIR)/YJKOS_$(ARCH).iso
 TOOLCHAIN_BINDIR = toolchan/bin
 
 all: floppy fmt
