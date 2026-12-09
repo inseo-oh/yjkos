@@ -17,8 +17,17 @@ namespace tb {
 #define TB_ALIGNOF(type) __alignof__(type)
 
 #undef printf
+#undef snprintf
+#undef vsnprintf
+#undef vprintf
 /** Prints formatted text. */
 #define tb_printf printf_
+/** Prints formatted text to a buffer. */
+#define tb_snprintf snprintf_
+/** Prints formatted text from a `va_list` to a buffer. */
+#define tb_vsnprintf vsnprintf_
+/** Prints formatted text using arguments from a `va_list`. */
+#define tb_vprintf vprintf_
 
 /** Union type aligned to 16 bytes for maximally aligned heap storage. */
 union MAX_ALIGN {
