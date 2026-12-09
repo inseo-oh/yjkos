@@ -6,6 +6,7 @@
 #include "command/command.hh"
 #include "kbd.hh"
 #include "ps2.hh"
+#include <stdint.h>
 #include <toolbox/base.hh>
 #include <user/system.hh>
 #include <user/term.hh>
@@ -24,7 +25,33 @@ static void test_keyboard_events(void) {
     }
 }
 
+typedef void (*USER_CONSTRUCTOR)(void);
+
+extern "C" {
+extern USER_CONSTRUCTOR __user_ctors_begin__[];
+extern USER_CONSTRUCTOR __user_ctors_end__[];
+extern USER_CONSTRUCTOR __user_init_array_begin__[];
+extern USER_CONSTRUCTOR __user_init_array_end__[];
+}
+
+static void run_constructors(void) {
+    USER_CONSTRUCTOR *ctor = __user_ctors_end__;
+    while (ctor > __user_ctors_begin__) {
+        ctor--;
+        if (*ctor != 0 && (uintptr_t)*ctor != (uintptr_t)-1) {
+            (*ctor)();
+        }
+    }
+
+    for (ctor = __user_init_array_begin__; ctor < __user_init_array_end__; ++ctor) {
+        if (*ctor != 0) {
+            (*ctor)();
+        }
+    }
+}
+
 extern "C" void _start(void) {
+    run_constructors();
     u::term::init();
     tb_printf("Starting YJK/OS...\n");
     u::term::flush();
