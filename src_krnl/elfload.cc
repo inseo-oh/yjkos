@@ -7,6 +7,7 @@
 #include <kernel/elfload.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/mem/vmmflag.hh>
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -24,6 +25,7 @@ struct ALLOC_RANGE {
 };
 
 krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
+    RESULT res = krnl::RESULT_OK;
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
         return krnl::RESULT_ERR_INVALID_EXECUTABLE;
@@ -152,7 +154,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         ALLOC_RANGE const *entry = &merged_ranges[i];
         uintptr_t address = entry->start_page * krnl::hal::mmu_page_size;
         long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu_page_size;
-        krnl::RESULT res = krnl::vmm::alloc_at(
+        res = krnl::vmm::alloc_at(
             &objects[i],
             addrspace,
             (void *)address,
@@ -160,7 +162,13 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             entry->flags | krnl::VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
         );
         map_flags[i] = entry->flags;
-        tb_assert(res == krnl::RESULT_OK); /* TODO: Error handling */
+        if (res != krnl::RESULT_OK) {
+            for (long j = 0; j < i; j++) {
+                krnl::vmm::free(objects[j]);
+            }
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            goto out;
+        }
     }
 
     /* Now we finally load program ********************************************/
@@ -181,12 +189,13 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         leave_critical_section();
     }
 
+    res = krnl::RESULT_OK;
+out:
     /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
     delete[] alloc_ranges;
     delete[] memory_boundaries;
     delete[] merged_ranges;
     delete[] objects;
     delete[] map_flags;
-
-    return krnl::RESULT_OK;
+    return res;
 }
