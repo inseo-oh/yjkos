@@ -14,6 +14,7 @@
 #include <stdint.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
+#include <toolbox/c_api.h>
 extern "C" {
 #include <elf/elf.h>
 }
@@ -26,24 +27,80 @@ struct ALLOC_RANGE {
 
 krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
     RESULT res = krnl::RESULT_OK;
+    if (entrypoint_out == NULL || program == NULL || addrspace == NULL) {
+        return krnl::RESULT_ERR_ILLEGAL_POINTER;
+    }
+    if (program_len <= 0) {
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+    }
+
     elf_t elf;
     if (elf_newFile(program, program_len, &elf) < 0) {
         return krnl::RESULT_ERR_INVALID_EXECUTABLE;
     }
+    if (elf.elfClass != ELFCLASS32) {
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+    }
 
-    *entrypoint_out = (void *)elf_getEntryPoint(&elf);
+    Elf32_Ehdr const *header = static_cast<Elf32_Ehdr const *>(program);
+    if (header->e_ident[EI_DATA] != ELFDATA2LSB ||
+        header->e_ident[EI_VERSION] != EV_CURRENT ||
+        header->e_type != ET_EXEC ||
+        header->e_machine != EM_386 ||
+        header->e_version != EV_CURRENT) {
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+    }
+
+    uintptr_t program_addr = (uintptr_t)program;
+    if ((uintptr_t)program_len > UINTPTR_MAX - program_addr) {
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+    }
+
+    uintptr_t entrypoint = elf_getEntryPoint(&elf);
+    uintptr_t addrspace_start;
+    uintptr_t addrspace_end;
+    if (addrspace->is_user) {
+        addrspace_start = 0x80000000;
+        addrspace_end = (uintptr_t)krnl::hal::mmu_kernel_space_base();
+    } else {
+        addrspace_start = (uintptr_t)krnl::hal::mmu_kernel_vm_start();
+        addrspace_end = (uintptr_t)krnl::hal::mmu_kernel_vm_end() + 1;
+    }
+    bool entrypoint_is_executable = false;
     long needed_range_len = 0;
     for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
         uint32_t p_type = elf_getProgramHeaderType(&elf, i);
         uint32_t p_memsz = elf_getProgramHeaderMemorySize(&elf, i);
         uint32_t p_filesz = elf_getProgramHeaderFileSize(&elf, i);
-        if (p_type != PT_LOAD || p_memsz == 0) {
-            continue;
-        }
-        if (p_memsz < p_filesz) {
+        size_t p_offset = elf_getProgramHeaderOffset(&elf, i);
+        if (p_type == PT_INTERP || p_type == PT_DYNAMIC || p_type == PT_TLS) {
             return krnl::RESULT_ERR_INVALID_EXECUTABLE;
         }
+        if (p_type != PT_LOAD) {
+            continue;
+        }
+        if (p_memsz < p_filesz || p_offset > (size_t)program_len || p_filesz > (size_t)program_len - p_offset) {
+            return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+        }
+        if (p_memsz == 0) {
+            continue;
+        }
+
+        uintptr_t p_vaddr = elf_getProgramHeaderVaddr(&elf, i);
+        if (p_memsz > UINTPTR_MAX - p_vaddr) {
+            return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+        }
+        uintptr_t segment_end = p_vaddr + p_memsz;
+        if (p_vaddr < addrspace_start || segment_end > addrspace_end) {
+            return krnl::RESULT_ERR_INVALID_EXECUTABLE;
+        }
+        if ((elf_getProgramHeaderFlags(&elf, i) & PF_X) != 0 && p_vaddr <= entrypoint && entrypoint < segment_end) {
+            entrypoint_is_executable = true;
+        }
         needed_range_len++;
+    }
+    if (needed_range_len == 0 || !entrypoint_is_executable) {
+        return krnl::RESULT_ERR_INVALID_EXECUTABLE;
     }
 
     /* Allocate maximum amount of memory we might need ************************/
@@ -166,7 +223,6 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             for (long j = 0; j < i; j++) {
                 krnl::vmm::free(objects[j]);
             }
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
         }
     }
@@ -176,7 +232,19 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         enter_critical_section();
         krnl::VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
         krnl::vmm::switch_to_user_addrspace(addrspace);
-        elf_loadFile(&elf, VIRTUAL);
+        for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
+            uint32_t p_type = elf_getProgramHeaderType(&elf, i);
+            uint32_t p_memsz = elf_getProgramHeaderMemorySize(&elf, i);
+            if (p_type != PT_LOAD || p_memsz == 0) {
+                continue;
+            }
+            uintptr_t dest = elf_getProgramHeaderVaddr(&elf, i);
+            size_t len = elf_getProgramHeaderFileSize(&elf, i);
+            uintptr_t src = (uintptr_t)elf.elfFile + elf_getProgramHeaderOffset(&elf, i);
+            tb_memcpy((void *)dest, (void *)src, len);
+            dest += len;
+            tb_memset((void *)dest, 0, elf_getProgramHeaderMemorySize(&elf, i) - len);
+        }
         /* Protect pages as needed */
         for (long i = 0; i < merged_ranges_len; i++) {
             krnl::VMM_OBJECT *object = objects[i];
@@ -189,6 +257,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         leave_critical_section();
     }
 
+    *entrypoint_out = (void *)entrypoint;
     res = krnl::RESULT_OK;
 out:
     /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
