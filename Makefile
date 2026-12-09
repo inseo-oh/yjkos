@@ -38,6 +38,7 @@ run-cdrom: all
 
 run: floppy
 	qemu-system-i386 \
+		-s \
 		-drive file=$(OUTDIR)/YJKOS_$(ARCH).img,format=raw,if=floppy \
 		-boot a \
 		-m 16M \
