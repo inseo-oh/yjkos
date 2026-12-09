@@ -43,4 +43,4 @@ fmt:
 		! -path '*/thirdparty/*' ! -path '*/third-party/*' -print0 \
 		| xargs -0 -r clang-format -i
 
-.PHONY: all clean kernel user-yjkos iso run-cdrom run fmt
+.PHONY: all clean kernel user-yjkos run fmt
