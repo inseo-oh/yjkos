@@ -426,7 +426,11 @@ static krnl::RESULT prompt(void) {
                     /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
                     char const *last_comp = tokens[tokens.len() - 1].str;
                     size_t last_comp_len = tb::string::strlen(last_comp);
-                    char const *remaining = &sugg[0].value[last_comp_len];
+                    size_t suggestion_len = tb::string::strlen(sugg[0].value);
+                    char const *remaining = "";
+                    if (last_comp_len < suggestion_len) {
+                        remaining = &sugg[0].value[last_comp_len];
+                    }
                     res = push_command_buf_str(remaining);
                     if (res != krnl::RESULT_OK) {
                         goto tab_compl_done;
