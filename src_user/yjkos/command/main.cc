@@ -7,7 +7,6 @@
 #include "../ps2.hh"
 #include "cmds.hh"
 #include "command.hh"
-#include "user/term.hh"
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -15,6 +14,7 @@
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
 #include <toolbox/string.hh>
+#include <user/term.hh>
 #include <vector.hh>
 
 static COMMAND const *s_commands[] = {
