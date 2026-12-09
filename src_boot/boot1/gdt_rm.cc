@@ -136,5 +136,5 @@ void gdt_init(void) {
     init_gdt(&s_gdt);
 }
 void gdt_load(void) {
-    lgdt((GLOBAL_DESCRIPTOR_TABLE *)((uintptr_t)&s_gdt + 0x10000), sizeof(s_gdt));
+    lgdt((GLOBAL_DESCRIPTOR_TABLE *)((uintptr_t)&s_gdt + 0x500), sizeof(s_gdt));
 }

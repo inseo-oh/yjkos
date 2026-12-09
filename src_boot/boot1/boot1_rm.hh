@@ -9,8 +9,8 @@
 #define YJKERNEL_BOOT1_RM_H__
 #include <stdint.h>
 
-/** Enters protected mode */
-extern "C" void enter_pm(uint32_t program_len, uint32_t memory_size) __attribute__((noreturn));
+/** Enters protected mode and jumps to the loaded kernel entry point. */
+extern "C" void enter_pm(uint32_t entrypoint, uint32_t memory_size) __attribute__((noreturn));
 
 /** Initializes the global descriptor table. */
 void gdt_init(void);

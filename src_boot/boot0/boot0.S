@@ -114,8 +114,8 @@ boot:
     movw %ax, _data_lba
 
     movw $0x0000, %bx /* Destination offset */
-    movw $0x1000, %dx
-    mov %dx, %es /* Set ES to 0x1000 */
+    movw $0x0050, %dx
+    mov %dx, %es /* Set ES to 0x0050 */
 10:
     /* cluster_lba = data_lba + (cluster - 2) * sectors_per_cluster */
     push %cx
@@ -128,7 +128,7 @@ boot:
 
     /* AX now contains LBA address of the cluster */
 
-    /* Read data to memory at 0x1000:BX */
+    /* Read data to memory at 0x0050:BX */
     pushw %cx
     call _read_sector
     popw %cx
@@ -165,7 +165,7 @@ boot:
     movb $0x77, %bh
     call clear_scr
 
-    ljmp $0x1000, $0x0000
+    ljmp $0x0050, $0x0000
 
     jmp halt
 

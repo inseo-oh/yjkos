@@ -15,7 +15,7 @@ _start:
     xorw %ax, %ax
     movw %ax, %ds
 
-    movw $0x1000, %ax
+    movw $0x0050, %ax
     movw %ax, %es
 
     /* Zero real-mode globals before copying boot data into them. */
@@ -46,11 +46,11 @@ _start:
 
 
     /* Setup segments *********************************************************/
-    movw $0x1000, %ax
+    movw $0x0050, %ax
     movw %ax, %ds
     movw %ax, %es
     movw %ax, %ss
-    movl $0xfffc, %esp
+    movl $0xa000, %esp
 
     sti
     call boot1_rm_run_constructors
@@ -61,7 +61,7 @@ _start:
 
 enter_pm:
     cli
-    movl 4(%esp), %ebx  /* program_len */
+    movl 4(%esp), %edx  /* kernel entry point */
     movl 8(%esp), %ecx  /* memory size */
     movl %cr0, %eax
     orl $1, %eax

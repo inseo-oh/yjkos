@@ -1,13 +1,13 @@
 OUTPUT_FORMAT("binary")
 ENTRY(_start)
 
-LOAD_ADDR = 0x10000;
+LOAD_ADDR = 0x500;
 
 SECTIONS
 {
     /* Real mode **************************************************************/
 
-    /* boot0 loads boot1 at 0x1000:0 and enters at that offset. */
+    /* boot0 loads boot1 at 0x0050:0 and enters at that offset. */
     . = 0;
 
     .text : AT(ADDR(.text) + LOAD_ADDR) ALIGN(4096) {

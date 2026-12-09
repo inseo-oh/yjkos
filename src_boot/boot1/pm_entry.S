@@ -14,9 +14,10 @@ boot1_pm_entry:
     movw %ax, %fs
     movw %ax, %gs
     movw %ax, %ss
-    movl $0x1fffc, %esp
+    movl $0xa500, %esp
 
-    /* Zero protected-mode globals before running their constructors. */
+    /* Keep the kernel entry point and memory size across BSS initialization. */
+    pushl %edx
     pushl %ecx
     movl $__boot1_pm_bss_begin__, %edi
     movl $__boot1_pm_bss_end__, %ecx
@@ -25,9 +26,8 @@ boot1_pm_entry:
     cld
     rep stosb
     popl %ecx
+    popl %edx
 
-    subl $8, %esp
-    pushl %ecx          /* memory size */
-    pushl %ebx          /* program_len */
-    pushl $0x20000      /* program */
-    call boot1_pm_main
+    movl %ecx, %eax
+    xorl %ebx, %ebx
+    jmp *%edx

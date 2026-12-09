@@ -4,7 +4,6 @@ TYPE        = boot1
 CFLAGS     += -m32 -fno-stack-protector
 CFLAGS     += -I$(PROJECTDIR)/include
 CFLAGS     += -I$(PROJECTDIR)/src_boot/boot1/thirdparty/
-CFLAGS     += -I$(PROJECTDIR)/src_boot/boot1/thirdparty/libelf/include
 
 include $(PROJECTDIR)/support/build/common.mk
 

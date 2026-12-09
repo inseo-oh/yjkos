@@ -4,7 +4,7 @@ VIRTUAL_BASE     = 0xc0000000;
 
 SECTIONS
 {
-    . = 1M;
+    . = 0x10000;
     __HAL_I386_KERNEL_PHYSICAL_ADDR_BEGIN__ = .;
 
     .text.init : ALIGN(4096) {

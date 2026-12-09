@@ -9,13 +9,14 @@ TOOLCHAIN_BINDIR  = $(PROJECTDIR)/toolchan/bin
 OUTDIR            = $(PROJECTDIR)/out/$(ARCH)
 
 C_SRCS        := $(shell find . -name '*.c' | sed 's/^.\///')
+ifneq ($(TYPE),boot1)
 C_SRCS        += $(shell find $(PROJECTDIR)/src_tbox -name '*.c' | sed 's/^.\///')
+endif
 C_OBJ_NAMES    = $(patsubst %.c, %.o, $(C_SRCS))
 CXX_SRCS      := $(shell find . -name '*.cc' | sed 's/^.\///')
-CXX_SRCS      += $(shell find $(PROJECTDIR)/src_tbox -name '*.cc' | sed 's/^.\///')
-# The bootloader does not provide heap allocation hooks.
 ifeq ($(TYPE),boot1)
-CXX_SRCS      := $(filter-out %/new.cc %/vector.cc %/strdup.cc,$(CXX_SRCS))
+else
+CXX_SRCS      += $(shell find $(PROJECTDIR)/src_tbox -name '*.cc' | sed 's/^.\///')
 endif
 CXX_OBJ_NAMES  = $(patsubst %.cc, %.o, $(CXX_SRCS))
 ASM_SRCS      := $(shell find . -name '*.S' | sed 's/^.\///')
