@@ -236,9 +236,6 @@ static krnl::RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
         while (*next == ' ') {
             next++;
         }
-        if (*next == 0 && res_tokens.len() > 0) {
-            break;
-        }
         char const *token_str = next;
         long token_len;
         char *next_del;
@@ -370,6 +367,10 @@ static krnl::RESULT execute(void) {
     }
     while (param_idx + 1 < tokens.len()) {
         TOKEN const *token = &tokens[param_idx + 1];
+        if (token->len == 0) {
+            param_idx++;
+            continue;
+        }
         char *arg = new (NOTHROW) char[token->len + 1];
         if (arg == NULL) {
             res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
