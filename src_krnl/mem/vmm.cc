@@ -564,7 +564,7 @@ static void real_page_fault(krnl::hal::TRAP_FRAME *frame) {
 }
 static void page_not_present(krnl::hal::TRAP_FRAME *frame, bool was_write, void *ptr) {
     msg(
-        "NON-PRESENT PAGE: attempted to %s on page at %#08lx\n",
+        "NON-PRESENT PAGE: attempted to %s on page at %#08lx",
         was_write ? "write" : "read",
         (unsigned long)ptr);
     real_page_fault(frame);
