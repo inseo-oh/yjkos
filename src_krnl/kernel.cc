@@ -17,7 +17,6 @@
 #include <kernel/tasks/thread.hh>
 #include <stddef.h>
 #include <stdint.h>
-#include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 
 static krnl::MSG msg("kernel");
@@ -43,19 +42,29 @@ void krnl::kmain(void) {
     krnl::sched::init_initial_process();
 
     msg("Starting init...");
-    PROCESS *user_proc;
+    PROCESS *user_proc = NULL;
     msg("> Creating init process...");
     res = krnl::process::create(&user_proc, true);
-    tb_assert(res == krnl::RESULT_OK);
+    if (res != krnl::RESULT_OK) {
+        msg("Unable to create init process (error %08lx: %s)", (long)res, krnl::strerror(res));
+        krnl::halt_cpu();
+    }
     long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
-    void *entrypoint;
+    void *entrypoint = NULL;
     msg("> Loading init program (%ld bytes)...", program_len);
     res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
-    tb_assert(res == krnl::RESULT_OK);
+    if (res != krnl::RESULT_OK) {
+        msg("Unable to load init program: (error %08lx: %s)", (long)res, krnl::strerror(res));
+        krnl::process::unref(user_proc);
+        krnl::halt_cpu();
+    }
     msg("> Creating init thread...");
-    THREAD *user_thrd;
+    THREAD *user_thrd = NULL;
     res = krnl::thread::create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
-    tb_assert(res == krnl::RESULT_OK);
+    if (res != krnl::RESULT_OK) {
+        msg("Unable to create init thread: (error %08lx: %s)", (long)res, krnl::strerror(res));
+        krnl::halt_cpu();
+    }
     msg("> Launching init...");
     krnl::sched::queue(user_thrd);
 
