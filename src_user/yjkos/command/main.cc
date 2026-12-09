@@ -461,6 +461,7 @@ static krnl::RESULT prompt(void) {
                 if (sugg.len() == 1) {
                     break;
                 } else {
+                    tb_printf("\n");
                     return krnl::RESULT_OK;
                 }
             }
