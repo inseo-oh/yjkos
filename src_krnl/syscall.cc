@@ -7,15 +7,30 @@
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/mem/vmmflag.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
 #include <kernel/syscall.hh>
 #include <kernel/tasks/process.hh>
 #include <kernel/tasks/thread.hh>
 #include <kernel/traps.hh>
+#include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
+
+static bool is_valid_vmm_alloc_args(uint32_t size, krnl::PHYS_PTR phys_base, uint32_t flags) {
+    uint32_t valid_flags = krnl::VMM_MAP_FLAG_WRITE | krnl::VMM_MAP_FLAG_USER;
+    long max_size = LONG_MAX - (krnl::hal::mmu_page_size - 1);
+    uintptr_t rounded_size = ((uintptr_t)size + krnl::hal::mmu_page_size - 1) & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+    bool has_valid_phys_base = phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr || phys_base.addr % krnl::hal::mmu_page_size == 0;
+    bool phys_range_fits = phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr || (rounded_size != 0 && rounded_size - 1 <= UINTPTR_MAX - phys_base.addr);
+    return size != 0 && size <= (uint32_t)max_size && has_valid_phys_base && phys_range_fits && (flags & ~valid_flags) == 0;
+}
+static bool vmm_addr_range_overflows(void *base, uint32_t size) {
+    uintptr_t rounded_size = ((uintptr_t)size + krnl::hal::mmu_page_size - 1) & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+    return rounded_size == 0 || rounded_size - 1 > UINTPTR_MAX - (uintptr_t)base;
+}
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
@@ -38,13 +53,15 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::PHYS_PTR phys_base = input.args[0];
         uint32_t size = input.args[1];
         uint32_t flags = input.args[2];
-        /* TODO: Validate arguments (especially size <= LONG_MAX) */
         krnl::VMM_OBJECT *object = NULL;
-        krnl::RESULT res = krnl::vmm::alloc_object(&object, addrspace, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
-        if (res != krnl::RESULT_OK) {
-            goto vm_alloc_out;
+        krnl::RESULT res;
+        if (!is_valid_vmm_alloc_args(size, phys_base, flags)) {
+            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        } else if (addrspace == NULL) {
+            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+        } else {
+            res = krnl::vmm::alloc_object(&object, addrspace, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         }
-    vm_alloc_out:
         if (res == krnl::RESULT_OK) {
             krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
@@ -64,13 +81,15 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::PHYS_PTR phys_base = input.args[1];
         uint32_t size = input.args[2];
         uint32_t flags = input.args[3];
-        /* TODO: Validate arguments (especially size <= LONG_MAX) */
         krnl::VMM_OBJECT *object = NULL;
-        krnl::RESULT res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
-        if (res != krnl::RESULT_OK) {
-            goto vm_alloc_at_out;
+        krnl::RESULT res;
+        if (!is_valid_vmm_alloc_args(size, phys_base, flags) || (uintptr_t)virt_base % krnl::hal::mmu_page_size != 0 || vmm_addr_range_overflows(virt_base, size)) {
+            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        } else if (addrspace == NULL) {
+            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+        } else {
+            res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         }
-    vm_alloc_at_out:
         if (res == krnl::RESULT_OK) {
             krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
@@ -179,13 +198,16 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         uint32_t irq_num = input.args[0];
         krnl::RESULT res = krnl::RESULT_OK;
         if (irq_num >= 16) {
-            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
         } else {
             krnl::hal::i386_pic_unmask_irq(irq_num);
         }
         krnl::hal::syscall_prepare_return(frame, res);
         break;
     }
+    default:
+        krnl::hal::syscall_prepare_return(frame, krnl::RESULT_ERR_INVALID_SYSTEM_CALL);
+        break;
     }
 }
 
