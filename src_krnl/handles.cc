@@ -12,6 +12,9 @@
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
 #include <vector.hh>
+#include <kernel/msg.hh>
+
+static krnl::MSG msg("handles");
 
 struct HANDLE_SLOT {
     krnl::HANDLE_TYPE type;
@@ -101,7 +104,7 @@ void krnl::handle_free(krnl::HANDLE handle) {
     HANDLE_SLOT *slot = get_slot_by_handle(handle);
     if (slot == NULL) {
         leave_critical_section();
-        tb_printf("There is no such krnl::HANDLE %0lx", (long)handle);
+        msg("There is no such HANDLE %0lx", (long)handle);
         return;
     }
     slot->allocated = false;

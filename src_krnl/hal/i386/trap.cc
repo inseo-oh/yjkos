@@ -10,19 +10,22 @@
 #include <kernel/traps.hh>
 #include <stdint.h>
 #include <toolbox/base.hh>
+#include <kernel/msg.hh>
+
+static krnl::MSG msg("i386/trap");
 
 void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const *frame) {
-    tb_printf(
+    msg(
         "eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx\n",
         (unsigned long)frame->eax, (unsigned long)frame->ebx,
         (unsigned long)frame->ecx, (unsigned long)frame->edx,
         (unsigned long)frame->esi, (unsigned long)frame->edi);
-    tb_printf(
+    msg(
         "ebp=%08lx eip=%08lx efl=%08lx cs =%08lx ds =%08lx es =%08lx\n",
         (unsigned long)frame->ebp, (unsigned long)frame->eip,
         (unsigned long)frame->eflags, (unsigned long)frame->cs,
         (unsigned long)frame->ds, (unsigned long)frame->es);
-    tb_printf(
+    msg(
         "fs =%08lx gs =%08lx\n",
         (unsigned long)frame->fs, (unsigned long)frame->gs);
 }
@@ -30,7 +33,7 @@ void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const *frame) {
 /* Generic exception handler **************************************************/
 
 static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
-    tb_printf(
+    msg(
         "fatal exception %d occured (error code %0lx)\n",
         trap_num, (unsigned long)frame->err_code);
     krnl::hal::trap_dump_frame(frame);

@@ -5,10 +5,13 @@
  */
 #include "internal.hh"
 #include <kernel/hal.hh>
+#include <kernel/msg.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
 #include <stdint.h>
 #include <toolbox/base.hh>
+
+static krnl::MSG msg("i386/stktrace");
 
 struct FUNCTION_STACK_FRAME {
     uint32_t next;
@@ -16,7 +19,7 @@ struct FUNCTION_STACK_FRAME {
 };
 
 static void with_frame(uint32_t frame_addr) {
-    tb_printf("Stack Trace:\n");
+    msg("Stack Trace:");
     while (frame_addr != 0) {
         FUNCTION_STACK_FRAME volatile *frame_ptr = (FUNCTION_STACK_FRAME volatile *)frame_addr;
         krnl::PHYS_PTR phys_ptr = 0;
@@ -29,12 +32,12 @@ static void with_frame(uint32_t frame_addr) {
         const volatile FUNCTION_STACK_FRAME *src = static_cast<const volatile FUNCTION_STACK_FRAME *>(frame_ptr);
         frame.next = src->next;
         frame.eip = src->eip;
-        tb_printf("  %#10lx\n", (unsigned long)frame.eip);
+        msg("  %#10lx\n", (unsigned long)frame.eip);
         frame_addr = frame.next;
     }
 }
 void krnl::hal::stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const *frame) {
-    tb_printf("pc: %#lx\n", (unsigned long)frame->eip);
+    msg("pc: %#lx\n", (unsigned long)frame->eip);
     with_frame(frame->ebp);
 }
 void krnl::hal::stacktrace_for_current() {

@@ -2,6 +2,7 @@
 #include <kernel/heap.hh>
 #include <kernel/mem/pmm.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/msg.hh>
 #include <kernel/result.hh>
 #include <limits.h>
 #include <stddef.h>
@@ -10,8 +11,8 @@
 #include <toolbox/base.hh>
 #include <toolbox/heap.hh>
 
+static krnl::MSG msg("heap");
 static tb::HEAP s_heap;
-
 static uint8_t s_initial_heap[16 * 1024];
 static bool s_initialized = false;
 
@@ -62,7 +63,7 @@ krnl::RESULT krnl::heap_expand(void) {
     krnl::VMM_OBJECT *object;
     krnl::RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {
-        tb_printf("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);
+        msg("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);
         leave_critical_section();
         return res;
     }

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
+#include <kernel/mem/vmmflag.hh>
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/pmm.hh>
@@ -16,6 +17,9 @@
 #include <toolbox/base.hh>
 #include <toolbox/bitmap.hh>
 #include <toolbox/util.hh>
+#include <kernel/msg.hh>
+
+static krnl::MSG msg("vmm");
 
 static krnl::VMM_ADDRSPACE *s_kernel_addrspace;
 static krnl::VMM_ADDRSPACE *s_current_user_addrspace; /* Non-owning reference */
@@ -481,7 +485,7 @@ static void real_page_fault(krnl::hal::TRAP_FRAME *frame) {
     krnl::panic("fatal memory access fault");
 }
 static void page_not_present(krnl::hal::TRAP_FRAME *frame, bool was_write, void *ptr) {
-    tb_printf(
+    msg(
         "NON-PRESENT PAGE: attempted to %s on page at %#08lx\n",
         was_write ? "write" : "read",
         (unsigned long)ptr);
@@ -500,14 +504,14 @@ void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was
         return;
     }
     if (was_present) {
-        tb_printf("ACCESS VIOLATION: attempted to %s on page at %#08lx\n",
+        msg("ACCESS VIOLATION: attempted to %s on page at %#08lx\n",
                   was_write ? "write" : "read",
                   (unsigned long)ptr);
         real_page_fault(frame);
         return;
     }
     if (page_base == NULL) {
-        tb_printf("NULL DEREFERENCE: attempted to %s on page at %#08lx\n",
+        msg("NULL DEREFERENCE: attempted to %s on page at %#08lx\n",
                   was_write ? "write" : "read",
                   (unsigned long)ptr);
         real_page_fault(frame);

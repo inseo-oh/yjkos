@@ -9,6 +9,7 @@
 #include <kernel/hal.hh>
 #include <kernel/heap.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/msg.hh>
 #include <kernel/result.hh>
 #include <kernel/syscall.hh>
 #include <kernel/tasks/process.hh>
@@ -19,6 +20,8 @@
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 
+static krnl::MSG msg("kernel");
+
 extern "C" const unsigned char _binary_yjkos_sys_start[];
 extern "C" const unsigned char _binary_yjkos_sys_end[];
 
@@ -28,28 +31,35 @@ void _putchar(char character) {
 }
 
 void krnl::kmain(void) {
-    tb_printf("This kernel image has been built at %s %s.\n", __DATE__, __TIME__);
+    msg("This kernel image has been built at %s %s.", __DATE__, __TIME__);
+    msg("Expanding heap...");
     krnl::RESULT res = krnl::heap_expand();
     if (res != krnl::RESULT_OK) {
-        tb_printf("Warning: Unable to expand heap: ERROR %08lx", (long)res);
+        msg("Warning: Unable to expand heap: ERROR %08lx", (long)res);
     }
+    msg("Initializing syscalls...");
     krnl::syscall_init();
+    msg("Initializing initial process...");
     krnl::sched::init_initial_process();
 
+    msg("Starting init...");
     PROCESS *user_proc;
+    msg("> Creating init process...");
     res = krnl::process::create(&user_proc, true);
     tb_assert(res == krnl::RESULT_OK);
     long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
     void *entrypoint;
-    tb_printf("Loading initial user program (%ld bytes)...\n", program_len);
+    msg("> Loading init program (%ld bytes)...", program_len);
     res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     tb_assert(res == krnl::RESULT_OK);
+    msg("> Creating init thread...");
     THREAD *user_thrd;
     res = krnl::thread::create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
     tb_assert(res == krnl::RESULT_OK);
+    msg("> Launching init...");
     krnl::sched::queue(user_thrd);
 
-    tb_printf("Welcome to YJKernel\n");
+    tb_printf("\n\n");
     krnl::dsh::run();
 }
 
@@ -78,15 +88,11 @@ void krnl::halt_cpu(void) {
 
 /* krnl::panic() ********************************************************************/
 
-void krnl::panic(char const *msg) {
+void krnl::panic(char const *m) {
     krnl::hal::cpu_cli();
-    tb_printf("\n");
-    tb_printf("\n");
-    tb_printf("whoops - system krnl::panic!()ed\n");
-    tb_printf("> %s\n", msg);
+    msg("whoops - system krnl::panic!()ed");
+    msg("> %s\n", m);
     krnl::hal::stacktrace_for_current();
-    tb_printf("\n");
-    tb_printf("System halted. Please restart the system.\n");
-    tb_printf("\n");
+    msg("System halted. Please restart the system.");
     krnl::halt_cpu();
 }
