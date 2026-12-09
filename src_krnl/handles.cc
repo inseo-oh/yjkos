@@ -5,6 +5,7 @@
  */
 #include <kernel/hal.hh>
 #include <kernel/handles.hh>
+#include <kernel/msg.hh>
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -12,7 +13,6 @@
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
 #include <vector.hh>
-#include <kernel/msg.hh>
 
 static krnl::MSG msg("handles");
 

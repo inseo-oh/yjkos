@@ -17,7 +17,7 @@ namespace command {
 /** Runs the command prompt until the system is shut down or reset. */
 void run();
 
-}
+} // namespace command
 } // namespace u
 
 #endif

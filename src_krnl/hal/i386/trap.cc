@@ -7,10 +7,10 @@
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/msg.hh>
 #include <kernel/traps.hh>
 #include <stdint.h>
 #include <toolbox/base.hh>
-#include <kernel/msg.hh>
 
 static krnl::MSG msg("i386/trap");
 
