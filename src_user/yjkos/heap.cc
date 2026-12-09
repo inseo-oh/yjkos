@@ -19,6 +19,9 @@ static void init(void) {
     long tb_heap_size = 1024 * 1024 * 4; /* TODO: Get from kernel */
     void *alloc;
     krnl::RESULT res = u::syscall::vmm_alloc(&alloc, tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
+    if (res != krnl::RESULT_OK) {
+        tb_printf("heap: unable to allocate initial heap (%08lx: %s)\n", (unsigned long)res, krnl::strerror(res));
+    }
     tb_assert(res == krnl::RESULT_OK);
     tb::heap::add_mem(&s_heap, alloc, tb_heap_size);
     s_initialized = true;

@@ -144,19 +144,15 @@ void tb::heap::add_mem(tb::HEAP *self, void *mem, long mem_size) {
 
     words_len = tb::bitmap::needed_word_count(total_block_count);
     bitmap_size = words_len * sizeof(uint32_t);
-    /* Align the absolute address, since the supplied buffer may be unaligned. */
-    uintptr_t pool_data_addr = (uintptr_t)pool->data;
-    uintptr_t pool_start_addr = pool_data_addr + bitmap_size;
-    uintptr_t pool_alignment = TB_ALIGNOF(tb::MAX_ALIGN);
-    pool_start_addr = (pool_start_addr + pool_alignment - 1) & ~(pool_alignment - 1);
-    bitmap_size = pool_start_addr - pool_data_addr;
+    /* Don't forget to align! *************************************************/
+    bitmap_size += (TB_ALIGNOF(tb::MAX_ALIGN) - (bitmap_size % TB_ALIGNOF(tb::MAX_ALIGN)));
 
     long total_size = total_block_count * self->block_size;
     long max_pool_size = total_size - bitmap_size - sizeof(POOL_HEADER);
     pool_block_count = max_pool_size / self->block_size;
 
     /* Initialize the pool.****************************************************/
-    char *pool_start = (char *)pool_start_addr;
+    char *pool_start = ((char *)pool->data) + bitmap_size;
     tb_assert(((uintptr_t)pool_start % TB_ALIGNOF(tb::MAX_ALIGN)) == 0);
     pool->page_count = page_count;
     pool->block_bitmap.words_len = words_len;

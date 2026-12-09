@@ -70,7 +70,7 @@ void _putchar(char ch) {
 
 krnl::RESULT u::syscall::vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uint32_t result = syscall3(krnl::syscall::VMM_ALLOC_OBJECT, phys_base.addr, size, flags);
-    if (0xc0000000 <= result) {
+    if (result < 0x80000000 || 0xc0000000 <= result) {
         return static_cast<krnl::RESULT>(result);
     }
     *ptr_out = (void *)(uintptr_t)result;
@@ -78,7 +78,7 @@ krnl::RESULT u::syscall::vmm_alloc_object(void **ptr_out, krnl::PHYS_PTR phys_ba
 }
 krnl::RESULT u::syscall::vmm_alloc_object_at(void **ptr_out, void *virt_base, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uint32_t result = syscall4(krnl::syscall::VMM_ALLOC_OBJECT_AT, (uintptr_t)virt_base, phys_base.addr, size, flags);
-    if (0xc0000000 <= result) {
+    if (result < 0x80000000 || 0xc0000000 <= result) {
         return static_cast<krnl::RESULT>(result);
     }
     *ptr_out = (void *)(uintptr_t)result;
