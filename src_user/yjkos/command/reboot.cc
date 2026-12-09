@@ -4,6 +4,8 @@
  * See LICENSE for details.
  */
 #include "cmds.hh"
+#include "toolbox/base.hh"
+#include "toolbox/string.hh"
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -13,11 +15,23 @@ static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &ar
     (void)args;
     (void)arg_index;
     *param_out = NULL;
+    switch (arg_index) {
+    case 0:
+        static KEYWORD const help_keywords[] = {{"/?", "Shows help"}};
+        keyword_parameter(param_out, help_keywords);
+        break;
+    }
     return krnl::RESULT_OK;
 }
 
 static void execute(ARG_LIST const &args) {
     (void)args;
+
+    if (args.len() > 0 && tb::string::strcmp(args[0], "/?") == 0) {
+        tb_printf("This command reboots the computer\n");
+        return;
+    }
+
     const uint16_t KBC_DATA = 0x60;
     const uint16_t KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
 
