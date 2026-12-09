@@ -43,17 +43,10 @@ GDB_LOCAL_TARPATH      := $(DOWNLOAD_DIR)/$(GDB_TARFILE)
 GDB_SRC_DIR            := $(SRC_DIR)/gdb-$(GDB_VERSION)
 GDB_BUILD_DIR          := $(BUILD_DIR)/gdb
 
-GRUB_VERSION           := 2.06
-GRUB_TARFILE           := grub-$(GRUB_VERSION).tar.gz
-GRUB_LOCAL_TARPATH     := $(DOWNLOAD_DIR)/$(GRUB_TARFILE)
-GRUB_SRC_DIR           := $(SRC_DIR)/grub-$(GRUB_VERSION)
-GRUB_BUILD_DIR         := $(BUILD_DIR)/grub
-
 all: \
 	$(MARKERS)/binutils.install \
 	$(MARKERS)/gcc.install \
-	$(MARKERS)/gdb.install \
-	$(MARKERS)/grub.install
+	$(MARKERS)/gdb.install
 
 clean:
 	rm -rf $(PREFIX)
@@ -84,11 +77,6 @@ $(MARKERS)/gdb.download: | prepare
 	$(CURL) https://ftp.gnu.org/gnu/gdb/$(GDB_TARFILE) -o $(GDB_LOCAL_TARPATH)
 	$(TOUCH) $@
 
-$(MARKERS)/grub.download: | prepare
-	$(MKDIR) -p $(DOWNLOAD_DIR)
-	$(CURL) https://ftp.gnu.org/gnu/grub/$(GRUB_TARFILE) -o $(GRUB_LOCAL_TARPATH)
-	$(TOUCH) $@
-
 ################################################################################
 # Step 2. Extract
 ################################################################################
@@ -106,11 +94,6 @@ $(MARKERS)/gcc.extract: $(MARKERS)/gcc.download | prepare
 $(MARKERS)/gdb.extract: $(MARKERS)/gdb.download | prepare
 	cd $(SRC_DIR) && $(RM) -rf $(GDB_SRC_DIR) $(GDB_BUILD_DIR)
 	cd $(SRC_DIR) && $(TAR) -zxf $(GDB_LOCAL_TARPATH)
-	$(TOUCH) $@
-
-$(MARKERS)/grub.extract: $(MARKERS)/grub.download | prepare
-	cd $(SRC_DIR) && $(RM) -rf $(GRUB_SRC_DIR) $(GRUB_BUILD_DIR)
-	cd $(SRC_DIR) && $(TAR) -zxf $(GRUB_LOCAL_TARPATH)
 	$(TOUCH) $@
 
 ################################################################################
@@ -132,11 +115,6 @@ $(MARKERS)/gdb.configure: $(MARKERS)/gdb.extract | prepare
 	cd $(GDB_BUILD_DIR) && PATH=$(NEW_PATH) $(GDB_SRC_DIR)/configure --target=$(TARGET) --prefix="$(PREFIX)" --with-sysroot --disable-nls --disable-werror --with-expat
 	$(TOUCH) $@
 
-$(MARKERS)/grub.configure: $(MARKERS)/grub.extract $(MARKERS)/gcc.install $(MARKERS)/binutils.install | prepare
-	$(MKDIR) -p $(GRUB_BUILD_DIR)
-	cd $(GRUB_BUILD_DIR) && PATH=$(NEW_PATH) $(GRUB_SRC_DIR)/configure --disable-werror --target=$(TARGET) --prefix="$(PREFIX)"
-	$(TOUCH) $@
-
 ################################################################################
 # Step 4. Compile
 ################################################################################
@@ -153,10 +131,6 @@ $(MARKERS)/gdb.compile: $(MARKERS)/gdb.configure | prepare
 	cd $(GDB_BUILD_DIR) && PATH=$(NEW_PATH) $(MAKE) all-gdb MAKEINFO=true
 	$(TOUCH) $@
 
-$(MARKERS)/grub.compile: $(MARKERS)/grub.configure | prepare
-	cd $(GRUB_BUILD_DIR) && PATH=$(NEW_PATH) $(MAKE) all 
-	$(TOUCH) $@
-
 ################################################################################
 # Step 5. Install
 ################################################################################
@@ -171,8 +145,4 @@ $(MARKERS)/gcc.install: $(MARKERS)/gcc.compile | prepare
 
 $(MARKERS)/gdb.install: $(MARKERS)/gdb.compile | prepare
 	cd $(GDB_BUILD_DIR) && $(MAKE) install-gdb MAKEINFO=true
-	$(TOUCH) $@
-
-$(MARKERS)/grub.install: $(MARKERS)/grub.compile | prepare
-	cd $(GRUB_BUILD_DIR) && $(MAKE) install
 	$(TOUCH) $@

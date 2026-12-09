@@ -8,8 +8,6 @@ all: floppy fmt
 
 prepare:
 	@$(MAKE) -f support/tools/bldtool.mk ARCH=$(ARCH)
-	@mkdir -p $(BOOTROOT) $(BOOTROOT)/boot $(BOOTROOT)/boot/grub
-	@cp support/res/grub.cfg $(BOOTROOT)/boot/grub/
 	@./support/tools/genvers.sh > include/kernel/version.hh
 
 user-yjkos:
@@ -17,11 +15,6 @@ user-yjkos:
 
 kernel: prepare user-yjkos
 	@$(MAKE) -C src_krnl ARCH=$(ARCH) KDOOM=$(KDOOM)
-	@$(TOOLCHAIN_BINDIR)/grub-file --is-x86-multiboot $(BOOTROOT)/boot/yjkernel
-
-iso: prepare kernel
-	$(info [Target ISO]     $(ISO_NAME))
-	$(TOOLCHAIN_BINDIR)/grub-mkrescue -o $(ISO_NAME) $(BOOTROOT)
 
 floppy: prepare kernel
 	make -C src_boot ARCH=$(ARCH)
@@ -32,9 +25,6 @@ floppy: prepare kernel
 clean:
 	@$(MAKE) -C src_krnl ARCH=$(ARCH) clean
 	@rm -rf out
-
-run-cdrom: all
-	@support/tools/run.py
 
 run: floppy
 	qemu-system-i386 \

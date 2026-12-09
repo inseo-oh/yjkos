@@ -114,14 +114,6 @@ void i386_idt_load(void);
 /** Initializes the i386 memory-management unit. */
 void i386_mmu_init(void);
 
-/* hal_i386_multiboot *********************************************************/
-
-/**
- * Parses bootloader information and registers the available physical memory.
- * @param mb_info_addr Physical address of the Multiboot information structure.
- */
-void i386_multiboot_parse(krnl::PHYS_PTR mb_info_addr);
-
 /* hal_i386_pic ***************************************************************/
 
 /**

@@ -4,18 +4,6 @@
  * See LICENSE for details.
  */
 #include "../internal.hh"
-#include <multiboot.h>
-
-#define MB_MAGIC      MULTIBOOT_HEADER_MAGIC
-#define MB_FLAGS      (MULTIBOOT_PAGE_ALIGN | MULTIBOOT_MEMORY_INFO)
-#define MB_CHECKSUM   -(MB_MAGIC + MB_FLAGS)
-
-/* Multiboot header */
-.section .multiboot 
-.align MULTIBOOT_INFO_ALIGN
-.long MB_MAGIC
-.long MB_FLAGS
-.long MB_CHECKSUM
 
 /******************************************************************************/
 .section .text.init

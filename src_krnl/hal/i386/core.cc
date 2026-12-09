@@ -12,7 +12,6 @@
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
 #include <kernel/syscall.hh>
-#include <multiboot.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -55,7 +54,7 @@ static void run_constructors(void) {
 }
 }
 
-extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem_size, krnl::PHYS_PTR mb_info_addr) {
+extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_t conventional_mem_size) {
     run_constructors();
     krnl::hal::serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
@@ -74,36 +73,31 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
     msg("Initialize traps...");
     krnl::hal::i386_trap_init();
     msg("Add physical memory...");
-    if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
-        msg("> Using custom bootloader.");
-        uintptr_t conventional_memory_end = mb_info_addr.addr & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
-        uintptr_t kernel_paddr_end = (uintptr_t)krnl::hal::physical_addr_end;
-        if (conventional_memory_end > kernel_paddr_end) {
-            long page_count = (conventional_memory_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
-            msg("> Registering conventional memory: [%08lX, %08lX) (%ld pages)...",
-                (unsigned long)kernel_paddr_end, (unsigned long)conventional_memory_end, page_count);
-            krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
-            if (res != krnl::RESULT_OK) {
-                msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
-            }
+    uintptr_t conventional_memory_end = conventional_mem_size & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+    uintptr_t kernel_paddr_end = (uintptr_t)krnl::hal::physical_addr_end;
+    if (conventional_memory_end > kernel_paddr_end) {
+        long page_count = (conventional_memory_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
+        msg("> Registering conventional memory: [%08lX, %08lX) (%ld pages)...",
+            (unsigned long)kernel_paddr_end, (unsigned long)conventional_memory_end, page_count);
+        krnl::RESULT res = krnl::pmm::register_mem(krnl::PHYS_PTR(kernel_paddr_end), page_count);
+        if (res != krnl::RESULT_OK) {
+            msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
         }
+    }
 
-        uintptr_t high_mem_start = 0x100000;
-        uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
-        if (kernel_paddr_end < high_mem_start) {
-            kernel_paddr_end = high_mem_start;
+    uintptr_t high_mem_start = 0x100000;
+    uintptr_t high_mem_end = high_mem_start + extended_mem_size;
+    if (kernel_paddr_end < high_mem_start) {
+        kernel_paddr_end = high_mem_start;
+    }
+    if (high_mem_end > kernel_paddr_end) {
+        long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
+        msg("> Registering extended memory: [%08lX, %08lX) (%ld pages)...",
+            (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
+        krnl::RESULT res = krnl::pmm::register_mem(krnl::PHYS_PTR(kernel_paddr_end), page_count);
+        if (res != krnl::RESULT_OK) {
+            msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
         }
-        if (high_mem_end > kernel_paddr_end) {
-            long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
-            msg("> Registering extended memory: [%08lX, %08lX) (%ld pages)...",
-                (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
-            krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
-            if (res != krnl::RESULT_OK) {
-                msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
-            }
-        }
-    } else {
-        krnl::hal::i386_multiboot_parse(mb_info_addr);
     }
     msg("Initializing PIC...");
     krnl::hal::i386_pic_init();

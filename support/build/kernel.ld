@@ -9,7 +9,6 @@ SECTIONS
 
     .text.init : ALIGN(4096) {
         __init_text_begin__ = .;
-        *(.multiboot)
         *(.text.init)
         __init_text_end__ = .;
     }
