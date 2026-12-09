@@ -613,18 +613,32 @@ void krnl::vmm::page_fault(void *ptr, bool was_present, bool was_write, bool was
     long page_index = ((uintptr_t)page_base - (uintptr_t)uobject->object->base) / krnl::hal::mmu_page_size;
     // It is an uncommitted object =========================================
     tb_assert(is_page_uncommitted(uobject, page_index));
-    mark_page_committed(uobject, page_index);
-    long page_count = 1;
     krnl::PHYS_PTR phys_ptr = 0;
+    bool allocated_phys = false;
     if (!is_vmm_no_phys(uobject->object->phys_base)) {
         phys_ptr.addr = uobject->object->phys_base.addr + (page_index * krnl::hal::mmu_page_size);
     } else {
         krnl::ALLOCATED_PAGE_INFO alloc_info(krnl::PHYS_PTR(0), 0);
-        krnl::RESULT res = krnl::pmm::malloc(&alloc_info, page_count);
-        tb_assert(res == krnl::RESULT_OK); /* TODO: Run the OOM killer */
+        krnl::RESULT res = krnl::pmm::malloc(&alloc_info, 1);
+        if (res != krnl::RESULT_OK) {
+            msg("Out of memory: unable to commit page at %#08lx (%s)", (unsigned long)page_base, krnl::strerror(res));
+            real_page_fault(frame);
+            return;
+        }
         phys_ptr = alloc_info.base;
+        allocated_phys = true;
     };
-    krnl::hal::mmu_map(page_base, phys_ptr, 1, uobject->object->flags | (uobject->object->addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
+    krnl::RESULT res = krnl::hal::mmu_map(page_base, phys_ptr, 1, uobject->object->flags | (uobject->object->addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
+    if (res != krnl::RESULT_OK) {
+        if (allocated_phys) {
+            krnl::ALLOCATED_PAGE_INFO alloc_info(phys_ptr, 1);
+            krnl::pmm::free(&alloc_info);
+        }
+        msg("Unable to map page at %#08lx (%s)", (unsigned long)page_base, krnl::strerror(res));
+        real_page_fault(frame);
+        return;
+    }
+    mark_page_committed(uobject, page_index);
     bool has_uncommitted = has_uncommitted_pages(uobject);
     if (!has_uncommitted) {
         krnl::VMM_ADDRSPACE *addrspace = uobject->object->addrspace;
