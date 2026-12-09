@@ -65,18 +65,27 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t mb_magic_or_mem
     krnl::hal::i386_trap_init();
     if (mb_magic_or_mem_size != MULTIBOOT_BOOTLOADER_MAGIC) {
         tb_printf("Using custom bootloader.\n");
+        uintptr_t conventional_memory_end = mb_info_addr.addr & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+        uintptr_t kernel_paddr_end = (uintptr_t)krnl::hal::physical_addr_end;
+        if (conventional_memory_end > kernel_paddr_end) {
+            long page_count = (conventional_memory_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
+            tb_printf("Registering conventional memory: [%08lX, %08lX) (%ld pages)...\n",
+                      (unsigned long)kernel_paddr_end, (unsigned long)conventional_memory_end, page_count);
+            krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
+            tb_printf("Conventional memory registration %s.\n", res == krnl::RESULT_OK ? "complete" : "failed");
+        }
+
         uintptr_t high_mem_start = 0x100000;
         uintptr_t high_mem_end = high_mem_start + mb_magic_or_mem_size;
-        uintptr_t kernel_paddr_end = (uintptr_t)krnl::hal::physical_addr_end;
         if (kernel_paddr_end < high_mem_start) {
             kernel_paddr_end = high_mem_start;
         }
         if (high_mem_end > kernel_paddr_end) {
             long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
-            tb_printf("Registering physical memory: [%08lX, %08lX) (%ld pages)...\n",
+            tb_printf("Registering extended memory: [%08lX, %08lX) (%ld pages)...\n",
                       (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
             krnl::RESULT res = krnl::pmm::register_mem((krnl::PHYS_PTR){kernel_paddr_end}, page_count);
-            tb_printf("Physical memory registration %s.\n", res == krnl::RESULT_OK ? "complete" : "failed");
+            tb_printf("Extended memory registration %s.\n", res == krnl::RESULT_OK ? "complete" : "failed");
         }
     } else {
         krnl::hal::i386_multiboot_parse(mb_info_addr);

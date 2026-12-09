@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 /** Enters protected mode and jumps to the loaded kernel entry point. */
-extern "C" void enter_pm(uint32_t entrypoint, uint32_t memory_size) __attribute__((noreturn));
+extern "C" void enter_pm(uint32_t entrypoint, uint32_t memory_size, uint32_t conventional_memory_top) __attribute__((noreturn));
 
 /** Initializes the global descriptor table. */
 void gdt_init(void);

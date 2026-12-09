@@ -471,7 +471,7 @@ extern "C" void boot1_main(void) {
 
     /* Jump to 32-bit code ****************************************************/
     print("Enter 32-bit mode...\n");
-    enter_pm(entrypoint, mem_size);
+    enter_pm(entrypoint, mem_size, conventional_memory_top);
     while (1) {
     }
 }

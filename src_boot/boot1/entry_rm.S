@@ -63,6 +63,7 @@ enter_pm:
     cli
     movl 4(%esp), %edx  /* kernel entry point */
     movl 8(%esp), %ecx  /* memory size */
+    movl 12(%esp), %ebx /* conventional memory top */
     movl %cr0, %eax
     orl $1, %eax
     movl %eax, %cr0

@@ -29,5 +29,4 @@ boot1_pm_entry:
     popl %edx
 
     movl %ecx, %eax
-    xorl %ebx, %ebx
     jmp *%edx
