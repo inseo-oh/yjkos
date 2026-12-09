@@ -157,36 +157,37 @@ void krnl::vmm::load_from_addrspace(krnl::VMM_ADDRSPACE *addrspace) {
     s_current_user_addrspace = addrspace;
     leave_critical_section();
 }
-static void take_avail_object(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, krnl::VMM_OBJECT *object) {
+static krnl::RESULT take_avail_object(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, krnl::VMM_OBJECT *object) {
     krnl::VMM_OBJECT *new_obj = new (NOTHROW) krnl::VMM_OBJECT;
-    tb_assert(new_obj != NULL); /* TODO: Handle errors */
+    if (new_obj == NULL) {
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+    }
     *new_obj = *object;
     *out = new_obj;
     addrspace->avail_objects.remove_by_item(object);
+    return krnl::RESULT_OK;
 }
-static bool take_avail_object_with_min_size(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, long page_count) {
+static krnl::RESULT take_avail_object_with_min_size(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, long page_count) {
     tb_assert(0 < page_count);
     for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         krnl::VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
         long obj_page_count = tb::util::size_to_blocks(avail_obj->size, krnl::hal::mmu_page_size);
         if (page_count <= obj_page_count) {
-            take_avail_object(out, addrspace, avail_obj);
-            return true;
+            return take_avail_object(out, addrspace, avail_obj);
         }
     }
-    return false;
+    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
-static bool take_avail_object_including(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, uintptr_t start_addr, uintptr_t end_addr) {
+static krnl::RESULT take_avail_object_including(krnl::VMM_OBJECT **out, krnl::VMM_ADDRSPACE *addrspace, uintptr_t start_addr, uintptr_t end_addr) {
     for (long i = 0; i < addrspace->avail_objects.len(); i++) {
         krnl::VMM_OBJECT *avail_obj = &addrspace->avail_objects[i];
         uintptr_t obj_start_addr = (uintptr_t)avail_obj->base;
         uintptr_t obj_end_addr = (uintptr_t)avail_obj->base + avail_obj->size - 1;
         if ((obj_start_addr <= start_addr) && (start_addr <= obj_end_addr) && (obj_start_addr <= end_addr) && (end_addr <= obj_end_addr)) {
-            take_avail_object(out, addrspace, avail_obj);
-            return true;
+            return take_avail_object(out, addrspace, avail_obj);
         }
     }
-    return false;
+    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
 static krnl::RESULT add_avail_object(krnl::VMM_ADDRSPACE *addrspace, krnl::VMM_OBJECT *object) {
     uintptr_t new_start = (uintptr_t)object->base;
@@ -207,6 +208,15 @@ static krnl::RESULT add_avail_object(krnl::VMM_ADDRSPACE *addrspace, krnl::VMM_O
         }
     }
     return addrspace->avail_objects.insert(object, insert_pos);
+}
+static void remove_avail_object_at(krnl::VMM_ADDRSPACE *addrspace, void *base) {
+    for (long i = 0; i < addrspace->avail_objects.len(); i++) {
+        if (addrspace->avail_objects[i].base == base) {
+            addrspace->avail_objects.remove_by_index(i);
+            return;
+        }
+    }
+    tb_assert(!"available object was not found");
 }
 static krnl::UNCOMMITTED_OBJECT *find_object_in_uncommitted(krnl::VMM_ADDRSPACE *addrspace, uintptr_t addr) {
     uintptr_t page_base = tb::util::align_down(addr, krnl::hal::mmu_page_size);
@@ -284,7 +294,9 @@ krnl::RESULT krnl::vmm::alloc_object(krnl::VMM_OBJECT **object_out, krnl::VMM_AD
         tb_assert(phys_base.addr % krnl::hal::mmu_page_size == 0);
     }
     krnl::VMM_OBJECT *new_object = NULL;
+    krnl::VMM_OBJECT *old_object = NULL;
     krnl::UNCOMMITTED_OBJECT *uobject = NULL;
+    krnl::VMM_OBJECT orig_object_copy;
 
     res = create_object(&new_object, phys_base, addrspace, NULL, 0, flags);
     if (res != krnl::RESULT_OK) {
@@ -294,29 +306,51 @@ krnl::RESULT krnl::vmm::alloc_object(krnl::VMM_OBJECT **object_out, krnl::VMM_AD
     if (res != krnl::RESULT_OK) {
         goto out;
     }
-    krnl::VMM_OBJECT *old_object;
-    if (!take_avail_object_with_min_size(&old_object, addrspace, page_count)) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = take_avail_object_with_min_size(&old_object, addrspace, page_count);
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
+    orig_object_copy = *old_object;
     new_object->base = old_object->base;
     new_object->size = new_size;
     // Try to shrink the existing object.
     res = shrink_at_object_start(old_object, new_size);
-    if (res == krnl::RESULT_OK && old_object->size != 0) {
-        // If we can(and resulting size is non-zero), add it back to list (otherwise we drop this object).
+    if (res != krnl::RESULT_OK) {
+        *old_object = orig_object_copy;
         add_avail_object(addrspace, old_object);
+        goto out;
+    }
+    if (old_object->size != 0) {
+        // If we can(and resulting size is non-zero), add it back to list (otherwise we drop this object).
+        res = add_avail_object(addrspace, old_object);
+        if (res != krnl::RESULT_OK) {
+            *old_object = orig_object_copy;
+            add_avail_object(addrspace, old_object);
+            goto out;
+        }
     }
     res = addrspace->uncommitted_objects.push(uobject);
     if (res != krnl::RESULT_OK) {
+        if (old_object->size != 0) {
+            remove_avail_object_at(addrspace, old_object->base);
+        }
+        *old_object = orig_object_copy;
+        add_avail_object(addrspace, old_object);
         goto out;
     }
     res = addrspace->allocated_objects.push(new_object);
     if (res != krnl::RESULT_OK) {
+        addrspace->uncommitted_objects.pop();
+        if (old_object->size != 0) {
+            remove_avail_object_at(addrspace, old_object->base);
+        }
+        *old_object = orig_object_copy;
+        add_avail_object(addrspace, old_object);
         goto out;
     }
     res = krnl::RESULT_OK;
 out:
+    delete_object(old_object);
     if (res != krnl::RESULT_OK) {
         delete_object(new_object);
         delete_uncommited_object(uobject);
@@ -338,9 +372,13 @@ krnl::RESULT krnl::vmm::alloc_object_at(krnl::VMM_OBJECT **object_out, krnl::VMM
     tb_assert(tb::util::is_aligned((uintptr_t)virt_base, krnl::hal::mmu_page_size));
     uintptr_t end_addr = (uintptr_t)virt_base + new_size - 1;
     krnl::VMM_OBJECT *new_object = NULL, *r_object = NULL;
+    krnl::VMM_OBJECT *l_object = NULL;
     krnl::UNCOMMITTED_OBJECT *uobject = NULL;
+    krnl::VMM_OBJECT orig_object_copy;
     uintptr_t old_end = 0;
     uintptr_t old_start = 0;
+    bool has_left = false;
+    bool has_right = false;
 
     res = create_object(&new_object, phys_base, addrspace, NULL, 0, flags);
     if (res != krnl::RESULT_OK) {
@@ -354,44 +392,81 @@ krnl::RESULT krnl::vmm::alloc_object_at(krnl::VMM_OBJECT **object_out, krnl::VMM
     if (res != krnl::RESULT_OK) {
         goto out;
     }
-    krnl::VMM_OBJECT *l_object;
-    if (!take_avail_object_including(&l_object, addrspace, (uintptr_t)virt_base, end_addr)) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+    res = take_avail_object_including(&l_object, addrspace, (uintptr_t)virt_base, end_addr);
+    if (res != krnl::RESULT_OK) {
         goto out;
     }
-    old_end = (uintptr_t)l_object->base + l_object->size - 1;
-    old_start = (uintptr_t)l_object->base;
+    orig_object_copy = *l_object;
+    old_end = (uintptr_t)orig_object_copy.base + orig_object_copy.size - 1;
+    old_start = (uintptr_t)orig_object_copy.base;
     new_object->base = virt_base;
     new_object->size = new_size;
 
-    // Split into two objects
-    if (old_start < (uintptr_t)virt_base) {
-        long left_end = (uintptr_t)virt_base - 1;
-        res = set_object_end(l_object, (void *)left_end);
+    has_left = old_start < (uintptr_t)virt_base;
+    has_right = end_addr < old_end;
+    if (has_left) {
+        l_object->base = orig_object_copy.base;
+        res = set_object_end(l_object, (void *)((uintptr_t)virt_base - 1));
         tb_assert(res == krnl::RESULT_OK);
-        add_avail_object(addrspace, l_object);
     }
-    if (end_addr < old_end) {
-        long right_start = end_addr + 1;
-        r_object->base = (void *)right_start;
-        r_object->flags = l_object->flags;
+    if (has_left && has_right) {
+        r_object->base = (void *)(end_addr + 1);
+        r_object->flags = orig_object_copy.flags;
         res = set_object_end(r_object, (void *)old_end);
         tb_assert(res == krnl::RESULT_OK);
-        add_avail_object(addrspace, r_object);
+    } else if (has_right) {
+        l_object->base = (void *)(end_addr + 1);
+        res = set_object_end(l_object, (void *)old_end);
+        tb_assert(res == krnl::RESULT_OK);
+    }
+    if (has_left || has_right) {
+        res = add_avail_object(addrspace, l_object);
+        if (res != krnl::RESULT_OK) {
+            *l_object = orig_object_copy;
+            add_avail_object(addrspace, l_object);
+            goto out;
+        }
+    }
+    if (has_left && has_right) {
+        res = add_avail_object(addrspace, r_object);
+        if (res != krnl::RESULT_OK) {
+            remove_avail_object_at(addrspace, l_object->base);
+            *l_object = orig_object_copy;
+            add_avail_object(addrspace, l_object);
+            goto out;
+        }
     }
     res = addrspace->uncommitted_objects.push(uobject);
     if (res != krnl::RESULT_OK) {
+        if (has_left || has_right) {
+            remove_avail_object_at(addrspace, l_object->base);
+        }
+        if (has_left && has_right) {
+            remove_avail_object_at(addrspace, r_object->base);
+        }
+        *l_object = orig_object_copy;
+        add_avail_object(addrspace, l_object);
         goto out;
     }
     res = addrspace->allocated_objects.push(new_object);
     if (res != krnl::RESULT_OK) {
+        addrspace->uncommitted_objects.pop();
+        if (has_left || has_right) {
+            remove_avail_object_at(addrspace, l_object->base);
+        }
+        if (has_left && has_right) {
+            remove_avail_object_at(addrspace, r_object->base);
+        }
+        *l_object = orig_object_copy;
+        add_avail_object(addrspace, l_object);
         goto out;
     }
     res = krnl::RESULT_OK;
 out:
+    delete_object(l_object);
+    delete_object(r_object);
     if (res != krnl::RESULT_OK) {
         delete_object(new_object);
-        delete_object(r_object);
         delete_uncommited_object(uobject);
     } else {
         *object_out = new_object;
