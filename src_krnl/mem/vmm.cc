@@ -82,6 +82,9 @@ static krnl::RESULT create_uncommitted_object(krnl::UNCOMMITTED_OBJECT **object_
     return krnl::RESULT_OK;
 }
 static void delete_uncommited_object(krnl::UNCOMMITTED_OBJECT *object) {
+    if (object == NULL) {
+        return;
+    }
     delete[] object->bitmap.words;
     delete object;
 }
