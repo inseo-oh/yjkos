@@ -311,6 +311,25 @@ long krnl::pmm::get_total_mem_size(void) {
     leave_critical_section();
     return page_count * krnl::hal::mmu_page_size;
 }
+bool krnl::pmm::overlaps_registered_mem(krnl::PHYS_PTR base, long size) {
+    if (size <= 0 || (uintptr_t)(size - 1) > UINTPTR_MAX - base.addr) {
+        return true;
+    }
+    uintptr_t range_end = base.addr + (uintptr_t)size - 1;
+
+    enter_critical_section();
+    for (long i = 0; i < s_pools.len(); i++) {
+        PAGE_POOL const *pool = &s_pools[i];
+        uintptr_t pool_start = pool->base.addr;
+        uintptr_t pool_end = pool_start + ((uintptr_t)pool->page_count * krnl::hal::mmu_page_size) - 1;
+        if (base.addr <= pool_end && pool_start <= range_end) {
+            leave_critical_section();
+            return true;
+        }
+    }
+    leave_critical_section();
+    return false;
+}
 void krnl::pmm::show(void) {
     tb_printf("# Physical memory information\n");
     tb_printf("\n");

@@ -55,6 +55,14 @@ void free(ALLOCATED_PAGE_INFO const *alloc);
 /** @return Total size, in bytes, of physical memory registered with the allocator. */
 long get_total_mem_size(void);
 
+/**
+ * Checks whether a physical byte range overlaps memory managed by the allocator.
+ * @param base Page or byte address at the start of the range.
+ * @param size Range length in bytes. Non-positive ranges are treated as overlapping.
+ * @return Whether any byte in the range belongs to a registered memory pool.
+ */
+bool overlaps_registered_mem(krnl::PHYS_PTR base, long size);
+
 /** Displays physical memory pool information. */
 void show(void);
 

@@ -4,8 +4,10 @@
  * See LICENSE for details.
  */
 #include "hal/i386/internal.hh"
+#include "hal/i386/sections.hh"
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
+#include <kernel/mem/pmm.hh>
 #include <kernel/mem/vmm.hh>
 #include <kernel/mem/vmmflag.hh>
 #include <kernel/phys.hh>
@@ -24,12 +26,33 @@ static bool is_valid_vmm_alloc_args(uint32_t size, krnl::PHYS_PTR phys_base, uin
     long max_size = LONG_MAX - (krnl::hal::mmu_page_size - 1);
     uintptr_t rounded_size = ((uintptr_t)size + krnl::hal::mmu_page_size - 1) & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
     bool has_valid_phys_base = phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr || phys_base.addr % krnl::hal::mmu_page_size == 0;
-    bool phys_range_fits = phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr || (rounded_size != 0 && rounded_size - 1 <= UINTPTR_MAX - phys_base.addr);
+    bool phys_range_fits = phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr || (rounded_size != 0 && rounded_size <= UINTPTR_MAX - phys_base.addr);
     return size != 0 && size <= (uint32_t)max_size && has_valid_phys_base && phys_range_fits && (flags & ~valid_flags) == 0;
 }
 static bool vmm_addr_range_overflows(void *base, uint32_t size) {
     uintptr_t rounded_size = ((uintptr_t)size + krnl::hal::mmu_page_size - 1) & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
-    return rounded_size == 0 || rounded_size - 1 > UINTPTR_MAX - (uintptr_t)base;
+    return rounded_size == 0 || rounded_size > UINTPTR_MAX - (uintptr_t)base;
+}
+static bool is_allowed_user_phys_mapping(krnl::PHYS_PTR phys_base, uint32_t size) {
+    if (phys_base.addr == krnl::VMM_OBJECT_NO_PHYS.addr) {
+        return true;
+    }
+
+    uintptr_t rounded_size = ((uintptr_t)size + krnl::hal::mmu_page_size - 1) & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+    uintptr_t range_end = phys_base.addr + rounded_size;
+    uintptr_t kernel_start = (uintptr_t)krnl::hal::physical_addr_begin;
+    uintptr_t kernel_end = (uintptr_t)krnl::hal::physical_addr_end;
+    if (phys_base.addr < kernel_end && kernel_start < range_end) {
+        return false;
+    }
+    uintptr_t io_start = 0x000a0000;
+    uintptr_t io_end = 0x00100000;
+    if (phys_base.addr < 0x00100000) {
+        return io_start <= phys_base.addr && range_end <= io_end;
+    }
+
+    /* Other device apertures lie outside the RAM ranges owned by the PMM. */
+    return !krnl::pmm::overlaps_registered_mem(phys_base, (long)rounded_size);
 }
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
@@ -59,6 +82,8 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
             res = krnl::RESULT_ERR_INVALID_ARGUMENT;
         } else if (addrspace == NULL) {
             res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+        } else if (!is_allowed_user_phys_mapping(phys_base, size)) {
+            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
         } else {
             res = krnl::vmm::alloc_object(&object, addrspace, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         }
@@ -86,6 +111,8 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         if (!is_valid_vmm_alloc_args(size, phys_base, flags) || (uintptr_t)virt_base % krnl::hal::mmu_page_size != 0 || vmm_addr_range_overflows(virt_base, size)) {
             res = krnl::RESULT_ERR_INVALID_ARGUMENT;
         } else if (addrspace == NULL) {
+            res = krnl::RESULT_ERR_ACCESS_VIOLATION;
+        } else if (!is_allowed_user_phys_mapping(phys_base, size)) {
             res = krnl::RESULT_ERR_ACCESS_VIOLATION;
         } else {
             res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
