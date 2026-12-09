@@ -13,7 +13,7 @@ user-yjkos:
 	@$(MAKE) -C src_user/yjkos ARCH=$(ARCH)
 
 kernel: prepare user-yjkos
-	@$(MAKE) -C src_krnl ARCH=$(ARCH) KDOOM=$(KDOOM)
+	@$(MAKE) -C src_krnl ARCH=$(ARCH)
 
 floppy: prepare kernel
 	make -C src_boot ARCH=$(ARCH)

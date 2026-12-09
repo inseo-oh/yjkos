@@ -5,7 +5,6 @@ compile_commands.json
 customrootfs/*
 harddisk.img
 include/kernel/version.hh
-src_krnl/shell/kdoom/thirdparty/PureDOOM.h
 out/
 support/thirdparty/terminus-font-*/*.psf
 support/rootfsmount

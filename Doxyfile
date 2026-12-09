@@ -11,7 +11,6 @@ INPUT                  = README.md \
 FILE_PATTERNS           = *.hh *.h *.md
 RECURSIVE              = YES
 EXCLUDE                = src_krnl/thirdparty \
-                         src_krnl/shell/kdoom/thirdparty \
                          src_tbox/thirdparty \
                          include/kernel/version.hh
 EXCLUDE_PATTERNS       = */thirdparty/*
