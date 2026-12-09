@@ -3,7 +3,7 @@
 **/__pycache__
 compile_commands.json
 customrootfs/*
-harddisk.img
+*.img
 include/kernel/version.hh
 out/
 support/rootfsmount
