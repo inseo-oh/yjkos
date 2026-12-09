@@ -6,6 +6,5 @@ customrootfs/*
 harddisk.img
 include/kernel/version.hh
 out/
-support/thirdparty/terminus-font-*/*.psf
 support/rootfsmount
 toolchan
