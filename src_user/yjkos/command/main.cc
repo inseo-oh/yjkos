@@ -18,7 +18,7 @@
 #include <vector.hh>
 
 static COMMAND const *s_commands[] = {
-    &diagshell_reboot,
+    &cmd_reboot,
 };
 
 /******************************************************************************/
@@ -236,13 +236,28 @@ static krnl::RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
         while (*next == ' ') {
             next++;
         }
+        if (*next == 0 && res_tokens.len() > 0) {
+            break;
+        }
         char const *token_str = next;
         long token_len;
-        char *next_space = tb::string::strchr(next, ' ');
-        if (next_space == NULL) {
+        char *next_del;
+        if (res_tokens.len() == 0) {
+            next_del = const_cast<char *>(next);
+            while (*next_del != ' ' && *next_del != '/' && *next_del != '.' && *next_del != 0) {
+                next_del++;
+                continue;
+            }
+            if (*next_del == 0) {
+                next_del = NULL;
+            }
+        } else {
+            next_del = tb::string::strchr(next, ' ');
+        }
+        if (next_del == NULL) {
             token_len = tb::string::strlen(next);
         } else {
-            token_len = next_space - next;
+            token_len = next_del - next;
         }
         TOKEN token;
         token.str = token_str;
@@ -251,7 +266,7 @@ static krnl::RESULT command_tokens(tb::VECTOR<TOKEN> *tokens_out) {
         if (res != krnl::RESULT_OK) {
             goto out;
         }
-        next = next_space;
+        next = next_del;
     }
     res_tokens.move_to(tokens_out);
     res = krnl::RESULT_OK;

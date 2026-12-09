@@ -36,7 +36,7 @@ static void execute(ARG_LIST const &args) {
     u::syscall::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
 }
 
-COMMAND diagshell_reboot = {
+COMMAND cmd_reboot = {
     "reboot",
     "Reboots the system",
     parameter,

@@ -106,6 +106,6 @@ static inline krnl::RESULT keyword_parameter(COMPLETABLE_HEADER **compl_out, KEY
 }
 
 /** Diagnostic shell command that reboots the system. */
-extern COMMAND diagshell_reboot;
+extern COMMAND cmd_reboot;
 
 #endif
