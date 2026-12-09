@@ -3,7 +3,7 @@ OUTDIR           = out/$(ARCH)
 BOOTROOT         = $(OUTDIR)/bootroot
 TOOLCHAIN_BINDIR = toolchan/bin
 
-all: floppy fmt
+all: floppy
 
 prepare:
 	@$(MAKE) -f support/tools/bldtool.mk ARCH=$(ARCH)
