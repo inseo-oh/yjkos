@@ -41,7 +41,7 @@ run: floppy
 		-s \
 		-drive file=$(OUTDIR)/YJKOS_$(ARCH).img,format=raw,if=floppy \
 		-boot a \
-		-m 16M \
+		-m 1M \
 		-no-reboot \
 		-no-shutdown \
 		-nographic

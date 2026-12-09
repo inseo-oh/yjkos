@@ -19,7 +19,7 @@ Other than above, I usually write the code myself, because this is **my** OS, no
 ## System requirements
 
 - Intel 386 or later (only tested on 386DX, not 386SX)
-- 5MiB of RAM
+- 1MiB of RAM
 - Serial port(COM1)
 - VGA card
 - 3.5inch 1.44M floppy drive

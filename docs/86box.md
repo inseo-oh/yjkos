@@ -6,7 +6,7 @@ This describes 86Box config that this OS was tested on:
 - Machine: DataExpert EXP4349
 - CPU type: Intel i386DX
 - Frequency: 25 (MHz)
-- Memory: 5MiB
+- Memory: 1MiB
 
 ## Display
 
