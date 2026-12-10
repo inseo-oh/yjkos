@@ -1,7 +1,9 @@
-ARCH            ?= i386
-OUTDIR           = out/$(ARCH)
-BOOTROOT         = $(OUTDIR)/bootroot
-TOOLCHAIN_BINDIR = toolchan/bin
+ARCH              ?= i386
+OUTDIR            = out/$(ARCH)
+BOOTROOT          = $(OUTDIR)/bootroot
+HARDDISK          = $(OUTDIR)/harddisk.img
+HARDDISK_MTOOLSRC = $(OUTDIR)/harddisk.mtoolsrc
+TOOLCHAIN_BINDIR  = toolchan/bin
 
 all: floppy
 
@@ -25,10 +27,23 @@ clean:
 	@$(MAKE) -C src_krnl ARCH=$(ARCH) clean
 	@rm -rf out
 
-run: floppy
+$(HARDDISK_MTOOLSRC):
+	mkdir -p $(OUTDIR)
+	printf 'drive c:\n  file="%s"\n  partition=1\n' "$(abspath $(HARDDISK))" > $@
+
+$(HARDDISK): $(HARDDISK_MTOOLSRC)
+	rm -f $(HARDDISK)
+	truncate -s 16M $@
+	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mpartition -I c:
+	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mpartition -c -b 2048 c:
+	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mformat c:
+	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mcopy -s support/harddisk c:/
+
+run: floppy $(HARDDISK)
 	qemu-system-i386 \
 		-s \
 		-drive file=$(OUTDIR)/YJKOS_$(ARCH).img,format=raw,if=floppy \
+		-drive file=$(HARDDISK),format=raw,if=ide,index=0 \
 		-boot a \
 		-m 1M \
 		-no-reboot \

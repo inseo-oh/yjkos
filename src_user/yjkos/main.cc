@@ -4,6 +4,8 @@
  * See LICENSE for details.
  */
 #include "command/command.hh"
+#include "disk.hh"
+#include "diskata.hh"
 #include "kbd.hh"
 #include "ps2.hh"
 #include <stdint.h>
@@ -56,6 +58,8 @@ extern "C" void _start(void) {
     tb_printf("Starting YJK/OS...\n");
     u::term::flush();
     u::ps2::init();
+    u::diskata::init();
+    u::disk::discover_partitions();
     u::term::flush();
     u::command::run();
     while (1) {
