@@ -169,6 +169,13 @@ uint8_t io_in8(uint16_t port);
  */
 uint16_t io_in16(uint16_t port);
 /**
+ * Reads a sequence of 16-bit values from an I/O port.
+ * @param port Port number.
+ * @param buf Buffer to receive the values. It must hold `len` 16-bit values.
+ * @param len Number of 16-bit values to read.
+ */
+void io_in16_rep(uint16_t port, void *buf, size_t len);
+/**
  * Reads a 32-bit value from an I/O port.
  * @param port Port number.
  * @return Value read from the port.

@@ -141,6 +141,9 @@ uint8_t u::syscall::io_in8(uint16_t port) {
 uint16_t u::syscall::io_in16(uint16_t port) {
     return (uint16_t)syscall1(krnl::syscall::IO_IN16, port);
 }
+void u::syscall::io_in16_rep(uint16_t port, void *buf, size_t len) {
+    syscall3(krnl::syscall::IO_IN16_REP, port, (uintptr_t)buf, len);
+}
 uint32_t u::syscall::io_in32(uint16_t port) {
     return syscall1(krnl::syscall::IO_IN32, port);
 }

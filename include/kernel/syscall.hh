@@ -22,10 +22,11 @@ enum {
     IO_OUT32 = 0x06,            /**< Writes a 32-bit value to an I/O port. */
     IO_IN8 = 0x07,              /**< Reads an 8-bit value from an I/O port. */
     IO_IN16 = 0x08,             /**< Reads a 16-bit value from an I/O port. */
-    IO_IN32 = 0x09,             /**< Reads a 32-bit value from an I/O port. */
-    GET_TICKTIME = 0x0a,        /**< Reads the system time in milliseconds. */
-    PIC_POLL_IRQ = 0x0b,        /**< Returns and clears pending PIC IRQs selected by a bitmask. */
-    PIC_UNMASK_IRQ = 0x0c       /**< Unmasks a PIC IRQ line. */
+    IO_IN16_REP = 0x09,         /**< Reads a sequence of 16-bit values from an I/O port. */
+    IO_IN32 = 0x0a,             /**< Reads a 32-bit value from an I/O port. */
+    GET_TICKTIME = 0x0b,        /**< Reads the system time in milliseconds. */
+    PIC_POLL_IRQ = 0x0c,        /**< Returns and clears pending PIC IRQs selected by a bitmask. */
+    PIC_UNMASK_IRQ = 0x0d       /**< Unmasks a PIC IRQ line. */
 };
 
 } // namespace syscall

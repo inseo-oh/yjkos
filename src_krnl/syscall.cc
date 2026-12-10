@@ -192,6 +192,14 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     }
 
     /***************************************************************************
+     * krnl::syscall::IO_IN16_REP(port, buf, len)
+     ***************************************************************************/
+    case krnl::syscall::IO_IN16_REP: {
+        krnl::hal::io_in16_rep(input.args[0], (void *)input.args[1], input.args[2]);
+        break;
+    }
+
+    /***************************************************************************
      * krnl::syscall::IO_IN32(port, data)
      **************************************************************************/
     case krnl::syscall::IO_IN32: {
