@@ -66,7 +66,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
      * krnl::syscall::WRITE_CHAR(chr)
      **************************************************************************/
     case krnl::syscall::WRITE_CHAR:
-        tb_printf("%c", (char)input.args[0]);
+        tb_printf("\x1b[36m%c\x1b[0m", (char)input.args[0]);
         break;
 
     /***************************************************************************
