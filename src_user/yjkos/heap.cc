@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026, Oh Inseo
+ * SPDX-License-Identifier: BSD-2-Clause
+ * See LICENSE for details.
+ */
+
 #include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
 #include <limits.h>
