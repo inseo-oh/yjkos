@@ -10,7 +10,6 @@
 #include <stdint.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
-#include <toolbox/endian.hh>
 #include <toolbox/memory.hh>
 #include <toolbox/util.hh>
 #include <vector.hh>
@@ -95,8 +94,8 @@ struct mbr_entry {
 static void mbr_entry_at(struct mbr_entry *out, uint8_t const *ptr) {
     out->flags = ptr[0x0];
     out->partition_type = ptr[0x4];
-    out->start_lba = tb::u32le_at(&ptr[0x8]);
-    out->sector_count = tb::u32le_at(&ptr[0xc]);
+    out->start_lba = *((uint32_t *)&ptr[0x8]);
+    out->sector_count = *((uint32_t *)&ptr[0xc]);
 }
 
 /******************************************************************************/
