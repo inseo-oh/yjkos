@@ -8,6 +8,7 @@
 #ifndef VECTOR_H__
 #define VECTOR_H__
 #include <kernel/result.hh>
+#include <new.hh>
 #include <stddef.h>
 
 namespace tb {
@@ -69,12 +70,17 @@ struct VECTOR {
 
     /**
      * Transfers this vector's allocation and item count to another vector.
-     * @param another Destination vector, which must be a different, empty vector.
+     * Any allocation already owned by the destination is released first.
+     * @param another Destination vector.
      *
      * @note After the transfer, this vector is empty and `another` owns the
-     * allocation. Any allocation previously owned by `another` would be lost.
+     * allocation. Moving a vector to itself has no effect.
      */
     void move_to(VECTOR<T> *another) {
+        if (another == this) {
+            return;
+        }
+        ::operator delete[](another->inner.data);
         another->inner.data = this->inner.data;
         another->inner.len = this->inner.len;
         another->inner.capacity = this->inner.capacity;
