@@ -53,6 +53,7 @@ static BUS *s_buses[2];
 struct DISK : public u::disk::DISK {
     int8_t drive_id;
     BUS *bus;
+    bool supports_flush_cache;
 
     virtual krnl::RESULT write(void const *buf, u::disk::LBA block_addr, size_t block_count);
     virtual krnl::RESULT read(void *buf, u::disk::LBA block_addr, size_t block_count);
@@ -263,6 +264,7 @@ static krnl::RESULT init_controller(uint16_t io_base, uint16_t ctrl_base, uint8_
         disk->drive_id = drive;
         disk->block_size = 512;
         disk->bus = bus;
+        disk->supports_flush_cache = false;
         krnl::RESULT res = register_disk(disk);
         if (res != krnl::RESULT_OK) {
             drive_printf(bus, drive, "failed to initialize disk (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
@@ -429,6 +431,7 @@ struct IDENTIFY_RESULT {
     uint8_t serial[41];
     uint8_t firmware[9];
     uint8_t modelnum[41];
+    bool supports_flush_cache;
 };
 
 static krnl::RESULT identify_device(IDENTIFY_RESULT *out, DISK *disk) {
@@ -483,6 +486,7 @@ static krnl::RESULT identify_device(IDENTIFY_RESULT *out, DISK *disk) {
     extract_string_from_identify_data(out->serial, &buffer, 10, 19);
     extract_string_from_identify_data(out->firmware, &buffer, 23, 26);
     extract_string_from_identify_data(out->modelnum, &buffer, 27, 46);
+    out->supports_flush_cache = (buffer.data[83] & 0xc000) == 0x4000 && (buffer.data[83] & 0x1000) != 0;
     goto out;
 out:
     return res;
@@ -543,6 +547,10 @@ static krnl::RESULT try_write(DISK *disk, uint8_t const *src_buf, uint32_t lba, 
     res = wait_busy_clear(disk);
     if (res != krnl::RESULT_OK) {
         drive_printf(disk->bus, disk->drive_id, "failed to wait for write to finish\n");
+        goto out;
+    }
+    if (!disk->supports_flush_cache) {
+        res = krnl::RESULT_OK;
         goto out;
     }
     res = flush_cache(disk);
@@ -673,6 +681,7 @@ static krnl::RESULT register_disk(DISK *disk) {
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
+    disk->supports_flush_cache = result.supports_flush_cache;
     res = u::disk::register_disk(disk);
     if (res != krnl::RESULT_OK) {
         goto fail;
