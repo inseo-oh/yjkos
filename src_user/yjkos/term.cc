@@ -6,12 +6,10 @@
 #include <kernel/mem/vmm.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
-#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
-#include <toolbox/string.hh>
 #include <user/syscall.hh>
 #include <user/term.hh>
 
@@ -20,23 +18,6 @@ enum {
     SCREEN_HEIGHT = 25,
     SCREEN_MEMORY_SIZE = (SCREEN_WIDTH * SCREEN_HEIGHT * 2)
 };
-
-static krnl::RESULT push_char(char **str, char c) {
-    char *old_str = *str;
-    long old_strlen = tb::string::strlen(old_str);
-    char *new_str = new (NOTHROW) char[old_strlen + 2];
-    if (new_str == NULL) {
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
-    }
-    for (long i = 0; i <= old_strlen; i++) {
-        new_str[i] = old_str[i];
-    }
-    delete[] old_str;
-    new_str[old_strlen] = c;
-    new_str[old_strlen + 1] = 0;
-    *str = new_str;
-    return krnl::RESULT_OK;
-}
 
 enum COLOR {
     BLACK,
@@ -60,20 +41,19 @@ enum COLOR {
 static uint8_t volatile *s_screen_memory;
 static long s_cursor;
 static long s_flush_start_cursor;
-static char *s_text_buf;
+static char s_text_buf[SCREEN_WIDTH * SCREEN_HEIGHT];
+static long s_text_buf_length;
 static bool s_was_auto_newline;
 static COLOR s_text_color;
 static COLOR s_background_color;
 
 static krnl::RESULT push_text_buf_char(char c) {
-    krnl::RESULT res = push_char(&s_text_buf, c);
-    return res;
+    tb_assert(s_text_buf_length < SCREEN_WIDTH * SCREEN_HEIGHT);
+    s_text_buf[s_text_buf_length++] = c;
+    return krnl::RESULT_OK;
 }
 static void reset_text_buf(void) {
-    delete[] s_text_buf;
-    s_text_buf = new (NOTHROW) char[1];
-    tb_assert(s_text_buf != NULL);
-    s_text_buf[0] = '\0';
+    s_text_buf_length = 0;
 }
 
 static uint8_t attr_byte(void) {
@@ -88,7 +68,7 @@ static void set_char_byte(long offset, uint8_t value) {
     s_screen_memory[offset] = value;
 }
 static void do_flush(void) {
-    long flush_len = tb::string::strlen(s_text_buf);
+    long flush_len = s_text_buf_length;
     long flush_end_cursor = s_flush_start_cursor + flush_len;
     tb_assert(flush_end_cursor == s_cursor);
     tb_assert(flush_end_cursor <= SCREEN_WIDTH * SCREEN_HEIGHT);
