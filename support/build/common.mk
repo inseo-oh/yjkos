@@ -65,6 +65,7 @@ cleandep:
 
 prepare:
 	@mkdir -p $(OBJDIRS)
+	@mkdir -p $(dir $(TARGET_NOSTRIP))
 
 $(OBJDIR)/%.o: %.c
 	$(info [Target C]       $@)
