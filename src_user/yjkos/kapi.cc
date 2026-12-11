@@ -11,7 +11,6 @@
 #include <stdint.h>
 #include <user/syscall.hh>
 #include <user/system.hh>
-#include <user/term.hh>
 
 enum { SYSCALL_TRAP_NUMBER = 0xa1 };
 
@@ -55,13 +54,8 @@ krnl::RESULT u::syscall::pic_unmask_irq(uint32_t irq_num) {
  * Printing
  ******************************************************************************/
 
-/* for tb_printf */
-void _putchar(char ch) {
-    syscall1(krnl::syscall::WRITE_CHAR, ch);
-
-    /* Ad-hoc */
-    char str[2] = {ch, 0};
-    u::term::write(str);
+void u::syscall::console_write_chars(uint32_t packed_chars, uint32_t count) {
+    syscall2(krnl::syscall::WRITE_CHARS, packed_chars, count);
 }
 
 /*******************************************************************************

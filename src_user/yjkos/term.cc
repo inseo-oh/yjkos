@@ -43,6 +43,8 @@ static long s_cursor;
 static long s_flush_start_cursor;
 static char s_text_buf[SCREEN_WIDTH * SCREEN_HEIGHT];
 static long s_text_buf_length;
+static uint32_t s_console_chars;
+static uint32_t s_console_char_count;
 static bool s_was_auto_newline;
 static COLOR s_text_color;
 static COLOR s_background_color;
@@ -54,6 +56,14 @@ static krnl::RESULT push_text_buf_char(char c) {
 }
 static void reset_text_buf(void) {
     s_text_buf_length = 0;
+}
+static void flush_console_output(void) {
+    if (s_console_char_count == 0) {
+        return;
+    }
+    u::syscall::console_write_chars(s_console_chars, s_console_char_count);
+    s_console_chars = 0;
+    s_console_char_count = 0;
 }
 
 static uint8_t attr_byte(void) {
@@ -176,6 +186,7 @@ static void write_char(char c) {
     s_was_auto_newline = auto_newline;
 }
 void u::term::flush(void) {
+    flush_console_output();
     if (s_screen_memory == NULL) {
         return;
     }
@@ -201,4 +212,16 @@ void u::term::write(char const *str) {
     for (char const *next_chr = str; *next_chr != 0; next_chr++) {
         write_char(*next_chr);
     }
+}
+
+/* for tb_printf */
+void _putchar(char ch) {
+    s_console_chars |= (uint32_t)(uint8_t)ch << (s_console_char_count * 8);
+    s_console_char_count++;
+    if (s_console_char_count == 4 || ch == '\n') {
+        flush_console_output();
+    }
+
+    char str[2] = {ch, 0};
+    u::term::write(str);
 }

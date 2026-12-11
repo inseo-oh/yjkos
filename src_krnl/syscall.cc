@@ -70,6 +70,23 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         break;
 
     /***************************************************************************
+     * krnl::syscall::WRITE_CHARS(packed_chars, count)
+     **************************************************************************/
+    case krnl::syscall::WRITE_CHARS: {
+        uint32_t packed_chars = input.args[0];
+        uint32_t count = input.args[1];
+        if (count > 4) {
+            count = 4;
+        }
+        tb_printf("\x1b[36m");
+        for (uint32_t i = 0; i < count; i++) {
+            krnl::hal::console_write((char)(packed_chars >> (i * 8)));
+        }
+        tb_printf("\x1b[0m");
+        break;
+    }
+
+    /***************************************************************************
      * <krnl::RESULT(on fail) or ptr> = krnl::syscall::VMM_ALLOC_OBJECT(phys_base, size, flags)
      **************************************************************************/
     case krnl::syscall::VMM_ALLOC_OBJECT: {

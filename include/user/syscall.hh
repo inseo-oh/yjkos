@@ -15,6 +15,13 @@ namespace u {
 namespace syscall {
 
 /**
+ * Writes up to four packed characters to the serial console.
+ * @param packed_chars Characters packed into bytes, with the first character in the low byte.
+ * @param count Number of characters to write. Values above four are treated as four.
+ */
+void console_write_chars(uint32_t packed_chars, uint32_t count);
+
+/**
  * Reads the system time since boot in milliseconds.
  * The syscall currently returns only the low 32 bits of the kernel's 64-bit
  * tick count, so the value wraps after 2^32 milliseconds.
