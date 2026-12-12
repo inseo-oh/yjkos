@@ -28,13 +28,17 @@ static u::fs::FS *s_mounted_fs_list['z' - 'a' + 1];
 static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_items_out, char const *path) {
     krnl::RESULT res;
     tb::VECTOR<char *> parsed_comps;
+    char *comp = NULL;
+    u::fs::FS *mounted_fs = NULL;
     char drive_letter = 'A'; /* TODO: Default to the current working directory's drive. */
-    char const *path_src = path;
-    bool has_drive_prefix = (('a' <= path[0] && path[0] <= 'z') || ('A' <= path[0] && path[0] <= 'Z')) && path[1] == ':';
+    char const *path_src;
+    bool has_drive_prefix;
     if (path == NULL || fs_out == NULL || path_items_out == NULL) {
         res = krnl::RESULT_ERR_INVALID_ARGUMENT;
         goto out;
     }
+    path_src = path;
+    has_drive_prefix = (('a' <= path[0] && path[0] <= 'z') || ('A' <= path[0] && path[0] <= 'Z')) && path[1] == ':';
     if (has_drive_prefix) {
         drive_letter = path[0];
         if ('a' <= drive_letter && drive_letter <= 'z') {
@@ -66,7 +70,7 @@ static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_it
             continue;
         }
 
-        char *comp = new (NOTHROW) char[comp_size + 1];
+        comp = new (NOTHROW) char[comp_size + 1];
         if (comp == NULL) {
             res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
             goto out;
@@ -77,28 +81,30 @@ static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_it
         comp[comp_size] = 0;
         res = parsed_comps.push(&comp);
         if (res != krnl::RESULT_OK) {
-            delete[] comp;
             goto out;
         }
+        comp = NULL;
     }
-    free_path_items(path_items_out);
-    parsed_comps.move_to(path_items_out);
     if (s_mounted_fs_list[drive_letter - 'A'] == NULL) {
         u::disk::PARTITION *part;
         res = u::disk::get_partition(drive_letter, &part);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
-        u::fs::FS *fs = NULL;
-        krnl::RESULT res = u::fat::mount(&fs, *part);
+        res = u::fat::mount(&mounted_fs, *part);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
-        s_mounted_fs_list[drive_letter - 'A'] = fs;
+        s_mounted_fs_list[drive_letter - 'A'] = mounted_fs;
+        mounted_fs = NULL;
     }
     *fs_out = s_mounted_fs_list[drive_letter - 'A'];
+    free_path_items(path_items_out);
+    parsed_comps.move_to(path_items_out);
     res = krnl::RESULT_OK;
 out:
+    delete[] comp;
+    delete mounted_fs;
     free_path_items(&parsed_comps);
     return res;
 }
@@ -108,26 +114,22 @@ krnl::RESULT open_file(u::fs::OPENED_FILE **out, char const *path) {
     tb::VECTOR<char *> path_items;
     krnl::RESULT res = process_path(&fs, &path_items, path);
     if (res != krnl::RESULT_OK) {
-        return res;
+        goto out;
     }
     res = fs->open_file(out, path_items);
-    if (res != krnl::RESULT_OK) {
-        return res;
-    }
+out:
     free_path_items(&path_items);
-    return krnl::RESULT_OK;
+    return res;
 }
 krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path) {
     u::fs::FS *fs;
     tb::VECTOR<char *> path_items;
     krnl::RESULT res = process_path(&fs, &path_items, path);
     if (res != krnl::RESULT_OK) {
-        return res;
+        goto out;
     }
     res = fs->read_dir(out, path_items);
-    if (res != krnl::RESULT_OK) {
-        return res;
-    }
+out:
     free_path_items(&path_items);
-    return krnl::RESULT_OK;
+    return res;
 }

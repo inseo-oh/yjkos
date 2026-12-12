@@ -137,9 +137,15 @@ static void format_short_name(char *out, char const *name) {
 struct FS : u::fs::FS {
     FAT16_HEADER header;
     u::disk::PARTITION &partition;
+    uint32_t total_sectors;
+    uint32_t root_dir_sector;
+    uint32_t root_dir_sectors;
+    uint32_t first_data_sector;
+    uint32_t cluster_count;
     uint16_t *fat_buf;
 
-    FS(u::disk::PARTITION &partition) : partition(partition), fat_buf(NULL) {}
+    FS(u::disk::PARTITION &partition)
+        : partition(partition), total_sectors(0), root_dir_sector(0), root_dir_sectors(0), first_data_sector(0), cluster_count(0), fat_buf(NULL) {}
     ~FS() {
         delete[] this->fat_buf;
     }
@@ -149,19 +155,15 @@ struct FS : u::fs::FS {
 
 static krnl::RESULT read_root_dir(FS &fs, tb::VECTOR<DIRENT> *out) {
     krnl::RESULT res;
-    u::disk::LBA root_dir_lba = fs.header.bpb.reserved_sectors + fs.header.bpb.fat_count * fs.header.bpb.sectors_per_fat;
-    long root_dir_size = fs.header.bpb.root_directory_entries * sizeof(DIRENT);
+    long entries_per_sector = fs.header.bpb.bytes_per_sector / sizeof(DIRENT);
+    long allocated_entries = fs.root_dir_sectors * entries_per_sector;
     DIRENT *dirent_buf = NULL;
-    if (fs.header.bpb.bytes_per_sector == 0 || fs.header.bpb.bytes_per_sector != fs.partition.disk->block_size || root_dir_size % fs.header.bpb.bytes_per_sector != 0) {
-        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
-        goto out;
-    }
-    dirent_buf = new (NOTHROW) DIRENT[fs.header.bpb.root_directory_entries];
+    dirent_buf = new (NOTHROW) DIRENT[allocated_entries];
     if (dirent_buf == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    res = fs.partition.read_exact(dirent_buf, root_dir_lba, root_dir_size / fs.header.bpb.bytes_per_sector);
+    res = fs.partition.read_exact(dirent_buf, fs.root_dir_sector, fs.root_dir_sectors);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
@@ -177,6 +179,10 @@ out:
 static long bytes_per_cluster(FS &fs) {
     return fs.header.bpb.sectors_per_cluster * fs.header.bpb.bytes_per_sector;
 }
+static bool is_valid_cluster(FS &fs, long cluster) {
+    return cluster >= 2 && (uint32_t)(cluster - 2) < fs.cluster_count;
+}
+
 static void fat_offset_for_cluster(u::disk::LBA *lba_out, long *offset_out, FS &fs, long cluster) {
     u::disk::LBA first_fat_lba = fs.header.bpb.reserved_sectors;
     long sector_size = fs.header.bpb.bytes_per_sector;
@@ -188,10 +194,14 @@ static void fat_offset_for_cluster(u::disk::LBA *lba_out, long *offset_out, FS &
 }
 /** Next cluster number is written back through `cluster`, or 0 if none found. */
 static krnl::RESULT read_cluster(FS &fs, void *buf, long *cluster) {
+    if (buf == NULL || cluster == NULL || !is_valid_cluster(fs, *cluster)) {
+        return krnl::RESULT_ERR_IO;
+    }
     long cluster_in = *cluster;
-    long root_dir_sectors = (fs.header.bpb.root_directory_entries * sizeof(DIRENT)) / fs.header.bpb.bytes_per_sector;
-    u::disk::LBA first_data_lba = fs.header.bpb.reserved_sectors + (fs.header.bpb.fat_count * fs.header.bpb.sectors_per_fat) + root_dir_sectors;
-    u::disk::LBA cluster_lba = first_data_lba + ((cluster_in - 2) * fs.header.bpb.sectors_per_cluster);
+    u::disk::LBA cluster_lba = fs.first_data_sector + ((cluster_in - 2) * fs.header.bpb.sectors_per_cluster);
+    if (cluster_lba + fs.header.bpb.sectors_per_cluster > fs.total_sectors || cluster_lba + fs.header.bpb.sectors_per_cluster > fs.partition.block_count) {
+        return krnl::RESULT_ERR_IO;
+    }
     krnl::RESULT res = fs.partition.read_exact(buf, cluster_lba, fs.header.bpb.sectors_per_cluster);
     if (res != krnl::RESULT_OK) {
         return res;
@@ -200,6 +210,9 @@ static krnl::RESULT read_cluster(FS &fs, void *buf, long *cluster) {
     u::disk::LBA fat_lba;
     long fat_offset;
     fat_offset_for_cluster(&fat_lba, &fat_offset, fs, cluster_in);
+    if (fat_lba >= fs.header.bpb.reserved_sectors + fs.header.bpb.sectors_per_fat) {
+        return krnl::RESULT_ERR_IO;
+    }
     if (fs.fat_buf == NULL) {
         fs.fat_buf = new (NOTHROW) uint16_t[fs.header.bpb.bytes_per_sector / sizeof(uint16_t)];
         if (fs.fat_buf == NULL) {
@@ -211,8 +224,8 @@ static krnl::RESULT read_cluster(FS &fs, void *buf, long *cluster) {
         return res;
     }
     uint16_t fat_v = fs.fat_buf[fat_offset / sizeof(uint16_t)];
-    if (fat_v == 0xfff7) {
-        /* Bad cluster */
+    if (fat_v == 0xfff7 || fat_v == 0 || fat_v == 1 || (0xfff0 <= fat_v && fat_v <= 0xfff6) || (fat_v < 0xfff0 && !is_valid_cluster(fs, fat_v))) {
+        /* Bad, free, reserved, or out-of-range next cluster. */
         return krnl::RESULT_ERR_IO;
     } else if (0xfff8 <= fat_v) {
         *cluster = 0;
@@ -226,12 +239,34 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
     tb::VECTOR<DIRENT> entries;
     long cluster = dirent.cluster_number_low; /* TODO: Also read cluster_number_high in FAT32 */
     long dirent_per_cluster = bytes_per_cluster(fs) / sizeof(DIRENT);
-    DIRENT *dirent_buf = new (NOTHROW) DIRENT[dirent_per_cluster];
+    uint32_t visited_bytes = (fs.cluster_count + 7) / 8;
+    DIRENT *dirent_buf = NULL;
+    uint8_t *visited_clusters = NULL;
+    if (!is_valid_cluster(fs, cluster) || dirent_per_cluster == 0) {
+        res = krnl::RESULT_ERR_IO;
+        goto out;
+    }
+    dirent_buf = new (NOTHROW) DIRENT[dirent_per_cluster];
     if (dirent_buf == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
+    visited_clusters = new (NOTHROW) uint8_t[visited_bytes];
+    if (visited_clusters == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        goto out;
+    }
+    for (uint32_t i = 0; i < visited_bytes; i++) {
+        visited_clusters[i] = 0;
+    }
     while (cluster != 0) {
+        uint32_t cluster_index = (uint32_t)(cluster - 2);
+        uint8_t cluster_mask = (uint8_t)(1u << (cluster_index % 8));
+        if ((visited_clusters[cluster_index / 8] & cluster_mask) != 0) {
+            res = krnl::RESULT_ERR_IO;
+            goto out;
+        }
+        visited_clusters[cluster_index / 8] |= cluster_mask;
         res = read_cluster(fs, dirent_buf, &cluster);
         if (res != krnl::RESULT_OK) {
             goto out;
@@ -247,6 +282,7 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
     res = krnl::RESULT_OK;
 out:
     delete[] dirent_buf;
+    delete[] visited_clusters;
     return res;
 }
 static krnl::RESULT locate_dirent(DIRENT *out, FS &fs, tb::VECTOR<char *> const &path_items) {
@@ -292,12 +328,14 @@ struct OPENED_FILE : u::fs::OPENED_FILE {
     long offset_in_cluster;
     uint32_t file_offset;
     uint8_t *cluster_buf;
+    uint8_t *visited_clusters;
 
     OPENED_FILE(FS &fs, DIRENT const &ent)
         : fs(fs), ent(ent), cluster(ent.cluster_number_low), last_cluster(-1),
-          offset_in_cluster(0), file_offset(0), cluster_buf(NULL) {}
+          offset_in_cluster(0), file_offset(0), cluster_buf(NULL), visited_clusters(NULL) {}
     ~OPENED_FILE() {
         delete[] this->cluster_buf;
+        delete[] this->visited_clusters;
     }
     krnl::RESULT read(void *buf, long *size);
 };
@@ -326,6 +364,27 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
     uint8_t *dest = static_cast<uint8_t *>(buf);
     while (read_size < read_limit) {
         if (this->last_cluster != this->cluster) {
+            if (!is_valid_cluster(this->fs, this->cluster)) {
+                *size = read_size;
+                return krnl::RESULT_ERR_IO;
+            }
+            if (this->visited_clusters == NULL) {
+                uint32_t visited_bytes = (this->fs.cluster_count + 7) / 8;
+                this->visited_clusters = new (NOTHROW) uint8_t[visited_bytes];
+                if (this->visited_clusters == NULL) {
+                    *size = read_size;
+                    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+                }
+                for (uint32_t i = 0; i < visited_bytes; i++) {
+                    this->visited_clusters[i] = 0;
+                }
+            }
+            uint32_t cluster_index = (uint32_t)(this->cluster - 2);
+            uint8_t cluster_mask = (uint8_t)(1u << (cluster_index % 8));
+            if ((this->visited_clusters[cluster_index / 8] & cluster_mask) != 0) {
+                *size = read_size;
+                return krnl::RESULT_ERR_IO;
+            }
             if (this->cluster_buf == NULL) {
                 this->cluster_buf = new (NOTHROW) uint8_t[bytes_per_cluster];
                 if (this->cluster_buf == NULL) {
@@ -339,6 +398,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 *size = read_size;
                 return res;
             }
+            this->visited_clusters[cluster_index / 8] |= cluster_mask;
             this->last_cluster = this->cluster;
             this->next_cluster = cluster;
         }
@@ -353,6 +413,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
         this->offset_in_cluster += bytes_to_read;
         if (this->offset_in_cluster == bytes_per_cluster) {
             this->cluster = this->next_cluster;
+            this->last_cluster = -1;
             this->offset_in_cluster = 0;
         }
     }
@@ -375,31 +436,34 @@ krnl::RESULT FS::open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &p
     return krnl::RESULT_OK;
 }
 krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) {
-    if (out == NULL) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
-    }
+    krnl::RESULT res;
     DIRENT dirent;
     tb::VECTOR<DIRENT> dirents;
-    krnl::RESULT res;
+    tb::VECTOR<u::fs::DIRENT *> res_dirents;
+    u::fs::DIRENT *entry = NULL;
+    if (out == NULL) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
     if (path_items.len() != 0) {
         res = locate_dirent(&dirent, *this, path_items);
         if (res != krnl::RESULT_OK) {
-            return res;
+            goto out;
         }
         if ((dirent.attributes & 0x10) == 0) {
-            return krnl::RESULT_ERR_INVALID_ARGUMENT;
+            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            goto out;
         }
         res = ::read_dir(*this, &dirents, dirent);
         if (res != krnl::RESULT_OK) {
-            return res;
+            goto out;
         }
     } else {
         res = ::read_root_dir(*this, &dirents);
         if (res != krnl::RESULT_OK) {
-            return res;
+            goto out;
         }
     }
-    tb::VECTOR<u::fs::DIRENT *> res_dirents;
     for (long i = 0; i < dirents.len(); i++) {
         DIRENT const &raw_dirent = dirents[i];
         if ((uint8_t)raw_dirent.file_name[0] == 0x00) {
@@ -413,7 +477,6 @@ krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> c
         if (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'))) {
             continue;
         }
-        u::fs::DIRENT *entry = NULL;
         res = u::fs::DIRENT::create(
             &entry,
             name,
@@ -425,35 +488,89 @@ krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> c
             raw_dirent.last_modified_date,
             raw_dirent.size_in_bytes);
         if (res != krnl::RESULT_OK) {
-            u::fs::free_dirents(&res_dirents);
-            return res;
+            goto out;
         }
         res = res_dirents.push(&entry);
         if (res != krnl::RESULT_OK) {
-            delete entry;
-            u::fs::free_dirents(&res_dirents);
-            return res;
+            goto out;
         }
+        entry = NULL;
     }
     u::fs::free_dirents(out);
     res_dirents.move_to(out);
+    res = krnl::RESULT_OK;
+out:
+    delete entry;
+    u::fs::free_dirents(&res_dirents);
+    return res;
+}
+
+static bool is_power_of_two(uint32_t value) {
+    return value != 0 && (value & (value - 1)) == 0;
+}
+
+static krnl::RESULT validate_volume(FS &fs) {
+    BPB const &bpb = fs.header.bpb;
+    if (fs.header.ebpb.boot_signature != 0xaa55 || bpb.bytes_per_sector != fs.partition.disk->block_size || bpb.bytes_per_sector < sizeof(DIRENT) || bpb.bytes_per_sector % sizeof(DIRENT) != 0 || !is_power_of_two(bpb.sectors_per_cluster) || bpb.sectors_per_cluster > 128 || bpb.reserved_sectors == 0 || bpb.fat_count == 0 || bpb.sectors_per_fat == 0 || bpb.root_directory_entries == 0) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+
+    uint32_t total_sectors = bpb.total_sector_count != 0 ? bpb.total_sector_count : bpb.large_sector_count;
+    if (total_sectors == 0 || total_sectors > fs.partition.block_count) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+
+    uint64_t root_dir_bytes = (uint64_t)bpb.root_directory_entries * sizeof(DIRENT);
+    uint64_t root_dir_sectors = (root_dir_bytes + bpb.bytes_per_sector - 1) / bpb.bytes_per_sector;
+    uint64_t root_dir_sector = bpb.reserved_sectors + (uint64_t)bpb.fat_count * bpb.sectors_per_fat;
+    uint64_t first_data_sector = root_dir_sector + root_dir_sectors;
+    if (first_data_sector >= total_sectors || first_data_sector > 0xffffffffu || root_dir_sector > 0xffffffffu || root_dir_sectors > 0xffffffffu) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+
+    uint32_t cluster_count = (total_sectors - (uint32_t)first_data_sector) / bpb.sectors_per_cluster;
+    uint64_t fat_entry_count = (uint64_t)bpb.sectors_per_fat * bpb.bytes_per_sector / sizeof(uint16_t);
+    if (cluster_count < 4085 || cluster_count > 65524 || fat_entry_count < (uint64_t)cluster_count + 2) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+
+    fs.total_sectors = total_sectors;
+    fs.root_dir_sector = (uint32_t)root_dir_sector;
+    fs.root_dir_sectors = (uint32_t)root_dir_sectors;
+    fs.first_data_sector = (uint32_t)first_data_sector;
+    fs.cluster_count = cluster_count;
     return krnl::RESULT_OK;
 }
 
 krnl::RESULT u::fat::mount(u::fs::FS **fs_out, u::disk::PARTITION &partition) {
+    krnl::RESULT res;
+    FS *fs = NULL;
     if (fs_out == NULL) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
     }
     *fs_out = NULL;
-    FS *fs = new (NOTHROW) FS(partition);
-    if (fs == NULL) {
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+    if (partition.disk == NULL || partition.disk->block_size != sizeof(FAT16_HEADER) || partition.block_count == 0) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
     }
-    krnl::RESULT res = partition.read_exact(&fs->header, 0, 1);
+    fs = new (NOTHROW) FS(partition);
+    if (fs == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        goto out;
+    }
+    res = partition.read_exact(&fs->header, 0, 1);
     if (res != krnl::RESULT_OK) {
-        delete fs;
-        return res;
+        goto out;
+    }
+    res = validate_volume(*fs);
+    if (res != krnl::RESULT_OK) {
+        goto out;
     }
     *fs_out = fs;
-    return krnl::RESULT_OK;
+    fs = NULL;
+    res = krnl::RESULT_OK;
+out:
+    delete fs;
+    return res;
 }
