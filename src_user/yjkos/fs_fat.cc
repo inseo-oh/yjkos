@@ -143,11 +143,11 @@ struct FS : u::fs::FS {
     ~FS() {
         delete[] this->fat_buf;
     }
-    krnl::RESULT open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char const *> const &path_items);
-    krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char const *> const &path_items);
+    krnl::RESULT open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &path_items);
+    krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items);
 };
 
-static krnl::RESULT read_root_directory(FS &fs, tb::VECTOR<DIRENT> *out) {
+static krnl::RESULT read_root_dir(FS &fs, tb::VECTOR<DIRENT> *out) {
     krnl::RESULT res;
     u::disk::LBA root_dir_lba = fs.header.bpb.reserved_sectors + fs.header.bpb.fat_count * fs.header.bpb.sectors_per_fat;
     long root_dir_size = fs.header.bpb.root_directory_entries * sizeof(DIRENT);
@@ -249,10 +249,10 @@ out:
     delete[] dirent_buf;
     return res;
 }
-static krnl::RESULT locate_dirent(DIRENT *out, FS &fs, tb::VECTOR<char const *> const &path_items) {
+static krnl::RESULT locate_dirent(DIRENT *out, FS &fs, tb::VECTOR<char *> const &path_items) {
     tb_assert(path_items.len() != 0);
     tb::VECTOR<DIRENT> curr_dir_contents;
-    krnl::RESULT res = read_root_directory(fs, &curr_dir_contents);
+    krnl::RESULT res = read_root_dir(fs, &curr_dir_contents);
     if (res != krnl::RESULT_OK) {
         return res;
     }
@@ -358,7 +358,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
     }
     return krnl::RESULT_OK;
 }
-krnl::RESULT FS::open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char const *> const &path_items) {
+krnl::RESULT FS::open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &path_items) {
     if (out == NULL) {
         return krnl::RESULT_ERR_INVALID_ARGUMENT;
     }
@@ -374,22 +374,30 @@ krnl::RESULT FS::open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char const *> co
     }
     return krnl::RESULT_OK;
 }
-krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char const *> const &path_items) {
+krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) {
     if (out == NULL) {
         return krnl::RESULT_ERR_INVALID_ARGUMENT;
     }
     DIRENT dirent;
-    krnl::RESULT res = locate_dirent(&dirent, *this, path_items);
-    if (res != krnl::RESULT_OK) {
-        return res;
-    }
-    if ((dirent.attributes & 0x10) == 0) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
-    }
     tb::VECTOR<DIRENT> dirents;
-    res = ::read_dir(*this, &dirents, dirent);
-    if (res != krnl::RESULT_OK) {
-        return res;
+    krnl::RESULT res;
+    if (path_items.len() != 0) {
+        res = locate_dirent(&dirent, *this, path_items);
+        if (res != krnl::RESULT_OK) {
+            return res;
+        }
+        if ((dirent.attributes & 0x10) == 0) {
+            return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        }
+        res = ::read_dir(*this, &dirents, dirent);
+        if (res != krnl::RESULT_OK) {
+            return res;
+        }
+    } else {
+        res = ::read_root_dir(*this, &dirents);
+        if (res != krnl::RESULT_OK) {
+            return res;
+        }
     }
     tb::VECTOR<u::fs::DIRENT *> res_dirents;
     for (long i = 0; i < dirents.len(); i++) {
