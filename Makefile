@@ -3,6 +3,7 @@ OUTDIR            = out/$(ARCH)
 BOOTROOT          = $(OUTDIR)/bootroot
 HARDDISK          = $(OUTDIR)/harddisk.img
 HARDDISK_MTOOLSRC = $(OUTDIR)/harddisk.mtoolsrc
+HARDDISK_INPUTS   = $(shell find support/harddisk -print)
 TOOLCHAIN_BINDIR  = toolchan/bin
 
 all: floppy
@@ -31,9 +32,9 @@ $(HARDDISK_MTOOLSRC):
 	mkdir -p $(OUTDIR)
 	printf 'drive c:\n  file="%s"\n  partition=1\n' "$(abspath $(HARDDISK))" > $@
 
-$(HARDDISK): $(HARDDISK_MTOOLSRC)
+$(HARDDISK): $(HARDDISK_MTOOLSRC) $(HARDDISK_INPUTS)
 	rm -f $(HARDDISK)
-	truncate -s 16M $@
+	truncate -s 32M $@
 	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mpartition -I c:
 	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mpartition -c -b 2048 c:
 	MTOOLSRC="$(HARDDISK_MTOOLSRC)" mformat c:
