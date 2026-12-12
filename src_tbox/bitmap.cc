@@ -176,20 +176,23 @@ void tb::bitmap::clear_bits(tb::BITMAP *self, long offset, long len) {
     }
 }
 void tb::bitmap::set_bit(tb::BITMAP *self, long offset) {
-    if (self->words_len <= (long)(offset / tb::bits_per_word)) {
+    if (offset < 0 || self->words_len <= (long)(offset / tb::bits_per_word)) {
         return;
     }
-    self->words[offset / tb::bits_per_word] |= 1 << (offset % tb::bits_per_word);
+    tb::BITMAP_WORD mask = (tb::BITMAP_WORD)1 << (offset % tb::bits_per_word);
+    self->words[offset / tb::bits_per_word] |= mask;
 }
 void tb::bitmap::clear_bit(tb::BITMAP *self, long offset) {
-    if (self->words_len <= (long)(offset / tb::bits_per_word)) {
+    if (offset < 0 || self->words_len <= (long)(offset / tb::bits_per_word)) {
         return;
     }
-    self->words[offset / tb::bits_per_word] &= ~(1 << (offset % tb::bits_per_word));
+    tb::BITMAP_WORD mask = (tb::BITMAP_WORD)1 << (offset % tb::bits_per_word);
+    self->words[offset / tb::bits_per_word] &= ~mask;
 }
 bool tb::bitmap::is_bit_set(tb::BITMAP const *self, long offset) {
-    if (self->words_len <= (long)(offset / tb::bits_per_word)) {
+    if (offset < 0 || self->words_len <= (long)(offset / tb::bits_per_word)) {
         return false;
     }
-    return (self->words[offset / tb::bits_per_word] & (1 << (offset % tb::bits_per_word)));
+    tb::BITMAP_WORD mask = (tb::BITMAP_WORD)1 << (offset % tb::bits_per_word);
+    return (self->words[offset / tb::bits_per_word] & mask) != 0;
 }
