@@ -90,6 +90,17 @@ struct VECTOR {
     }
 
     /**
+     * Releases the backing allocation and resets the vector to an empty state.
+     * @note Items are not destroyed. Release any resources they own before clearing.
+     */
+    void clear() {
+        ::operator delete[](this->inner.data);
+        this->inner.data = NULL;
+        this->inner.len = 0;
+        this->inner.capacity = 0;
+    }
+
+    /**
      * Inserts a copy of an item at the given index.
      * @param ptr Item to copy into the vector.
      * @param insert_idx Insertion index, from zero through `len()`.
