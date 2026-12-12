@@ -6,5 +6,5 @@ customrootfs/*
 *.img
 include/kernel/version.hh
 out/
-support/rootfsmount
+support/harddisk/*
 toolchan
