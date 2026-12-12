@@ -48,14 +48,14 @@ static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_it
     }
 
     while (*path_src != 0) {
-        while (*path_src == '/' || *path_src == '\\') {
+        while (*path_src == '\\') {
             path_src++;
         }
         if (*path_src == 0) {
             break;
         }
         char const *comp_start = path_src;
-        while (*path_src != 0 && *path_src != '/') {
+        while (*path_src != 0 && *path_src != '\\') {
             path_src++;
         }
         long comp_size = (long)(path_src - comp_start);
