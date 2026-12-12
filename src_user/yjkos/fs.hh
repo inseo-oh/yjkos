@@ -99,8 +99,7 @@ inline void free_dirents(tb::VECTOR<u::fs::DIRENT *> *entries) {
     for (long i = 0; i < entries->len(); i++) {
         delete (*entries)[i];
     }
-    tb::VECTOR<u::fs::DIRENT *> empty;
-    empty.move_to(entries);
+    entries->clear();
 }
 
 /** An opened file with a sequential read position. */
@@ -122,13 +121,13 @@ struct FS {
      * @param[in] path_items Ordered directory and file names identifying the file.
      * @return `RESULT_OK` on success; an error if the path cannot be resolved or allocation fails.
      */
-    virtual krnl::RESULT open_file(OPENED_FILE **out, tb::VECTOR<char const *> const &path_items) = 0;
+    virtual krnl::RESULT open_file(OPENED_FILE **out, tb::VECTOR<char *> const &path_items) = 0;
     /** Reads the entries in a directory.
      * @param[out] out Receives the entries on success, replacing its previous contents. The caller owns each entry and releases them with `free_dirents`.
      * @param[in] path_items Ordered directory names identifying the directory.
      * @return `RESULT_OK` on success; an error if the path is not a directory, cannot be resolved, or allocation or I/O fails.
      */
-    virtual krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char const *> const &path_items) = 0;
+    virtual krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) = 0;
 };
 
 } // namespace fs
