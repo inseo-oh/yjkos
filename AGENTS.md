@@ -20,6 +20,8 @@ The first build may compile the cross-toolchain. Use `make -jN` to build in para
 
 Use four spaces for indentation. Follow `.clang-format` (LLVM-derived, unlimited column width); do not reformat third-party code. Keep declarations in the owning namespace and use names such as `BITMAP` inside `tb`, without repeating the namespace name in a `TB_` identifier prefix. Avoid repeating a namespace block within one file. Put one blank line after every namespace opening and before its closing brace. Headers use `.hh`, C++ implementation files use `.cc`, and architecture-specific i386 code belongs under `hal/i386/`.
 
+When a function needs to release resources on failure, funnel failure paths through a single `out` label and centralize cleanup there instead of repeating `delete` or equivalent cleanup at each return. Do not mix `goto out` with intermediate `return` statements in the same function; use one control-flow style consistently.
+
 Keep namespace paths to at most two components. Flatten subsystem namespaces into prefixed names inside the owning namespace, for example `krnl::hal::console_write` and `krnl::hal::io_out8`, instead of adding a nested namespace.
 
 Keep declarations from distinct subsystem namespaces in separate headers. Do not add umbrella headers; update existing includes to reference the specific headers they need.
