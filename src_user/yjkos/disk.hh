@@ -45,9 +45,9 @@ struct DISK {
 
 /** A range of blocks within a disk, addressed relative to its start. */
 struct PARTITION {
-    DISK *disk;             /**< Underlying physical disk. */
-    LBA start_block_addr;   /**< Absolute LBA of the first partition block. */
-    size_t block_count;     /**< Number of blocks in the partition. */
+    DISK *disk;           /**< Underlying physical disk. */
+    LBA start_block_addr; /**< Absolute LBA of the first partition block. */
+    size_t block_count;   /**< Number of blocks in the partition. */
 
     /**
      * Reads blocks, clipping the request at the partition end.

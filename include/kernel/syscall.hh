@@ -34,7 +34,7 @@ enum {
 
 /** Input values decoded from a system call trap frame. */
 struct SYSCALL_INPUT {
-    uint32_t func; /**< System call selector. */
+    uint32_t func;                           /**< System call selector. */
     uint32_t args[syscall::MAX_PARAM_COUNT]; /**< System call arguments. */
 };
 
