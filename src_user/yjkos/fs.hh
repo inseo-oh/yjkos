@@ -59,7 +59,8 @@ struct DIRENT {
 
     DIRENT() : file_name(NULL), attributes(0), is_directory(false), creation_time(0), creation_date(0), last_accessed_date(0), last_modified_time(0), last_modified_date(0), last_modified(), size_in_bytes(0) {}
 
-    /** Creates an entry and copies its file name.
+    /**
+     * Creates an entry and copies its file name.
      * @param[out] out Receives the newly allocated entry on success.
      * @param[in] file_name Null-terminated name to copy.
      * @param[in] attributes Filesystem-specific attribute flags.
@@ -168,7 +169,8 @@ struct OPENED_FILE {
      * @return Current position, in bytes.
      */
     virtual long tell() const = 0;
-    /** Returns the file size in bytes.
+    /**
+     * Returns the file size in bytes.
      * @return File size, in bytes.
      */
     virtual long file_size() const = 0;
@@ -183,19 +185,22 @@ struct OPENED_FILE {
 /** Filesystem operations exposed to userspace. */
 struct FS {
     virtual ~FS() {}
-    /** Opens a file by its path components.
+    /**
+     * Opens a file by its path components.
      * @param[out] out Receives the opened file on success; the caller owns it.
      * @param[in] path_items Ordered directory and file names identifying the file.
      * @return `RESULT_OK` on success; an error if the path cannot be resolved or allocation fails.
      */
     virtual krnl::RESULT open_file(OPENED_FILE **out, tb::VECTOR<char *> const &path_items) = 0;
-    /** Reads the entries in a directory.
+    /**
+     * Reads the entries in a directory.
      * @param[out] out Receives the entries on success, replacing its previous contents. The caller owns each entry and releases them with `free_dirents`.
      * @param[in] path_items Ordered directory names identifying the directory.
      * @return `RESULT_OK` on success; an error if the path is not a directory, cannot be resolved, or allocation or I/O fails.
      */
     virtual krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) = 0;
-    /** Gets volume label, serial number, total capacity, and free capacity.
+    /**
+     * Gets volume label, serial number, total capacity, and free capacity.
      * @param[out] out Receives the volume properties on success.
      * @return `RESULT_OK` on success; an error if volume metadata or the allocation table cannot be read.
      */
