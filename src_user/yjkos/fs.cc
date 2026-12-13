@@ -9,6 +9,7 @@
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
+#include <toolbox/string.hh>
 #include <vector.hh>
 
 typedef krnl::RESULT(MOUNTER)(u::fs::FS **fs_out, u::disk::PARTITION &partition);
@@ -35,6 +36,132 @@ static krnl::RESULT parse_drive_letter(char *drive_letter_out, bool *has_drive_p
         *drive_letter_out -= 'a' - 'A';
     }
     return krnl::RESULT_OK;
+}
+
+krnl::RESULT u::fs::make_absolute_path(char **absolute_path_out, char const *path, char const *base_path) {
+    krnl::RESULT res;
+    char *absolute_path = NULL;
+    char path_drive;
+    char base_drive;
+    bool path_has_drive_prefix;
+    bool base_has_drive_prefix;
+    char const *path_tail;
+    char const *base_tail;
+    long path_len;
+    long base_len;
+    long capacity;
+    long write_pos;
+    if (absolute_path_out == NULL) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
+    *absolute_path_out = NULL;
+    if (path == NULL || base_path == NULL) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
+    res = parse_drive_letter(&path_drive, &path_has_drive_prefix, path);
+    if (res != krnl::RESULT_OK) {
+        goto out;
+    }
+    res = parse_drive_letter(&base_drive, &base_has_drive_prefix, base_path);
+    if (res != krnl::RESULT_OK || !base_has_drive_prefix || base_path[2] != '\\') {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
+    path_len = tb::string::strlen(path);
+    base_len = tb::string::strlen(base_path);
+    if (path_len > (long)-1 - 4 || base_len > (long)-1 - path_len - 4) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
+    capacity = path_len + base_len + 4;
+    absolute_path = new (NOTHROW) char[capacity];
+    if (absolute_path == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        goto out;
+    }
+
+    absolute_path[0] = path_has_drive_prefix ? path_drive : base_drive;
+    absolute_path[1] = ':';
+    absolute_path[2] = '\\';
+    write_pos = 3;
+    if (path_has_drive_prefix) {
+        path_tail = path + 2;
+    } else if (path[0] == '\\') {
+        path_tail = path;
+    } else {
+        base_tail = base_path + 2;
+        while (*base_tail == '\\') {
+            base_tail++;
+        }
+        while (*base_tail != '\0') {
+            absolute_path[write_pos] = *base_tail;
+            write_pos++;
+            base_tail++;
+        }
+        if (write_pos > 3 && absolute_path[write_pos - 1] != '\\') {
+            absolute_path[write_pos] = '\\';
+            write_pos++;
+        }
+        path_tail = path;
+    }
+    while (*path_tail != '\0') {
+        absolute_path[write_pos] = *path_tail;
+        write_pos++;
+        path_tail++;
+    }
+    absolute_path[write_pos] = '\0';
+
+    {
+        long read_pos = 3;
+        write_pos = 3;
+        while (absolute_path[read_pos] != '\0') {
+            long item_start;
+            long item_len;
+            while (absolute_path[read_pos] == '\\') {
+                read_pos++;
+            }
+            if (absolute_path[read_pos] == '\0') {
+                break;
+            }
+            item_start = read_pos;
+            while (absolute_path[read_pos] != '\0' && absolute_path[read_pos] != '\\') {
+                read_pos++;
+            }
+            item_len = read_pos - item_start;
+            if (item_len == 1 && absolute_path[item_start] == '.') {
+                continue;
+            }
+            if (item_len == 2 && absolute_path[item_start] == '.' && absolute_path[item_start + 1] == '.') {
+                if (write_pos > 3) {
+                    if (absolute_path[write_pos - 1] == '\\') {
+                        write_pos--;
+                    }
+                    while (write_pos > 3 && absolute_path[write_pos - 1] != '\\') {
+                        write_pos--;
+                    }
+                }
+                continue;
+            }
+            if (write_pos > 3 && absolute_path[write_pos - 1] != '\\') {
+                absolute_path[write_pos] = '\\';
+                write_pos++;
+            }
+            for (long i = 0; i < item_len; i++) {
+                absolute_path[write_pos] = absolute_path[item_start + i];
+                write_pos++;
+            }
+        }
+        absolute_path[write_pos] = '\0';
+    }
+
+    *absolute_path_out = absolute_path;
+    absolute_path = NULL;
+    res = krnl::RESULT_OK;
+out:
+    delete[] absolute_path;
+    return res;
 }
 
 static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_items_out, char const *path) {

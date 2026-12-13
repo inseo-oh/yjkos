@@ -218,6 +218,15 @@ krnl::RESULT get_volume_info(u::fs::VOLUME_INFO *out, char const *path);
  * @note Paths without an explicit drive letter use the default drive, `A`.
  */
 krnl::RESULT get_drive_letter(char *drive_letter, char const *path);
+/**
+ * Builds a normalized absolute path from an input path and a base directory.
+ * @param[out] absolute_path Receives an allocated path; the caller releases it with `delete[]`.
+ * @param[in] path Input path, either absolute or relative to `base_path`.
+ * @param[in] base_path Absolute base directory with a drive prefix.
+ * @return `RESULT_OK` on success; an error if an argument is invalid or allocation fails.
+ * @note Resolves `.` and `..`, collapses repeated backslashes, and preserves the selected drive. It does not check whether the path exists.
+ */
+krnl::RESULT make_absolute_path(char **absolute_path, char const *path, char const *base_path);
 
 } // namespace fs
 
