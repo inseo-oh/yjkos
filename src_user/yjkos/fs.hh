@@ -210,6 +210,14 @@ struct FS {
 krnl::RESULT open_file(u::fs::OPENED_FILE **out, char const *path);
 krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path);
 krnl::RESULT get_volume_info(u::fs::VOLUME_INFO *out, char const *path);
+/**
+ * Resolves the drive letter selected by a path.
+ * @param[out] drive_letter Receives an uppercase drive letter.
+ * @param[in] path Path that may begin with a drive prefix such as `C:`.
+ * @return `RESULT_OK` on success; `RESULT_ERR_INVALID_ARGUMENT` if either pointer is null.
+ * @note Paths without an explicit drive letter use the default drive, `A`.
+ */
+krnl::RESULT get_drive_letter(char *drive_letter, char const *path);
 
 } // namespace fs
 

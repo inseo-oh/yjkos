@@ -25,12 +25,24 @@ static void free_path_items(tb::VECTOR<char *> *path_items) {
 
 static u::fs::FS *s_mounted_fs_list['z' - 'a' + 1];
 
+static krnl::RESULT parse_drive_letter(char *drive_letter_out, bool *has_drive_prefix_out, char const *path) {
+    if (drive_letter_out == NULL || has_drive_prefix_out == NULL || path == NULL) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+    *has_drive_prefix_out = path[0] != '\0' && (('a' <= path[0] && path[0] <= 'z') || ('A' <= path[0] && path[0] <= 'Z')) && path[1] == ':';
+    *drive_letter_out = *has_drive_prefix_out ? path[0] : 'A';
+    if ('a' <= *drive_letter_out && *drive_letter_out <= 'z') {
+        *drive_letter_out -= 'a' - 'A';
+    }
+    return krnl::RESULT_OK;
+}
+
 static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_items_out, char const *path) {
     krnl::RESULT res;
     tb::VECTOR<char *> parsed_comps;
     char *comp = NULL;
     u::fs::FS *mounted_fs = NULL;
-    char drive_letter = 'A'; /* TODO: Default to the current working directory's drive. */
+    char drive_letter;
     char const *path_src;
     bool has_drive_prefix;
     if (path == NULL || fs_out == NULL || path_items_out == NULL) {
@@ -38,12 +50,11 @@ static krnl::RESULT process_path(u::fs::FS **fs_out, tb::VECTOR<char *> *path_it
         goto out;
     }
     path_src = path;
-    has_drive_prefix = (('a' <= path[0] && path[0] <= 'z') || ('A' <= path[0] && path[0] <= 'Z')) && path[1] == ':';
+    res = parse_drive_letter(&drive_letter, &has_drive_prefix, path);
+    if (res != krnl::RESULT_OK) {
+        goto out;
+    }
     if (has_drive_prefix) {
-        drive_letter = path[0];
-        if ('a' <= drive_letter && drive_letter <= 'z') {
-            drive_letter -= 'a' - 'A';
-        }
         path_src += 2;
     }
 
@@ -144,6 +155,10 @@ krnl::RESULT u::fs::get_volume_info(u::fs::VOLUME_INFO *out, char const *path) {
 out:
     free_path_items(&path_items);
     return res;
+}
+krnl::RESULT u::fs::get_drive_letter(char *drive_letter, char const *path) {
+    bool has_drive_prefix;
+    return parse_drive_letter(drive_letter, &has_drive_prefix, path);
 }
 void u::fs::OPENED_FILE::seek(long offset, SEEK_ORIGIN origin) {
     long abs_offset = this->tell();
