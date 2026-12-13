@@ -109,8 +109,8 @@ out:
     return res;
 }
 
-krnl::RESULT open_file(u::fs::OPENED_FILE **out, char const *path) {
-    u::fs::FS *fs;
+krnl::RESULT u::fs::open_file(u::fs::OPENED_FILE **out, char const *path) {
+    u::fs::FS *fs = NULL;
     tb::VECTOR<char *> path_items;
     krnl::RESULT res = process_path(&fs, &path_items, path);
     if (res != krnl::RESULT_OK) {
@@ -121,14 +121,26 @@ out:
     free_path_items(&path_items);
     return res;
 }
-krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path) {
-    u::fs::FS *fs;
+krnl::RESULT u::fs::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path) {
+    u::fs::FS *fs = NULL;
     tb::VECTOR<char *> path_items;
     krnl::RESULT res = process_path(&fs, &path_items, path);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
     res = fs->read_dir(out, path_items);
+out:
+    free_path_items(&path_items);
+    return res;
+}
+krnl::RESULT u::fs::get_volume_info(u::fs::VOLUME_INFO *out, char const *path) {
+    u::fs::FS *fs = NULL;
+    tb::VECTOR<char *> path_items;
+    krnl::RESULT res = process_path(&fs, &path_items, path);
+    if (res != krnl::RESULT_OK) {
+        goto out;
+    }
+    res = fs->get_volume_info(out);
 out:
     free_path_items(&path_items);
     return res;

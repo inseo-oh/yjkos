@@ -17,28 +17,59 @@ namespace u {
 
 namespace fs {
 
+/** A calendar date and time normalized across filesystems. */
+struct DATE_TIME {
+    uint16_t year; /**< Full calendar year. */
+    uint8_t month; /**< Month from 1 through 12. */
+    uint8_t day;   /**< Day of the month from 1 through 31. */
+    uint8_t hour;  /**< Hour from 0 through 23. */
+    uint8_t minute; /**< Minute from 0 through 59. */
+    uint8_t second; /**< Second from 0 through 59. */
+    bool valid;     /**< Whether the source filesystem supplied a valid date and time. */
+
+    DATE_TIME() : year(0), month(0), day(0), hour(0), minute(0), second(0), valid(false) {}
+};
+
+/** Volume properties needed for a directory summary. */
+struct VOLUME_INFO {
+    char label[12];       /**< Null-terminated volume label; empty if the volume has no label. */
+    uint32_t serial_number; /**< Filesystem volume serial number, or zero if unavailable. */
+    uint64_t total_bytes; /**< Total volume capacity in bytes. */
+    uint64_t free_bytes;  /**< Free volume capacity in bytes. */
+
+    VOLUME_INFO() : serial_number(0), total_bytes(0), free_bytes(0) {
+        for (size_t i = 0; i < sizeof(this->label); i++) {
+            this->label[i] = '\0';
+        }
+    }
+};
+
 /** Metadata returned for a file or directory. */
 struct DIRENT {
     char *file_name;             /**< Null-terminated file or directory name owned by this entry. */
     uint8_t attributes;          /**< Filesystem-specific attribute flags. */
+    bool is_directory;           /**< True if this entry is a directory. */
     uint16_t creation_time;      /**< Creation time in the filesystem's encoded format. */
     uint16_t creation_date;      /**< Creation date in the filesystem's encoded format. */
     uint16_t last_accessed_date; /**< Date of the last access in the filesystem's encoded format. */
     uint16_t last_modified_time; /**< Last modification time in the filesystem's encoded format. */
     uint16_t last_modified_date; /**< Last modification date in the filesystem's encoded format. */
+    DATE_TIME last_modified;     /**< Normalized last-modification date and time. */
     uint32_t size_in_bytes;      /**< File size in bytes; directories report zero. */
 
-    DIRENT() : file_name(NULL), attributes(0), creation_time(0), creation_date(0), last_accessed_date(0), last_modified_time(0), last_modified_date(0), size_in_bytes(0) {}
+    DIRENT() : file_name(NULL), attributes(0), is_directory(false), creation_time(0), creation_date(0), last_accessed_date(0), last_modified_time(0), last_modified_date(0), last_modified(), size_in_bytes(0) {}
 
     /** Creates an entry and copies its file name.
      * @param[out] out Receives the newly allocated entry on success.
      * @param[in] file_name Null-terminated name to copy.
      * @param[in] attributes Filesystem-specific attribute flags.
+     * @param[in] is_directory Whether this entry is a directory.
      * @param[in] creation_time Encoded creation time.
      * @param[in] creation_date Encoded creation date.
      * @param[in] last_accessed_date Encoded last-access date.
      * @param[in] last_modified_time Encoded last-modification time.
      * @param[in] last_modified_date Encoded last-modification date.
+     * @param[in] last_modified Normalized last-modification date and time.
      * @param[in] size_in_bytes File size in bytes.
      * @return `RESULT_OK` on success; an error if an argument is invalid or allocation fails.
      */
@@ -46,11 +77,13 @@ struct DIRENT {
         DIRENT **out,
         char const *file_name,
         uint8_t attributes,
+        bool is_directory,
         uint16_t creation_time,
         uint16_t creation_date,
         uint16_t last_accessed_date,
         uint16_t last_modified_time,
         uint16_t last_modified_date,
+        DATE_TIME last_modified,
         uint32_t size_in_bytes) {
         krnl::RESULT res;
         DIRENT *dirent;
@@ -73,11 +106,13 @@ struct DIRENT {
         dirent->file_name = file_name_copy;
         file_name_copy = NULL;
         dirent->attributes = attributes;
+        dirent->is_directory = is_directory;
         dirent->creation_time = creation_time;
         dirent->creation_date = creation_date;
         dirent->last_accessed_date = last_accessed_date;
         dirent->last_modified_time = last_modified_time;
         dirent->last_modified_date = last_modified_date;
+        dirent->last_modified = last_modified;
         dirent->size_in_bytes = size_in_bytes;
         *out = dirent;
         res = krnl::RESULT_OK;
@@ -160,10 +195,16 @@ struct FS {
      * @return `RESULT_OK` on success; an error if the path is not a directory, cannot be resolved, or allocation or I/O fails.
      */
     virtual krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) = 0;
+    /** Gets volume label, serial number, total capacity, and free capacity.
+     * @param[out] out Receives the volume properties on success.
+     * @return `RESULT_OK` on success; an error if volume metadata or the allocation table cannot be read.
+     */
+    virtual krnl::RESULT get_volume_info(VOLUME_INFO *out) = 0;
 };
 
 krnl::RESULT open_file(u::fs::OPENED_FILE **out, char const *path);
 krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path);
+krnl::RESULT get_volume_info(u::fs::VOLUME_INFO *out, char const *path);
 
 } // namespace fs
 

@@ -134,6 +134,26 @@ static void format_short_name(char *out, char const *name) {
     }
     out[out_len] = '\0';
 }
+static u::fs::DATE_TIME decode_fat_date_time(uint16_t date, uint16_t time) {
+    u::fs::DATE_TIME value;
+    uint16_t year = 1980 + ((date >> 9) & 0x7f);
+    uint8_t month = (uint8_t)((date >> 5) & 0x0f);
+    uint8_t day = (uint8_t)(date & 0x1f);
+    uint8_t hour = (uint8_t)((time >> 11) & 0x1f);
+    uint8_t minute = (uint8_t)((time >> 5) & 0x3f);
+    uint8_t second = (uint8_t)((time & 0x1f) * 2);
+    if (date == 0 || month == 0 || month > 12 || day == 0 || day > 31 || hour > 23 || minute > 59 || second > 59) {
+        return value;
+    }
+    value.year = year;
+    value.month = month;
+    value.day = day;
+    value.hour = hour;
+    value.minute = minute;
+    value.second = second;
+    value.valid = true;
+    return value;
+}
 
 struct FS : u::fs::FS {
     FAT16_HEADER header;
@@ -152,6 +172,7 @@ struct FS : u::fs::FS {
     }
     krnl::RESULT open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &path_items);
     krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items);
+    krnl::RESULT get_volume_info(u::fs::VOLUME_INFO *out);
 };
 static krnl::RESULT read_root_dir(FS &fs, tb::VECTOR<DIRENT> *out) {
     krnl::RESULT res;
@@ -584,11 +605,13 @@ krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> c
             &entry,
             name,
             raw_dirent.attributes,
+            (raw_dirent.attributes & 0x10) != 0,
             raw_dirent.creation_time,
             raw_dirent.creation_date,
             raw_dirent.last_accessed_date,
             raw_dirent.last_modified_time,
             raw_dirent.last_modified_date,
+            decode_fat_date_time(raw_dirent.last_modified_date, raw_dirent.last_modified_time),
             raw_dirent.size_in_bytes);
         if (res != krnl::RESULT_OK) {
             goto out;
@@ -605,6 +628,89 @@ krnl::RESULT FS::read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> c
 out:
     delete entry;
     u::fs::free_dirents(&res_dirents);
+    return res;
+}
+krnl::RESULT FS::get_volume_info(u::fs::VOLUME_INFO *out) {
+    krnl::RESULT res;
+    u::fs::VOLUME_INFO info;
+    tb::VECTOR<DIRENT> root_entries;
+    uint16_t *fat_sector = NULL;
+    if (out == NULL) {
+        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        goto out;
+    }
+
+    fat_sector = new (NOTHROW) uint16_t[this->header.bpb.bytes_per_sector / sizeof(uint16_t)];
+    if (fat_sector == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        goto out;
+    }
+
+    {
+        uint32_t free_cluster_count = 0;
+        uint32_t entries_per_sector = this->header.bpb.bytes_per_sector / sizeof(uint16_t);
+        for (uint32_t sector_index = 0; sector_index < this->header.bpb.sectors_per_fat; sector_index++) {
+            u::disk::LBA fat_lba = this->header.bpb.reserved_sectors + sector_index;
+            res = this->partition.read_exact(fat_sector, fat_lba, 1);
+            if (res != krnl::RESULT_OK) {
+                goto out;
+            }
+            for (uint32_t entry_index = 0; entry_index < entries_per_sector; entry_index++) {
+                uint32_t cluster = sector_index * entries_per_sector + entry_index;
+                if (cluster < 2) {
+                    continue;
+                }
+                if (cluster >= this->cluster_count + 2) {
+                    break;
+                }
+                if (fat_sector[entry_index] == 0) {
+                    free_cluster_count++;
+                }
+            }
+        }
+        uint64_t bytes_per_cluster = (uint64_t)this->header.bpb.sectors_per_cluster * this->header.bpb.bytes_per_sector;
+        info.total_bytes = (uint64_t)this->total_sectors * this->header.bpb.bytes_per_sector;
+        info.free_bytes = (uint64_t)free_cluster_count * bytes_per_cluster;
+    }
+
+    res = ::read_root_dir(*this, &root_entries);
+    if (res != krnl::RESULT_OK) {
+        goto out;
+    }
+    for (long i = 0; i < root_entries.len(); i++) {
+        DIRENT const &dirent = root_entries[i];
+        if ((uint8_t)dirent.file_name[0] == 0x00) {
+            break;
+        }
+        if ((uint8_t)dirent.file_name[0] == 0xe5 || dirent.attributes == 0x0f || (dirent.attributes & 0x08) == 0) {
+            continue;
+        }
+        for (size_t j = 0; j < 11; j++) {
+            info.label[j] = dirent.file_name[j];
+        }
+        info.label[11] = '\0';
+        break;
+    }
+    if (info.label[0] == '\0') {
+        for (size_t i = 0; i < 11; i++) {
+            info.label[i] = (char)this->header.ebpb.volume_label[i];
+        }
+        info.label[11] = '\0';
+    }
+    {
+        size_t label_len = 11;
+        while (label_len > 0 && info.label[label_len - 1] == ' ') {
+            info.label[--label_len] = '\0';
+        }
+        if (label_len == 7 && info.label[0] == 'N' && info.label[1] == 'O' && info.label[2] == ' ' && info.label[3] == 'N' && info.label[4] == 'A' && info.label[5] == 'M' && info.label[6] == 'E') {
+            info.label[0] = '\0';
+        }
+    }
+    info.serial_number = this->header.ebpb.volume_serial;
+    *out = info;
+    res = krnl::RESULT_OK;
+out:
+    delete[] fat_sector;
     return res;
 }
 
