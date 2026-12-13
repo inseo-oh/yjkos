@@ -162,6 +162,9 @@ struct FS {
     virtual krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items) = 0;
 };
 
+krnl::RESULT open_file(u::fs::OPENED_FILE **out, char const *path);
+krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, char const *path);
+
 } // namespace fs
 
 } // namespace u
