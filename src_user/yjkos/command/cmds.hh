@@ -105,7 +105,11 @@ static inline krnl::RESULT keyword_parameter(COMPLETABLE_HEADER **compl_out, KEY
     return diagshell_keyword_parameter__(compl_out, keywords, N);
 }
 
-/** Diagnostic shell command that reboots the system. */
+/** Shell command that reboots the system. */
 extern COMMAND cmd_reboot;
+/** Shell command that lists files and subdirectories in a directory. */
+extern COMMAND cmd_dir;
+/** Shell command that changes the current directory. */
+extern COMMAND cmd_cd;
 
 #endif

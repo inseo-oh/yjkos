@@ -7,6 +7,7 @@
 #include "disk.hh"
 #include "fs_fat.hh"
 #include <kernel/result.hh>
+#include <limits.h>
 #include <new.hh>
 #include <stddef.h>
 #include <toolbox/string.hh>
@@ -71,7 +72,7 @@ krnl::RESULT u::fs::make_absolute_path(char **absolute_path_out, char const *pat
     }
     path_len = tb::string::strlen(path);
     base_len = tb::string::strlen(base_path);
-    if (path_len > (long)-1 - 4 || base_len > (long)-1 - path_len - 4) {
+    if (path_len < 0 || base_len < 0 || base_len > LONG_MAX - 4 || path_len > LONG_MAX - base_len - 4) {
         res = krnl::RESULT_ERR_INVALID_ARGUMENT;
         goto out;
     }

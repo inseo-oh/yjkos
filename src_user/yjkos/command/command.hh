@@ -14,6 +14,9 @@
 namespace u {
 namespace command {
 
+/** Current working directory path owned by the command subsystem. */
+extern char *s_cwd; /* TODO: Move this to somewhere better */
+
 /** Runs the command prompt until the system is shut down or reset. */
 void run();
 

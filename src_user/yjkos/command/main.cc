@@ -19,7 +19,11 @@
 
 static COMMAND const *s_commands[] = {
     &cmd_reboot,
+    &cmd_dir,
+    &cmd_cd,
 };
+
+char *u::command::s_cwd;
 
 /******************************************************************************/
 
@@ -391,7 +395,7 @@ out:
 }
 static krnl::RESULT prompt(void) {
     krnl::RESULT res;
-    tb_printf("C:\\> %s", s_command_buf);
+    tb_printf("%s> %s", u::command::s_cwd, s_command_buf);
     u::term::flush();
     u::kbd::KEY_EVENT event;
     while (1) {
@@ -485,6 +489,8 @@ static krnl::RESULT prompt(void) {
     return krnl::RESULT_OK;
 }
 void u::command::run(void) {
+    s_cwd = tb::string::strdup("A:\\");
+    tb_assert(s_cwd != NULL);
     reset_command_buf();
     while (1) {
         krnl::RESULT res = prompt();
