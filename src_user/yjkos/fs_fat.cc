@@ -6,12 +6,14 @@
 #include "fs_fat.hh"
 #include "disk.hh"
 #include "fs.hh"
-#include "toolbox/memory.hh"
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.hh>
+#include <toolbox/base.hh>
+#include <toolbox/bitmap.hh>
+#include <toolbox/memory.hh>
 #include <vector.hh>
 
 /* https://wiki.osdev.org/FAT#BPB_(BIOS_Parameter_Block) */
@@ -111,7 +113,6 @@ static bool dirent_name_matches(DIRENT const &dirent, char const *path_item) {
     }
     return true;
 }
-
 static void format_short_name(char *out, char const *name) {
     size_t name_len = 8;
     while (name_len > 0 && name[name_len - 1] == ' ') {
@@ -152,7 +153,6 @@ struct FS : u::fs::FS {
     krnl::RESULT open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &path_items);
     krnl::RESULT read_dir(tb::VECTOR<u::fs::DIRENT *> *out, tb::VECTOR<char *> const &path_items);
 };
-
 static krnl::RESULT read_root_dir(FS &fs, tb::VECTOR<DIRENT> *out) {
     krnl::RESULT res;
     long entries_per_sector = fs.header.bpb.bytes_per_sector / sizeof(DIRENT);
@@ -182,7 +182,6 @@ static long bytes_per_cluster(FS &fs) {
 static bool is_valid_cluster(FS &fs, long cluster) {
     return cluster >= 2 && (uint32_t)(cluster - 2) < fs.cluster_count;
 }
-
 static void fat_offset_for_cluster(u::disk::LBA *lba_out, long *offset_out, FS &fs, long cluster) {
     u::disk::LBA first_fat_lba = fs.header.bpb.reserved_sectors;
     long sector_size = fs.header.bpb.bytes_per_sector;
@@ -191,6 +190,41 @@ static void fat_offset_for_cluster(u::disk::LBA *lba_out, long *offset_out, FS &
     long ent_offset = fat_offset % sector_size;
     *lba_out = fat_lba;
     *offset_out = ent_offset;
+}
+static krnl::RESULT next_cluster(long *cluster_out, FS &fs, long cluster) {
+    if (cluster_out == NULL || !is_valid_cluster(fs, cluster)) {
+        return krnl::RESULT_ERR_IO;
+    }
+    u::disk::LBA cluster_lba = fs.first_data_sector + ((cluster - 2) * fs.header.bpb.sectors_per_cluster);
+    if (cluster_lba + fs.header.bpb.sectors_per_cluster > fs.total_sectors || cluster_lba + fs.header.bpb.sectors_per_cluster > fs.partition.block_count) {
+        return krnl::RESULT_ERR_IO;
+    }
+    u::disk::LBA fat_lba;
+    long fat_offset;
+    fat_offset_for_cluster(&fat_lba, &fat_offset, fs, cluster);
+    if (fat_lba >= fs.header.bpb.reserved_sectors + fs.header.bpb.sectors_per_fat) {
+        return krnl::RESULT_ERR_IO;
+    }
+    if (fs.fat_buf == NULL) {
+        fs.fat_buf = new (NOTHROW) uint16_t[fs.header.bpb.bytes_per_sector / sizeof(uint16_t)];
+        if (fs.fat_buf == NULL) {
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        }
+    }
+    krnl::RESULT res = fs.partition.read_exact(fs.fat_buf, fat_lba, 1);
+    if (res != krnl::RESULT_OK) {
+        return res;
+    }
+    uint16_t fat_v = fs.fat_buf[fat_offset / sizeof(uint16_t)];
+    if (fat_v == 0xfff7 || fat_v == 0 || fat_v == 1 || (0xfff0 <= fat_v && fat_v <= 0xfff6) || (fat_v < 0xfff0 && !is_valid_cluster(fs, fat_v))) {
+        /* Bad, free, reserved, or out-of-range next cluster. */
+        return krnl::RESULT_ERR_IO;
+    } else if (0xfff8 <= fat_v) {
+        *cluster_out = 0;
+    } else {
+        *cluster_out = fat_v;
+    }
+    return krnl::RESULT_OK;
 }
 /** Next cluster number is written back through `cluster`, or 0 if none found. */
 static krnl::RESULT read_cluster(FS &fs, void *buf, long *cluster) {
@@ -206,31 +240,9 @@ static krnl::RESULT read_cluster(FS &fs, void *buf, long *cluster) {
     if (res != krnl::RESULT_OK) {
         return res;
     }
-    /* Read next cluster ******************************************************/
-    u::disk::LBA fat_lba;
-    long fat_offset;
-    fat_offset_for_cluster(&fat_lba, &fat_offset, fs, cluster_in);
-    if (fat_lba >= fs.header.bpb.reserved_sectors + fs.header.bpb.sectors_per_fat) {
-        return krnl::RESULT_ERR_IO;
-    }
-    if (fs.fat_buf == NULL) {
-        fs.fat_buf = new (NOTHROW) uint16_t[fs.header.bpb.bytes_per_sector / sizeof(uint16_t)];
-        if (fs.fat_buf == NULL) {
-            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
-        }
-    }
-    res = fs.partition.read_exact(fs.fat_buf, fat_lba, 1);
+    res = next_cluster(cluster, fs, cluster_in);
     if (res != krnl::RESULT_OK) {
         return res;
-    }
-    uint16_t fat_v = fs.fat_buf[fat_offset / sizeof(uint16_t)];
-    if (fat_v == 0xfff7 || fat_v == 0 || fat_v == 1 || (0xfff0 <= fat_v && fat_v <= 0xfff6) || (fat_v < 0xfff0 && !is_valid_cluster(fs, fat_v))) {
-        /* Bad, free, reserved, or out-of-range next cluster. */
-        return krnl::RESULT_ERR_IO;
-    } else if (0xfff8 <= fat_v) {
-        *cluster = 0;
-    } else {
-        *cluster = fat_v;
     }
     return krnl::RESULT_OK;
 }
@@ -239,9 +251,8 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
     tb::VECTOR<DIRENT> entries;
     long cluster = dirent.cluster_number_low; /* TODO: Also read cluster_number_high in FAT32 */
     long dirent_per_cluster = bytes_per_cluster(fs) / sizeof(DIRENT);
-    uint32_t visited_bytes = (fs.cluster_count + 7) / 8;
     DIRENT *dirent_buf = NULL;
-    uint8_t *visited_clusters = NULL;
+    tb::BITMAP visited_clusters = {NULL, 0};
     if (!is_valid_cluster(fs, cluster) || dirent_per_cluster == 0) {
         res = krnl::RESULT_ERR_IO;
         goto out;
@@ -251,22 +262,22 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    visited_clusters = new (NOTHROW) uint8_t[visited_bytes];
-    if (visited_clusters == NULL) {
+    visited_clusters.words_len = tb::bitmap::needed_word_count((long)fs.cluster_count);
+    visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[visited_clusters.words_len];
+    if (visited_clusters.words == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    for (uint32_t i = 0; i < visited_bytes; i++) {
-        visited_clusters[i] = 0;
+    for (long i = 0; i < visited_clusters.words_len; i++) {
+        visited_clusters.words[i] = 0;
     }
     while (cluster != 0) {
         uint32_t cluster_index = (uint32_t)(cluster - 2);
-        uint8_t cluster_mask = (uint8_t)(1u << (cluster_index % 8));
-        if ((visited_clusters[cluster_index / 8] & cluster_mask) != 0) {
+        if (tb::bitmap::is_bit_set(&visited_clusters, cluster_index)) {
             res = krnl::RESULT_ERR_IO;
             goto out;
         }
-        visited_clusters[cluster_index / 8] |= cluster_mask;
+        tb::bitmap::set_bit(&visited_clusters, cluster_index);
         res = read_cluster(fs, dirent_buf, &cluster);
         if (res != krnl::RESULT_OK) {
             goto out;
@@ -282,7 +293,7 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
     res = krnl::RESULT_OK;
 out:
     delete[] dirent_buf;
-    delete[] visited_clusters;
+    delete[] visited_clusters.words;
     return res;
 }
 static krnl::RESULT locate_dirent(DIRENT *out, FS &fs, tb::VECTOR<char *> const &path_items) {
@@ -328,16 +339,20 @@ struct OPENED_FILE : u::fs::OPENED_FILE {
     long offset_in_cluster;
     uint32_t file_offset;
     uint8_t *cluster_buf;
-    uint8_t *visited_clusters;
+    tb::BITMAP visited_clusters;
 
     OPENED_FILE(FS &fs, DIRENT const &ent)
         : fs(fs), ent(ent), cluster(ent.cluster_number_low), last_cluster(-1),
-          offset_in_cluster(0), file_offset(0), cluster_buf(NULL), visited_clusters(NULL) {}
+          offset_in_cluster(0), file_offset(0), cluster_buf(NULL), visited_clusters() {}
     ~OPENED_FILE() {
         delete[] this->cluster_buf;
-        delete[] this->visited_clusters;
+        delete[] this->visited_clusters.words;
     }
     krnl::RESULT read(void *buf, long *size);
+    void seek_beginning();
+    krnl::RESULT seek_forward(long size);
+    long tell() const;
+    long file_size() const;
 };
 krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
     if (size == NULL) {
@@ -368,20 +383,20 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 *size = read_size;
                 return krnl::RESULT_ERR_IO;
             }
-            if (this->visited_clusters == NULL) {
-                uint32_t visited_bytes = (this->fs.cluster_count + 7) / 8;
-                this->visited_clusters = new (NOTHROW) uint8_t[visited_bytes];
-                if (this->visited_clusters == NULL) {
+            if (this->visited_clusters.words == NULL) {
+                this->visited_clusters.words_len = tb::bitmap::needed_word_count((long)this->fs.cluster_count);
+                this->visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[this->visited_clusters.words_len];
+                if (this->visited_clusters.words == NULL) {
+                    this->visited_clusters.words_len = 0;
                     *size = read_size;
                     return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
                 }
-                for (uint32_t i = 0; i < visited_bytes; i++) {
-                    this->visited_clusters[i] = 0;
+                for (long i = 0; i < this->visited_clusters.words_len; i++) {
+                    this->visited_clusters.words[i] = 0;
                 }
             }
             uint32_t cluster_index = (uint32_t)(this->cluster - 2);
-            uint8_t cluster_mask = (uint8_t)(1u << (cluster_index % 8));
-            if ((this->visited_clusters[cluster_index / 8] & cluster_mask) != 0) {
+            if (tb::bitmap::is_bit_set(&this->visited_clusters, cluster_index)) {
                 *size = read_size;
                 return krnl::RESULT_ERR_IO;
             }
@@ -398,7 +413,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 *size = read_size;
                 return res;
             }
-            this->visited_clusters[cluster_index / 8] |= cluster_mask;
+            tb::bitmap::set_bit(&this->visited_clusters, cluster_index);
             this->last_cluster = this->cluster;
             this->next_cluster = cluster;
         }
@@ -418,6 +433,94 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
         }
     }
     return krnl::RESULT_OK;
+}
+void OPENED_FILE::seek_beginning() {
+    this->cluster = this->ent.cluster_number_low;
+    this->last_cluster = -1;
+    this->offset_in_cluster = 0;
+    this->file_offset = 0;
+    if (this->visited_clusters.words != NULL) {
+        for (long i = 0; i < this->visited_clusters.words_len; i++) {
+            this->visited_clusters.words[i] = 0;
+        }
+    }
+}
+krnl::RESULT OPENED_FILE::seek_forward(long size) {
+    long requested_size = size;
+    if (requested_size < 0) {
+        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    }
+
+    if (requested_size == 0 || this->file_offset >= this->ent.size_in_bytes) {
+        return krnl::RESULT_OK;
+    }
+    uint32_t remaining_file_size = this->ent.size_in_bytes - this->file_offset;
+    long read_limit = requested_size;
+    if ((uint32_t)read_limit > remaining_file_size) {
+        read_limit = (long)remaining_file_size;
+    }
+
+    long bytes_per_cluster = this->fs.header.bpb.sectors_per_cluster * this->fs.header.bpb.bytes_per_sector;
+    long read_size = 0;
+    while (read_size < read_limit) {
+        if (this->last_cluster != this->cluster) {
+            if (!is_valid_cluster(this->fs, this->cluster)) {
+                return krnl::RESULT_ERR_IO;
+            }
+            if (this->visited_clusters.words == NULL) {
+                this->visited_clusters.words_len = tb::bitmap::needed_word_count((long)this->fs.cluster_count);
+                this->visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[this->visited_clusters.words_len];
+                if (this->visited_clusters.words == NULL) {
+                    this->visited_clusters.words_len = 0;
+                    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+                }
+                for (long i = 0; i < this->visited_clusters.words_len; i++) {
+                    this->visited_clusters.words[i] = 0;
+                }
+            }
+            uint32_t cluster_index = (uint32_t)(this->cluster - 2);
+            if (tb::bitmap::is_bit_set(&this->visited_clusters, cluster_index)) {
+                return krnl::RESULT_ERR_IO;
+            }
+            if (this->cluster_buf == NULL) {
+                this->cluster_buf = new (NOTHROW) uint8_t[bytes_per_cluster];
+                if (this->cluster_buf == NULL) {
+                    return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+                }
+            }
+            long cluster = this->cluster;
+            krnl::RESULT res = read_cluster(this->fs, this->cluster_buf, &cluster);
+            if (res != krnl::RESULT_OK) {
+                return res;
+            }
+            tb::bitmap::set_bit(&this->visited_clusters, cluster_index);
+            this->last_cluster = this->cluster;
+            this->next_cluster = cluster;
+        }
+        long remaining_cluster_bytes = bytes_per_cluster - this->offset_in_cluster;
+        long remaining_bytes = read_limit - read_size;
+        long bytes_to_read = remaining_bytes < remaining_cluster_bytes ? remaining_bytes : remaining_cluster_bytes;
+        read_size += bytes_to_read;
+        this->file_offset += (uint32_t)bytes_to_read;
+        this->offset_in_cluster += bytes_to_read;
+        if (this->offset_in_cluster == bytes_per_cluster) {
+            this->cluster = this->next_cluster;
+            this->last_cluster = -1;
+            this->offset_in_cluster = 0;
+        }
+    }
+    if (this->visited_clusters.words != NULL) {
+        for (long i = 0; i < this->visited_clusters.words_len; i++) {
+            this->visited_clusters.words[i] = 0;
+        }
+    }
+    return krnl::RESULT_OK;
+}
+long OPENED_FILE::tell() const {
+    return this->file_offset;
+}
+long OPENED_FILE::file_size() const {
+    return this->ent.size_in_bytes;
 }
 krnl::RESULT FS::open_file(u::fs::OPENED_FILE **out, tb::VECTOR<char *> const &path_items) {
     if (out == NULL) {

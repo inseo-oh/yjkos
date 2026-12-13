@@ -133,3 +133,27 @@ out:
     free_path_items(&path_items);
     return res;
 }
+void u::fs::OPENED_FILE::seek(long offset, SEEK_ORIGIN origin) {
+    long abs_offset = this->tell();
+    switch (origin) {
+    case SEEK_BEG:
+        abs_offset = offset;
+        break;
+    case SEEK_CUR:
+        abs_offset = this->tell() + offset;
+        break;
+    case SEEK_END:
+        abs_offset = this->file_size() + offset;
+        break;
+    default:
+        return;
+    }
+    if (abs_offset == this->tell()) {
+        return;
+    } else if (abs_offset < this->tell()) {
+        this->seek_beginning();
+        this->seek_forward(abs_offset);
+    } else {
+        this->seek_forward(abs_offset - this->tell());
+    }
+}

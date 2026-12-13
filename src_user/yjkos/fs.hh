@@ -102,6 +102,12 @@ inline void free_dirents(tb::VECTOR<u::fs::DIRENT *> *entries) {
     entries->clear();
 }
 
+enum SEEK_ORIGIN {
+    SEEK_BEG,
+    SEEK_CUR,
+    SEEK_END
+};
+
 /** An opened file with a sequential read position. */
 struct OPENED_FILE {
     virtual ~OPENED_FILE() {}
@@ -112,6 +118,11 @@ struct OPENED_FILE {
      * @note A successful read at end-of-file sets `*size` to zero. Reads stop at the end of the file.
      */
     virtual krnl::RESULT read(void *buf, long *size) = 0;
+    virtual void seek_beginning() = 0;
+    virtual krnl::RESULT seek_forward(long size) = 0;
+    virtual long tell() const = 0;
+    virtual long file_size() const = 0;
+    void seek(long offset, SEEK_ORIGIN origin);
 };
 /** Filesystem operations exposed to userspace. */
 struct FS {
