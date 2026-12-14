@@ -119,14 +119,14 @@ static uint8_t read_status(BUS *self) {
 static void bus_printf(BUS *self, char const *fmt, ...) {
     va_list ap;
 
-    tb_printf("disk_ata(%x): ", self->io_iobase);
+    tb_printf("atabus(%x): ", self->io_iobase);
     va_start(ap, fmt);
     tb_vprintf(fmt, ap);
     va_end(ap);
 }
 
 static void drive_vprintf(BUS *self, int drive, char const *fmt, va_list ap) {
-    tb_printf("disk_ata(%x)drive(%d): ", self->io_iobase, drive);
+    tb_printf("atabus(%x)disk(%d): ", self->io_iobase, drive);
     tb_vprintf(fmt, ap);
 }
 static void drive_printf(BUS *self, int drive, char const *fmt, ...) {
