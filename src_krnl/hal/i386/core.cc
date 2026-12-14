@@ -16,6 +16,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
+#include <toolbox/ctors.hh>
 
 static krnl::MSG msg("i386");
 
@@ -27,35 +28,8 @@ static krnl::hal::SERIAL s_serial;
 
 /* Initialization *************************************************************/
 
-typedef void (*KERNEL_CONSTRUCTOR)(void);
-
-extern "C" {
-extern KERNEL_CONSTRUCTOR __kernel_ctors_begin__[];
-extern KERNEL_CONSTRUCTOR __kernel_ctors_end__[];
-extern KERNEL_CONSTRUCTOR __kernel_init_array_begin__[];
-extern KERNEL_CONSTRUCTOR __kernel_init_array_end__[];
-
-static void run_constructors(void) {
-    KERNEL_CONSTRUCTOR *ctor;
-
-    ctor = __kernel_ctors_end__;
-    while (ctor > __kernel_ctors_begin__) {
-        ctor--;
-        if (*ctor != 0 && (uintptr_t)*ctor != (uintptr_t)-1) {
-            (*ctor)();
-        }
-    }
-
-    for (ctor = __kernel_init_array_begin__; ctor < __kernel_init_array_end__; ++ctor) {
-        if (*ctor != 0) {
-            (*ctor)();
-        }
-    }
-}
-}
-
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_t conventional_mem_size) {
-    run_constructors();
+    tb::run_constructors();
     krnl::hal::serial_init(&s_serial, SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
     msg("Initializing MMU...");

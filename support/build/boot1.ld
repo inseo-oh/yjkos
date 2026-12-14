@@ -21,15 +21,15 @@ SECTIONS
         *_rm.o(.rodata .rodata.*)
     }
     .ctors : AT(ADDR(.ctors) + LOAD_ADDR) ALIGN(4) {
-        __boot1_rm_ctors_begin__ = .;
+        __ctors_begin__ = .;
         KEEP(*_rm.o(.ctors))
         KEEP(*_rm.o(.ctors.*))
-        __boot1_rm_ctors_end__ = .;
+        __ctors_end__ = .;
     }
     .init_array : AT(ADDR(.init_array) + LOAD_ADDR) ALIGN(4) {
-        __boot1_rm_init_array_begin__ = .;
+        __init_array_begin__ = .;
         KEEP(*_rm.o(.init_array .init_array.*))
-        __boot1_rm_init_array_end__ = .;
+        __init_array_end__ = .;
     }
 
     /* Protected mode *********************************************************/
@@ -47,18 +47,6 @@ SECTIONS
 
     .pm_rodata ALIGN(4096) : AT(ADDR(.pm_rodata)) {
         *(EXCLUDE_FILE (*_rm.o) .rodata .rodata.*)
-    }
-
-    .pm_ctors ALIGN(4) : AT(ADDR(.pm_ctors)) {
-        __boot1_pm_ctors_begin__ = .;
-        KEEP(*(EXCLUDE_FILE (*_rm.o) .ctors))
-        KEEP(*(EXCLUDE_FILE (*_rm.o) .ctors.*))
-        __boot1_pm_ctors_end__ = .;
-    }
-    .pm_init_array ALIGN(4) : AT(ADDR(.pm_init_array)) {
-        __boot1_pm_init_array_begin__ = .;
-        KEEP(*(EXCLUDE_FILE (*_rm.o) .init_array .init_array.*))
-        __boot1_pm_init_array_end__ = .;
     }
 
     .pm_bss ALIGN(4096) (NOLOAD) : AT(ADDR(.pm_bss)) {

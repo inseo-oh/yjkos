@@ -6,6 +6,7 @@
 #include "boot1.hh"
 #include <stddef.h>
 #include <stdint.h>
+#include <toolbox/ctors.hh>
 
 /* Segment descriptor (SD for short below) ************************************/
 
@@ -104,31 +105,9 @@ const uint16_t gdt_kernel_ds = kernel_ds;
 
 static GLOBAL_DESCRIPTOR_TABLE s_gdt;
 
-typedef void (*BOOT1_CONSTRUCTOR)(void);
-
 extern "C" {
-extern BOOT1_CONSTRUCTOR __boot1_rm_ctors_begin__[];
-extern BOOT1_CONSTRUCTOR __boot1_rm_ctors_end__[];
-extern BOOT1_CONSTRUCTOR __boot1_rm_init_array_begin__[];
-extern BOOT1_CONSTRUCTOR __boot1_rm_init_array_end__[];
-
 void boot1_rm_run_constructors(void) {
-    BOOT1_CONSTRUCTOR *ctor;
-
-    /* Legacy .ctors entries are executed in reverse link order. */
-    ctor = __boot1_rm_ctors_end__;
-    while (ctor > __boot1_rm_ctors_begin__) {
-        ctor--;
-        if (*ctor != 0 && (uintptr_t)*ctor != (uintptr_t)-1) {
-            (*ctor)();
-        }
-    }
-
-    for (ctor = __boot1_rm_init_array_begin__; ctor < __boot1_rm_init_array_end__; ++ctor) {
-        if (*ctor != 0) {
-            (*ctor)();
-        }
-    }
+    tb::run_constructors();
 }
 }
 
