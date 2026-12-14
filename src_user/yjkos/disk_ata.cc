@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "diskata.hh"
+#include "disk_ata.hh"
 #include "disk.hh"
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
@@ -119,14 +119,14 @@ static uint8_t read_status(BUS *self) {
 static void bus_printf(BUS *self, char const *fmt, ...) {
     va_list ap;
 
-    tb_printf("diskata(%x): ", self->io_iobase);
+    tb_printf("disk_ata(%x): ", self->io_iobase);
     va_start(ap, fmt);
     tb_vprintf(fmt, ap);
     va_end(ap);
 }
 
 static void drive_vprintf(BUS *self, int drive, char const *fmt, va_list ap) {
-    tb_printf("diskata(%x)drive(%d): ", self->io_iobase, drive);
+    tb_printf("disk_ata(%x)drive(%d): ", self->io_iobase, drive);
     tb_vprintf(fmt, ap);
 }
 static void drive_printf(BUS *self, int drive, char const *fmt, ...) {
@@ -295,17 +295,17 @@ static void handle_irq(BUS *bus) {
     io_in8(bus, IOREG_STATUS);
 }
 
-void u::diskata::init(void) {
+void u::disk_ata::init(void) {
     krnl::RESULT res = init_controller(CHANNEL0_IO_BASE, CHANNEL0_CTRL_BASE, CHANNEL0_IRQ, 0);
     if (res != krnl::RESULT_OK) {
-        tb_printf("diskata: [channel0] failed to initialize (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
+        tb_printf("disk_ata: [channel0] failed to initialize (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
     }
     res = init_controller(CHANNEL1_IO_BASE, CHANNEL1_CTRL_BASE, CHANNEL1_IRQ, 1);
     if (res != krnl::RESULT_OK) {
-        tb_printf("diskata: [channel1] failed to initialize (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
+        tb_printf("disk_ata: [channel1] failed to initialize (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
     }
 }
-void u::diskata::check_and_handle_irqs(void) {
+void u::disk_ata::check_and_handle_irqs(void) {
     uint32_t irq_mask = (1U << CHANNEL0_IRQ) | (1U << CHANNEL1_IRQ);
     uint32_t pending_irqs = u::syscall::pic_poll_irq(irq_mask);
     if (pending_irqs == 0) {
@@ -330,7 +330,7 @@ static krnl::RESULT wait_irq(DISK *disk) {
     uint64_t last_check_time = 0;
     bool ok = false;
     while ((u::syscall::ticktime_load() - start_time) < TIMEOUT) {
-        u::diskata::check_and_handle_irqs();
+        u::disk_ata::check_and_handle_irqs();
         if (STATUS_POLL_PERIOD <= (u::syscall::ticktime_load() - last_check_time)) {
             uint8_t diskstatus = read_status(disk->bus);
             if (diskstatus & (ATA_STATUSFLAG_ERR | ATA_STATUSFLAG_DF)) {

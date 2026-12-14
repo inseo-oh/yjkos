@@ -5,7 +5,7 @@
  */
 #include "command/command.hh"
 #include "disk.hh"
-#include "diskata.hh"
+#include "disk_ata.hh"
 #include "ps2.hh"
 #include <kernel/result.hh>
 #include <stddef.h>
@@ -24,7 +24,7 @@ extern "C" void _start(void) {
     tb_printf("Starting YJK/OS...\n");
     u::term::flush();
     u::ps2::init();
-    u::diskata::init();
+    u::disk_ata::init();
     u::disk::discover_partitions();
     u::term::flush();
     u::command::run();

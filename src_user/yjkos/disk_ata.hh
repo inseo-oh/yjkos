@@ -12,12 +12,12 @@
 
 namespace u {
 
-namespace diskata {
+namespace disk_ata {
 
 void init(void);
 void check_and_handle_irqs(void);
 
-} // namespace diskata
+} // namespace disk_ata
 
 } // namespace u
 
