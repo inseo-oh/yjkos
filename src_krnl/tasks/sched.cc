@@ -35,7 +35,30 @@ struct QUEUE {
     long opportunities;
     tb::VECTOR<krnl::THREAD *> threads; /* Non-owning reference */
 
-    QUEUE() : priority(0), opportunities(0), threads() {}
+    explicit QUEUE(long priority) : priority(priority), opportunities(0), threads() {}
+
+    void reset_opportunities(long count) {
+        this->opportunities = count;
+    }
+    bool can_schedule(void) const {
+        return this->opportunities != 0 && 0 < this->threads.len();
+    }
+    void consume_opportunity(void) {
+        tb_assert(this->opportunities != 0);
+        this->opportunities--;
+    }
+    krnl::THREAD *take_next_thread(void) {
+        tb_assert(0 < this->threads.len());
+        krnl::THREAD *thread = this->threads[this->threads.len() - 1];
+        this->threads.pop();
+        return thread;
+    }
+    krnl::RESULT add_thread(krnl::THREAD *thread) {
+        for (long i = 0; i < this->threads.len(); i++) {
+            tb_assert(this->threads[i] != thread);
+        }
+        return this->threads.insert(&thread, 0);
+    }
 };
 
 /******************************************************************************/
@@ -46,7 +69,7 @@ static tb::VECTOR<QUEUE *> s_queues;
 static QUEUE *s_current_queue; /* Non-owning reference */
 static krnl::THREAD *s_running_thread;
 static tb::VECTOR<krnl::THREAD *> s_mutex_wait_threads; /* Non-owning reference */
-static PROCESS *s_kernel_process;
+static krnl::PROCESS *s_kernel_process;
 
 /* If insert_after is NULL, queue will be inserted at front. */
 static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
@@ -59,13 +82,11 @@ static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long pri
         }
     }
     tb_assert(insert_after == NULL || insert_idx != -1);
-    QUEUE *queue = new (NOTHROW) QUEUE();
+    QUEUE *queue = new (NOTHROW) QUEUE(priority);
     if (queue == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    queue->priority = priority;
-
     if (insert_after == NULL) {
         res = s_queues.insert(&queue, 0);
     } else {
@@ -143,7 +164,7 @@ static void reset_queues(void) {
     long opportunities = s_queues.len();
     for (long i = 0; i < s_queues.len(); i++) {
         QUEUE *queue = s_queues[i];
-        queue->opportunities = opportunities;
+        queue->reset_opportunities(opportunities);
         opportunities--;
     }
     leave_critical_section();
@@ -155,7 +176,7 @@ static long find_next_queue_index(long start_index) {
     for (long i = 0; i < count; i++) {
         long index = (start_index + i) % count;
         QUEUE const *queue = s_queues[index];
-        if (queue->opportunities != 0 && 0 < queue->threads.len()) {
+        if (queue->can_schedule()) {
             res_idx = index;
             break;
         }
@@ -191,7 +212,7 @@ static QUEUE *pick_next_queue(void) {
         return NULL;
     }
     QUEUE *queue = s_queues[res_idx];
-    queue->opportunities--;
+    queue->consume_opportunity();
     s_current_queue = queue;
     leave_critical_section();
     return queue;
@@ -202,11 +223,11 @@ static krnl::THREAD *pick_next_task_from_mutex_wait_list(void) {
     for (long i = 0; i < s_mutex_wait_threads.len(); i++) {
         krnl::THREAD *thread = s_mutex_wait_threads[i];
         tb_assert(thread->waiting_mutex != NULL);
-        if (__mutex_try_lock(thread->waiting_mutex, thread->waiting_mutex_requested_by)) {
+        if (thread->waiting_mutex->try_lock(thread->waiting_mutex_requested_by)) {
             s_mutex_wait_threads.remove_by_item(&s_mutex_wait_threads[i]);
             result = thread;
             if (result->shutdown) {
-                mutex_unlock(thread->waiting_mutex);
+                thread->waiting_mutex->unlock();
             }
             thread->waiting_mutex = NULL;
             /* Since the list was mutated inside loop, we must get out of here */
@@ -227,8 +248,7 @@ static krnl::THREAD *pick_next_task(void) {
                 if (queue == NULL) {
                     break;
                 }
-                krnl::THREAD *thread = queue->threads[queue->threads.len() - 1];
-                queue->threads.pop();
+                krnl::THREAD *thread = queue->take_next_thread();
                 if (thread == s_running_thread) {
                     continue;
                 }
@@ -242,20 +262,20 @@ static krnl::THREAD *pick_next_task(void) {
         if ((result == NULL) || (!result->shutdown)) {
             break;
         }
-        krnl::thread::destroy(result);
+        delete result;
         result = NULL;
     }
     leave_critical_section();
     return result;
 }
-void krnl::sched::wait_mutex(MUTEX *mutex, tb::SOURCE_LOCATION const *lock_source) {
+void krnl::sched::wait_mutex(krnl::MUTEX &mutex, tb::SOURCE_LOCATION const &lock_source) {
     enter_critical_section();
 
-    tb_assert(mutex->locked);
+    tb_assert(mutex.is_locked());
     tb_assert(s_running_thread != NULL);
-    tb::memory::copy(&s_running_thread->waiting_mutex_requested_by, lock_source, sizeof(*lock_source));
+    tb::memory::copy(&s_running_thread->waiting_mutex_requested_by, &lock_source, sizeof(lock_source));
     tb_assert(s_running_thread->waiting_mutex == NULL);
-    s_running_thread->waiting_mutex = mutex;
+    s_running_thread->waiting_mutex = &mutex;
 
     krnl::THREAD *next_thread = pick_next_task();
     tb_assert(next_thread != NULL);
@@ -265,7 +285,7 @@ void krnl::sched::wait_mutex(MUTEX *mutex, tb::SOURCE_LOCATION const *lock_sourc
     krnl::RESULT res = s_mutex_wait_threads.insert(&s_running_thread, 0);
     tb_assert(res == krnl::RESULT_OK);
     s_running_thread = next_thread;
-    krnl::thread::switch_to(old_thread, next_thread);
+    old_thread->switch_to(*next_thread);
 
     leave_critical_section();
 }
@@ -274,10 +294,7 @@ void krnl::sched::queue(krnl::THREAD *thread) {
     QUEUE *queue = NULL;
     krnl::RESULT res = get_queue(&queue, thread->process->priority);
     tb_assert(res == krnl::RESULT_OK);
-    for (long i = 0; i < queue->threads.len(); i++) {
-        tb_assert(queue->threads[i] != thread);
-    }
-    res = queue->threads.insert(&thread, 0);
+    res = queue->add_thread(thread);
     tb_assert(res == krnl::RESULT_OK);
     leave_critical_section();
 }
@@ -301,7 +318,7 @@ void krnl::sched::schedule(void) {
     tb_assert(old_thread != NULL);
     tb_assert(next_thread != old_thread);
     s_running_thread = next_thread;
-    krnl::thread::switch_to(old_thread, next_thread);
+    old_thread->switch_to(*next_thread);
 out:
     leave_critical_section();
 }
@@ -311,20 +328,20 @@ void krnl::sched::init_initial_process(void) {
      * Init values for thread is not used, as those are only used for fresh new
      * threads, and boot thread is what we are running now.
      */
-    krnl::RESULT res = krnl::process::create(&s_kernel_process, false);
+    krnl::RESULT res = krnl::PROCESS::create(&s_kernel_process, false);
     tb_assert(res == krnl::RESULT_OK);
-    res = krnl::thread::create(&s_running_thread, s_kernel_process, 0, NULL, NULL);
+    res = krnl::THREAD::create(&s_running_thread, *s_kernel_process, 0, NULL, NULL);
     tb_assert(res == krnl::RESULT_OK);
     s_running_thread->process->priority = KERNEL_PROCESS_PRIORITY;
 }
 
-static void show_process(PROCESS *process, tb::VECTOR<krnl::THREAD *> const &threads) {
+static void show_process(krnl::PROCESS *process, tb::VECTOR<krnl::THREAD *> const &threads) {
     tb_printf(
         "|-+ Process %08lx [Addrspace %08lx, Priority %ld, RefCount %ld, Type %s]\n",
         (long)(uintptr_t)process,
         (long)(uintptr_t)process->addrspace,
         (long)(uintptr_t)process->priority,
-        (long)(uintptr_t)process->ref_count,
+        (long)(uintptr_t)process->reference_count(),
         process->addrspace->is_user ? "USER" : "KERNEL");
     /* Show threads of this process */
     for (long i = 0; i < threads.len(); i++) {
@@ -369,7 +386,7 @@ void krnl::sched::show(void) {
             (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads.len());
         /* Show processes using list of threads */
         for (long i = 0; i < queue->threads.len(); i++) {
-            PROCESS *process = queue->threads[i]->process;
+            krnl::PROCESS *process = queue->threads[i]->process;
             bool found_same = false;
             for (long j = 0; j < i; j++) {
                 if (queue->threads[j]->process == process) {
@@ -398,7 +415,7 @@ void krnl::sched::show(void) {
     tb_printf("\n");
     tb_printf("3. Processes containing mutex-wait threads\n");
     for (long i = 0; i < s_mutex_wait_threads.len(); i++) {
-        PROCESS *process = s_mutex_wait_threads[i]->process;
+        krnl::PROCESS *process = s_mutex_wait_threads[i]->process;
         show_process(process, s_mutex_wait_threads);
     }
     tb_printf("\n");

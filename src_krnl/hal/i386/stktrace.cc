@@ -36,9 +36,9 @@ static void with_frame(uint32_t frame_addr) {
         frame_addr = frame.next;
     }
 }
-void krnl::hal::stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const *frame) {
-    msg("pc: %#lx", (unsigned long)frame->eip);
-    with_frame(frame->ebp);
+void krnl::hal::stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const &frame) {
+    msg("pc: %#lx", (unsigned long)frame.eip);
+    with_frame(frame.ebp);
 }
 void krnl::hal::stacktrace_for_current() {
     uint32_t frame;

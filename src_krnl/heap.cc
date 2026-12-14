@@ -21,7 +21,7 @@ static void init(void) {
     tb_assert(!s_initialized);
     s_heap.page_size = krnl::hal::mmu_page_size;
     s_heap.block_size = 64;
-    tb::heap::add_mem(&s_heap, s_initial_heap, sizeof(s_initial_heap));
+    s_heap.add_mem(s_initial_heap, sizeof(s_initial_heap));
     s_initialized = true;
     leave_critical_section();
 }
@@ -37,7 +37,7 @@ void *tb::heap::malloc(size_t size) {
     if (!s_initialized) {
         init();
     }
-    void *res = tb::heap::alloc(&s_heap, (long)size);
+    void *res = s_heap.alloc((long)size);
     leave_critical_section();
     return res;
 }
@@ -47,7 +47,7 @@ void tb::heap::free_alloc(void *ptr) {
         return;
     }
     enter_critical_section();
-    tb::heap::free(&s_heap, ptr);
+    s_heap.free(ptr);
     leave_critical_section();
 }
 
@@ -61,13 +61,13 @@ krnl::RESULT krnl::heap_expand(void) {
         tb_heap_size = max_heap_size;
     }
     krnl::VMM_OBJECT *object;
-    krnl::RESULT res = krnl::vmm::alloc(&object, krnl::vmm::kernel_addrspace(), tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
+    krnl::RESULT res = krnl::vmm::kernel_addrspace()->alloc(&object, tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {
         msg("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);
         leave_critical_section();
         return res;
     }
-    tb::heap::add_mem(&s_heap, object->base, tb_heap_size);
+    s_heap.add_mem(object->base, tb_heap_size);
     leave_critical_section();
     return krnl::RESULT_OK;
 }

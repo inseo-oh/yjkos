@@ -162,8 +162,8 @@ struct KEY_EVENT {
     bool is_down : 1; /**< True when pressed; false when released. */
 };
 
-krnl::RESULT add(ps2::PORT *port);
-krnl::RESULT ps2_byte_received(ps2::PORT *port, uint8_t byte);
+krnl::RESULT add(ps2::PORT &port);
+krnl::RESULT ps2_byte_received(ps2::PORT &port, uint8_t byte);
 /** Retrieves the next queued key event, if one is available. */
 bool pull_event(KEY_EVENT *out);
 

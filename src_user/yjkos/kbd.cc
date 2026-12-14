@@ -631,7 +631,7 @@ out:
 
 static tb::VECTOR<u::kbd::CONTEXT *> s_keyboards;
 
-krnl::RESULT u::kbd::add(u::ps2::PORT *port) {
+krnl::RESULT u::kbd::add(u::ps2::PORT &port) {
     krnl::RESULT res;
     bool is_registered = false;
     bool scancodes_supported[3] = {false, false, false};
@@ -641,7 +641,7 @@ krnl::RESULT u::kbd::add(u::ps2::PORT *port) {
         goto fail;
     }
     ctx->state = INPUT_STATE_DEFAULT;
-    ctx->port = port;
+    ctx->port = &port;
     ctx->flags = 0;
 
     res = s_keyboards.push(&ctx);
@@ -705,10 +705,10 @@ fail:
 out:
     return res;
 }
-krnl::RESULT u::kbd::ps2_byte_received(u::ps2::PORT *port, uint8_t byte) {
+krnl::RESULT u::kbd::ps2_byte_received(u::ps2::PORT &port, uint8_t byte) {
     CONTEXT *ctx = NULL;
     for (long i = 0; i < s_keyboards.len(); i++) {
-        if (s_keyboards[i]->port == port) {
+        if (s_keyboards[i]->port == &port) {
             ctx = s_keyboards[i];
         }
     }
@@ -1011,7 +1011,7 @@ static void kbd_key_pressed(u::kbd::KEY key) {
         event.chr = chr;
         event.is_down = true;
         event.key = key_to_report;
-        s_event_queue.enqueue(&event);
+        s_event_queue.enqueue(event);
     }
 }
 
@@ -1065,6 +1065,6 @@ static void kbd_key_released(u::kbd::KEY key) {
         event.chr = chr;
         event.is_down = false;
         event.key = key_to_report;
-        s_event_queue.enqueue(&event);
+        s_event_queue.enqueue(event);
     }
 }

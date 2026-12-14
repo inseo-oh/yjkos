@@ -4,69 +4,68 @@
  * See LICENSE for details.
  */
 #include <toolbox/assert.hh>
-#include <toolbox/base.hh>
 #include <toolbox/list.hh>
 
-void tb::list::insert_front(tb::LIST *self, tb::LIST_NODE_HEADER *node) {
-    if (self->front) {
-        ((tb::LIST_NODE_HEADER *)self->front)->prev = node;
+void tb::LIST::insert_front(tb::LIST_NODE_HEADER &node) {
+    if (this->front) {
+        ((tb::LIST_NODE_HEADER *)this->front)->prev = &node;
     }
-    node->prev = NULL;
-    node->next = self->front;
-    self->front = node;
-    if (!self->back) {
-        self->back = node;
-    }
-}
-void tb::list::insert_back(tb::LIST *self, tb::LIST_NODE_HEADER *node) {
-    if (self->back) {
-        ((tb::LIST_NODE_HEADER *)self->back)->next = node;
-    }
-    node->next = NULL;
-    node->prev = self->back;
-    self->back = node;
-    if (!self->front) {
-        self->front = node;
+    node.prev = NULL;
+    node.next = this->front;
+    this->front = &node;
+    if (!this->back) {
+        this->back = &node;
     }
 }
-void tb::list::insert_after(tb::LIST *self, tb::LIST_NODE_HEADER *after, tb::LIST_NODE_HEADER *node) {
-    tb_assert(after != node);
-    node->prev = after;
-    node->next = after->next;
-    if (node->next) {
-        ((tb::LIST_NODE_HEADER *)node->next)->prev = node;
+void tb::LIST::insert_back(tb::LIST_NODE_HEADER &node) {
+    if (this->back) {
+        ((tb::LIST_NODE_HEADER *)this->back)->next = &node;
     }
-    after->next = node;
-    if (self->back == after) {
-        self->back = node;
-    }
-}
-void tb::list::insert_before(tb::LIST *self, tb::LIST_NODE_HEADER *before, tb::LIST_NODE_HEADER *node) {
-    tb_assert(before != node);
-    node->next = before;
-    node->prev = before->prev;
-    if (node->prev) {
-        ((tb::LIST_NODE_HEADER *)node->prev)->next = node;
-    }
-    before->prev = node;
-    if (self->front == before) {
-        self->front = node;
+    node.next = NULL;
+    node.prev = this->back;
+    this->back = &node;
+    if (!this->front) {
+        this->front = &node;
     }
 }
-void tb::list::remove(tb::LIST *self, tb::LIST_NODE_HEADER *node) {
-    if (node->prev) {
-        ((tb::LIST_NODE_HEADER *)node->prev)->next = node->next;
+void tb::LIST::insert_after(tb::LIST_NODE_HEADER &after, tb::LIST_NODE_HEADER &node) {
+    tb_assert(&after != &node);
+    node.prev = &after;
+    node.next = after.next;
+    if (node.next) {
+        ((tb::LIST_NODE_HEADER *)node.next)->prev = &node;
     }
-    if (node->next) {
-        ((tb::LIST_NODE_HEADER *)node->next)->prev = node->prev;
+    after.next = &node;
+    if (this->back == &after) {
+        this->back = &node;
     }
-    if (self->front == node) {
-        self->front = node->next;
+}
+void tb::LIST::insert_before(tb::LIST_NODE_HEADER &before, tb::LIST_NODE_HEADER &node) {
+    tb_assert(&before != &node);
+    node.next = &before;
+    node.prev = before.prev;
+    if (node.prev) {
+        ((tb::LIST_NODE_HEADER *)node.prev)->next = &node;
     }
-    if (self->back == node) {
-        self->back = node->prev;
+    before.prev = &node;
+    if (this->front == &before) {
+        this->front = &node;
     }
-    tb_assert((self->front == NULL) == !self->back);
-    node->prev = NULL;
-    node->next = NULL;
+}
+void tb::LIST::remove(tb::LIST_NODE_HEADER &node) {
+    if (node.prev) {
+        ((tb::LIST_NODE_HEADER *)node.prev)->next = node.next;
+    }
+    if (node.next) {
+        ((tb::LIST_NODE_HEADER *)node.next)->prev = node.prev;
+    }
+    if (this->front == &node) {
+        this->front = node.next;
+    }
+    if (this->back == &node) {
+        this->back = node.prev;
+    }
+    tb_assert((this->front == NULL) == !this->back);
+    node.prev = NULL;
+    node.next = NULL;
 }

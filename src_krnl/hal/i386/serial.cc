@@ -82,46 +82,46 @@ enum {
     MCR_FLAG_LOOPBACK = (1 << 4)
 };
 
-static uint16_t get_divisor(krnl::hal::SERIAL const *self, long baud_rate) {
-    return self->master_clock / baud_rate;
+static uint16_t get_divisor(krnl::hal::SERIAL const &self, long baud_rate) {
+    return self.master_clock / baud_rate;
 }
-static void write_reg(krnl::hal::SERIAL const *self, int reg_index, int value) {
-    krnl::hal::io_out8(self->base_addr + reg_index, value);
+static void write_reg(krnl::hal::SERIAL const &self, int reg_index, int value) {
+    krnl::hal::io_out8(self.base_addr + reg_index, value);
 }
-static int read_reg(krnl::hal::SERIAL const *self, int reg_index) {
-    return krnl::hal::io_in8(self->base_addr + reg_index);
+static int read_reg(krnl::hal::SERIAL const &self, int reg_index) {
+    return krnl::hal::io_in8(self.base_addr + reg_index);
 }
-static void set_dlab(krnl::hal::SERIAL const *self) {
+static void set_dlab(krnl::hal::SERIAL const &self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
 }
-static void clear_dlab(krnl::hal::SERIAL const *self) {
+static void clear_dlab(krnl::hal::SERIAL const &self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) & ~LCR_FLAG_DLAB);
 }
-static void write_ier(krnl::hal::SERIAL const *self, int value) {
+static void write_ier(krnl::hal::SERIAL const &self, int value) {
     clear_dlab(self);
     write_reg(self, REG_IER, value);
 }
-static void write_dl(krnl::hal::SERIAL const *self, long value) {
+static void write_dl(krnl::hal::SERIAL const &self, long value) {
     set_dlab(self);
     write_reg(self, REG_DLL, value & 0xff);
     write_reg(self, REG_DLH, (value >> 8) & 0xff);
 }
-static void write_data(krnl::hal::SERIAL const *self, int value) {
+static void write_data(krnl::hal::SERIAL const &self, int value) {
     clear_dlab(self);
     write_reg(self, REG_DATA, value);
 }
-static int read_data(krnl::hal::SERIAL const *self) {
+static int read_data(krnl::hal::SERIAL const &self) {
     clear_dlab(self);
     return read_reg(self, REG_DATA);
 }
-static int is_ready_to_send(krnl::hal::SERIAL const *self) {
+static int is_ready_to_send(krnl::hal::SERIAL const &self) {
     return (read_reg(self, REG_LSR) & LSR_FLAG_TX_HOLDING_REG_EMPTY) != 0;
 }
-static void wait_lsr_ready_to_send(krnl::hal::SERIAL const *self) {
+static void wait_lsr_ready_to_send(krnl::hal::SERIAL const &self) {
     while (!is_ready_to_send(self)) {
     }
 }
-static krnl::RESULT try_wait_lsr_ready_to_send_timeout(krnl::hal::SERIAL const *self, int max_attempts) {
+static krnl::RESULT try_wait_lsr_ready_to_send_timeout(krnl::hal::SERIAL const &self, int max_attempts) {
     int i;
     for (i = 0; i < max_attempts; i++) {
         if (is_ready_to_send(self)) {
@@ -130,36 +130,36 @@ static krnl::RESULT try_wait_lsr_ready_to_send_timeout(krnl::hal::SERIAL const *
     }
     return krnl::RESULT_ERR_TIMEOUT;
 }
-static int is_ready_to_recv(krnl::hal::SERIAL const *self) {
+static int is_ready_to_recv(krnl::hal::SERIAL const &self) {
     return (read_reg(self, REG_LSR) & LSR_FLAG_DATA_READY) != 0;
 }
-static void wait_lsr_ready_to_recv(krnl::hal::SERIAL const *self) {
+static void wait_lsr_ready_to_recv(krnl::hal::SERIAL const &self) {
     while (!is_ready_to_recv(self)) {
     }
 }
-krnl::RESULT krnl::hal::serial_try_run_loopback_test(krnl::hal::SERIAL const *self) {
+krnl::RESULT krnl::hal::SERIAL::try_run_loopback_test(void) const {
     int old_mcr;
     long waited_counter;
     krnl::RESULT result;
 
-    old_mcr = read_reg(self, REG_MCR);
-    write_reg(self, REG_MCR, old_mcr | MCR_FLAG_LOOPBACK);
-    if ((read_reg(self, REG_MCR) & MCR_FLAG_LOOPBACK) == 0) {
+    old_mcr = read_reg(*this, REG_MCR);
+    write_reg(*this, REG_MCR, old_mcr | MCR_FLAG_LOOPBACK);
+    if ((read_reg(*this, REG_MCR) & MCR_FLAG_LOOPBACK) == 0) {
         /* MCR Write failed */
         result = krnl::RESULT_ERR_IO;
         goto out;
     }
-    result = try_wait_lsr_ready_to_send_timeout(self, 500000);
+    result = try_wait_lsr_ready_to_send_timeout(*this, 500000);
     if (result != krnl::RESULT_OK) {
         /* loopback transmit timeout */
         goto out;
     }
-    if (is_ready_to_recv(self)) {
-        read_data(self);
+    if (is_ready_to_recv(*this)) {
+        read_data(*this);
     }
-    write_data(self, 0x69);
+    write_data(*this, 0x69);
     waited_counter = 0;
-    while (!is_ready_to_recv(self)) {
+    while (!is_ready_to_recv(*this)) {
         if (waited_counter >= 500000) {
             /* loopback response timeout */
             result = krnl::RESULT_ERR_TIMEOUT;
@@ -167,33 +167,33 @@ krnl::RESULT krnl::hal::serial_try_run_loopback_test(krnl::hal::SERIAL const *se
         }
         waited_counter += 1;
     }
-    if (read_data(self) != 0x69) {
+    if (read_data(*this) != 0x69) {
         /* loopback data mismatch" */
         result = krnl::RESULT_ERR_IO;
         goto out;
     }
 out:
-    write_reg(self, REG_MCR, old_mcr);
+    write_reg(*this, REG_MCR, old_mcr);
     return result;
 }
 
-void krnl::hal::serial_init(krnl::hal::SERIAL *self, long baud_rate) {
+void krnl::hal::SERIAL::init(long baud_rate) {
     long divisor;
 
-    tb::memory::set(self, 0, sizeof(*self));
-    self->base_addr = 0x3f8;
-    self->master_clock = 115200;
-    divisor = get_divisor(self, baud_rate);
-    write_ier(self, 0);
-    write_reg(self, REG_MCR, MCR_FLAG_DTR | MCR_FLAG_RTS | MCR_FLAG_OUT1 | MCR_FLAG_OUT2);
-    write_dl(self, divisor);
-    write_reg(self, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
+    tb::memory::set(this, 0, sizeof(*this));
+    this->base_addr = 0x3f8;
+    this->master_clock = 115200;
+    divisor = get_divisor(*this, baud_rate);
+    write_ier(*this, 0);
+    write_reg(*this, REG_MCR, MCR_FLAG_DTR | MCR_FLAG_RTS | MCR_FLAG_OUT1 | MCR_FLAG_OUT2);
+    write_dl(*this, divisor);
+    write_reg(*this, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
 }
-void krnl::hal::serial_write_byte(krnl::hal::SERIAL *self, int byte) {
-    wait_lsr_ready_to_send(self);
-    write_data(self, byte);
+void krnl::hal::SERIAL::write_byte(int byte) {
+    wait_lsr_ready_to_send(*this);
+    write_data(*this, byte);
 }
-int krnl::hal::serial_read_byte(krnl::hal::SERIAL *self) {
-    wait_lsr_ready_to_recv(self);
-    return read_data(self);
+int krnl::hal::SERIAL::read_byte(void) {
+    wait_lsr_ready_to_recv(*this);
+    return read_data(*this);
 }

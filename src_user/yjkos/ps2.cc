@@ -618,7 +618,7 @@ static krnl::RESULT init_device(u::ps2::PORT *port) {
     }
     switch (type) {
     case DEVICE_TYPE_KEYBOARD:
-        res = u::kbd::add(port);
+        res = u::kbd::add(*port);
         if (res != krnl::RESULT_OK) {
             goto fail_bad_ret;
         }
@@ -637,7 +637,7 @@ out:
     return res;
 }
 void received_byte_from_port(u::ps2::PORT *port, uint8_t byte) {
-    u::kbd::ps2_byte_received(port, byte);
+    u::kbd::ps2_byte_received(*port, byte);
 }
 
 /******************************************************************************/

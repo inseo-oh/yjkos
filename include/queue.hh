@@ -25,10 +25,10 @@ struct QUEUE {
 
     /**
      * Adds an element to the queue.
-     * @param ptr Element to enqueue.
+     * @param item Element to enqueue.
      * @return `krnl::RESULT_OK` on success; otherwise, an error code.
      */
-    krnl::RESULT enqueue(T *ptr) { return this->inner.insert(ptr, 0); }
+    krnl::RESULT enqueue(T const &item) { return this->inner.insert(&item, 0); }
 
     /**
      * Removes and returns the oldest element.

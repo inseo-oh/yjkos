@@ -32,6 +32,31 @@ struct ADDRSPACE;
 struct SERIAL {
     long master_clock;   /**< Master clock of the serial port. */
     PORT_ADDR base_addr; /**< Base port address of the serial port. */
+
+    /**
+     * Initializes the serial port and configures it to use the specified baud rate.
+     * @param baud_rate Baud rate to use.
+     */
+    void init(long baud_rate);
+
+    /**
+     * Writes a byte to the serial port.
+     * @param byte Byte to write.
+     */
+    void write_byte(int byte);
+
+    /**
+     * Reads a byte from the serial port.
+     * @return Byte read from the serial port.
+     * @note This is a blocking call.
+     */
+    int read_byte(void);
+
+    /**
+     * Runs the serial port loopback test.
+     * @return krnl::RESULT_OK on success; otherwise, an error code.
+     */
+    krnl::RESULT try_run_loopback_test(void) const;
 };
 
 /** Hardware-specific thread context. */
@@ -195,47 +220,17 @@ void mmu_delete_addrspace(ADDRSPACE *self);
  * Copies the current user-mode MMU page tables to an address space.
  * @param self Address space that receives the current page tables.
  */
-void mmu_snapshot_current_to_addrspace(ADDRSPACE *self);
+void mmu_snapshot_current_to_addrspace(ADDRSPACE &self);
 /**
  * Replaces the current user-mode MMU page tables with the contents of an address space.
  * @param self Address space that contains the page tables to load.
  */
-void mmu_load_from_addrspace(ADDRSPACE const *self);
+void mmu_load_from_addrspace(ADDRSPACE const &self);
 
 /* system_reboot **************************************************************/
 
 /** Reboots the computer. */
 void system_reboot(void);
-
-/* hal_serial *****************************************************************/
-
-/**
- * Runs loopback test on the serial port.
- * @param self Serial port to test.
- * @return krnl::RESULT_OK on success; otherwise, an error code.
- */
-krnl::RESULT serial_try_run_loopback_test(SERIAL const *self);
-
-/**
- * Initializes the serial port and configures it to use the specified baud rate.
- * @param self Serial port to initialize.
- * @param baud_rate Baud rate to use.
- */
-void serial_init(SERIAL *self, long baud_rate);
-
-/**
- * Writes a byte to the serial port.
- * @param self Serial port to write to.
- * @param byte Byte to write.
- */
-void serial_write_byte(SERIAL *self, int byte);
-
-/**
- * Reads a byte from the serial port.
- * @param self Serial port to read from.
- * @return Byte read from the serial port.
- */
-int serial_read_byte(SERIAL *self);
 
 /* hal_trap *******************************************************************/
 
@@ -243,7 +238,7 @@ int serial_read_byte(SERIAL *self);
  * Displays a trap frame for diagnostics.
  * @param frame Trap frame to display.
  */
-void trap_dump_frame(krnl::hal::TRAP_FRAME const *frame);
+void trap_dump_frame(krnl::hal::TRAP_FRAME const &frame);
 
 /* hal_stacktrace **************************************************************/
 
@@ -251,7 +246,7 @@ void trap_dump_frame(krnl::hal::TRAP_FRAME const *frame);
  * Displays a stack trace using the specified trap frame.
  * @param frame Trap frame to use when generating the stack trace.
  */
-void stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const *frame);
+void stacktrace_for_trap_frame(krnl::hal::TRAP_FRAME const &frame);
 
 /** Displays a stack trace using the current stack pointer. */
 void stacktrace_for_current(void);
@@ -266,7 +261,7 @@ extern uint32_t SYSCALL_TRAP_NUMBER;
  * @param input_out Output structure that receives the unpacked system call input.
  * @param frame Trap frame to unpack.
  */
-void syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame);
+void syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const &frame);
 
 /**
  * Prepares a system call return by writing the result to a krnl::hal::TRAP_FRAME.
@@ -301,7 +296,7 @@ void thread_destroy(THREAD *self);
  * @param from Thread to switch from.
  * @param to Thread to switch to.
  */
-void thread_switch_to(THREAD *from, THREAD *to);
+void thread_switch_to(THREAD &from, THREAD &to);
 
 /* PIC ************************************************************************/
 

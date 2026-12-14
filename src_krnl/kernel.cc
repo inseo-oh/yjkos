@@ -42,9 +42,9 @@ void krnl::kmain(void) {
     krnl::sched::init_initial_process();
 
     msg("Starting init...");
-    PROCESS *user_proc = NULL;
+    krnl::PROCESS *user_proc = NULL;
     msg("> Creating init process...");
-    res = krnl::process::create(&user_proc, true);
+    res = krnl::PROCESS::create(&user_proc, true);
     if (res != krnl::RESULT_OK) {
         msg("Unable to create init process (error %08lx: %s)", (long)res, krnl::strerror(res));
         krnl::halt_cpu();
@@ -55,18 +55,20 @@ void krnl::kmain(void) {
     res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     if (res != krnl::RESULT_OK) {
         msg("Unable to load init program: (error %08lx: %s)", (long)res, krnl::strerror(res));
-        krnl::process::unref(user_proc);
+        user_proc->unref();
         krnl::halt_cpu();
     }
     msg("> Creating init thread...");
     THREAD *user_thrd = NULL;
-    res = krnl::thread::create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
+    res = krnl::THREAD::create(&user_thrd, *user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
     if (res != krnl::RESULT_OK) {
         msg("Unable to create init thread: (error %08lx: %s)", (long)res, krnl::strerror(res));
         krnl::halt_cpu();
     }
     msg("> Launching init...");
     krnl::sched::queue(user_thrd);
+    user_proc->unref();
+    user_proc = NULL;
 
     tb_printf("\n\n");
     krnl::dsh::run();

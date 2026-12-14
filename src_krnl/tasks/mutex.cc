@@ -6,6 +6,7 @@
 #include <kernel/hal.hh>
 #include <kernel/tasks/mutex.hh>
 #include <kernel/tasks/sched.hh>
+#include <stddef.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
@@ -27,29 +28,29 @@ static inline void atomic_store_bool(volatile bool *ptr, bool value) {
         : "memory");
 }
 
-bool __mutex_try_lock(MUTEX *self, tb::SOURCE_LOCATION loc) {
+bool krnl::MUTEX::try_lock(tb::SOURCE_LOCATION loc) {
     enter_critical_section();
-    if (atomic_exchange_bool(&self->locked, true)) {
+    if (atomic_exchange_bool(&this->locked, true)) {
         leave_critical_section();
         return false;
     }
-    tb::memory::copy(&self->lock_source, &loc, sizeof(self->lock_source));
+    tb::memory::copy(&this->lock_source, &loc, sizeof(this->lock_source));
     leave_critical_section();
     return true;
 }
 
-void __mutex_lock(MUTEX *self, tb::SOURCE_LOCATION loc) {
+void krnl::MUTEX::lock(tb::SOURCE_LOCATION loc) {
     enter_critical_section();
-    if (!__mutex_try_lock(self, loc)) {
-        krnl::sched::wait_mutex(self, &loc);
-        tb_assert(self->locked);
+    if (!this->try_lock(loc)) {
+        krnl::sched::wait_mutex(*this, loc);
+        tb_assert(this->locked);
     }
     leave_critical_section();
 }
 
-void mutex_unlock(MUTEX *self) {
-    self->lock_source.file_name = NULL;
-    self->lock_source.func_name = NULL;
-    self->lock_source.line = 0;
-    atomic_store_bool(&self->locked, false);
+void krnl::MUTEX::unlock(void) {
+    this->lock_source.file_name = NULL;
+    this->lock_source.func_name = NULL;
+    this->lock_source.line = 0;
+    atomic_store_bool(&this->locked, false);
 }

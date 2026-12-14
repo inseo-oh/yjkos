@@ -15,6 +15,29 @@
 
 struct TRAP_ENTRY {
     tb::VECTOR<krnl::TRAP_CALLBACK *> callbacks;
+
+    krnl::RESULT register_handler(krnl::TRAP_CALLBACK *callback) {
+        return this->callbacks.push(&callback);
+    }
+
+    void dispatch(int trap_num, krnl::hal::TRAP_FRAME *frame) const {
+        for (long i = 0; i < this->callbacks.len(); i++) {
+            krnl::TRAP_CALLBACK *callback = this->callbacks[i];
+            if (callback != NULL) {
+                callback(trap_num, frame);
+            }
+        }
+    }
+
+    void show(int trap_num) const {
+        if (this->callbacks.len() == 0) {
+            return;
+        }
+        tb_printf("+ Trap %d\n", trap_num);
+        for (long i = 0; i < this->callbacks.len(); i++) {
+            tb_printf("|-+ Callback %08lx]\n", (unsigned long)this->callbacks[i]);
+        }
+    }
 };
 
 static TRAP_ENTRY s_traps[YJKERNEL_ARCH_TRAP_COUNT];
@@ -23,30 +46,18 @@ krnl::RESULT krnl::traps_register_handler(int trap_num, krnl::TRAP_CALLBACK *cal
     enter_critical_section();
     tb_assert(trap_num < YJKERNEL_ARCH_TRAP_COUNT);
     TRAP_ENTRY *entry = &s_traps[trap_num];
-    krnl::RESULT res = entry->callbacks.push(&callback);
+    krnl::RESULT res = entry->register_handler(callback);
     leave_critical_section();
     return res;
 }
 extern "C" void krnl::traps_trap(int trap_num, krnl::hal::TRAP_FRAME *frame) {
-    krnl::TRAP_CALLBACK **callbacks = &s_traps[trap_num].callbacks[0];
-    for (long j = 0; j < s_traps[trap_num].callbacks.len(); j++) {
-        if (callbacks[j] != NULL) {
-            callbacks[j](trap_num, frame);
-        }
-    }
+    s_traps[trap_num].dispatch(trap_num, frame);
 }
 void krnl::traps_show(void) {
     enter_critical_section();
     tb_printf("# Traps information\n");
     for (int i = 0; i < YJKERNEL_ARCH_TRAP_COUNT; i++) {
-        TRAP_ENTRY const *entry = &s_traps[i];
-        if (entry->callbacks.len() == 0) {
-            continue;
-        }
-        tb_printf("+ Trap %d\n", i);
-        for (long i = 0; i < entry->callbacks.len(); i++) {
-            tb_printf("|-+ Callback %08lx]\n", (unsigned long)entry->callbacks[i]);
-        }
+        s_traps[i].show(i);
     }
     leave_critical_section();
 }

@@ -9,6 +9,7 @@
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 #include <toolbox/bitmap.hh>
+#include <toolbox/bitmap.hh>
 #include <toolbox/memory.hh>
 #include <toolbox/util.hh>
 

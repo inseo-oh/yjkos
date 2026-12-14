@@ -8,6 +8,7 @@
 #include <kernel/hal.hh>
 #include <kernel/mem/pmm.hh>
 #include <kernel/mem/vmm.hh>
+#include <kernel/mem/vmmflag.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
 #include <kernel/util.hh>
@@ -337,26 +338,45 @@ void krnl::hal::i386_mmu_init(void) {
 struct krnl::hal::ADDRSPACE {
     krnl::ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
-    ADDRSPACE() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {
-    }
+
+    ADDRSPACE() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {}
+    ~ADDRSPACE();
 };
 static krnl::hal::ADDRSPACE const *s_active_addrspace;
+
+krnl::hal::ADDRSPACE::~ADDRSPACE() {
+    tb_assert(this != s_active_addrspace);
+    if (this->pd_alloc.page_count == 0) {
+        return;
+    }
+    if (this->is_user) {
+        uint32_t pde_list[HAL_I386_MMU_KERNEL_PDE_START];
+        this->pd_alloc.base.copy_to(pde_list, sizeof(pde_list));
+        for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
+            uint32_t pde = pde_list[pde_off];
+            if (pde & HAL_I386_MMU_PDE_FLAG_P) {
+                krnl::ALLOCATED_PAGE_INFO page_table(krnl::PHYS_PTR(pde & ~0xfffu), 1);
+                page_table.release();
+            }
+        }
+    }
+    this->pd_alloc.release();
+}
+
 krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_out, void *base, long page_count, bool is_user) {
     tb_assert(tb::util::is_aligned((uintptr_t)base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     krnl::RESULT res;
     krnl::hal::ADDRSPACE *self = new (NOTHROW) krnl::hal::ADDRSPACE;
-    krnl::ALLOCATED_PAGE_INFO alloc_page_info(0, 0);
-    bool page_allocated = false;
     if (!self) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto fail;
     }
-    res = krnl::pmm::malloc(&alloc_page_info, 1);
+    self->is_user = is_user;
+    res = krnl::pmm::malloc(&self->pd_alloc, 1);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    page_allocated = true;
     uint32_t temp_pd[1024];
     for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
         temp_pd[pde_off] = is_user ? 0 : read_pde(pde_off);
@@ -364,45 +384,26 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
     for (int pde_off = HAL_I386_MMU_KERNEL_PDE_START; pde_off < HAL_I386_MMU_ENTRY_COUNT; pde_off++) {
         temp_pd[pde_off] = read_pde(pde_off);
     }
-    temp_pd[1023] = alloc_page_info.base.addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
-    krnl::phys_copy_out(alloc_page_info.base, temp_pd, sizeof(temp_pd));
-    self->pd_alloc = alloc_page_info;
-    self->is_user = is_user;
+    temp_pd[1023] = self->pd_alloc.base.addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
+    self->pd_alloc.base.copy_from(temp_pd, sizeof(temp_pd));
 
     *addrspace_out = self;
     res = krnl::RESULT_OK;
     goto out;
 fail:
-    if (page_allocated) {
-        krnl::pmm::free(&alloc_page_info);
-    }
     delete self;
 out:
     return res;
 }
 void krnl::hal::mmu_delete_addrspace(krnl::hal::ADDRSPACE *self) {
-    if (self == NULL) {
-        return;
+    if (self != NULL) {
+        delete self;
     }
-    tb_assert(self != s_active_addrspace);
-    if (self->is_user) {
-        uint32_t pde_list[HAL_I386_MMU_KERNEL_PDE_START];
-        krnl::phys_copy_in(pde_list, self->pd_alloc.base, sizeof(pde_list));
-        for (int pde_off = 0; pde_off < HAL_I386_MMU_KERNEL_PDE_START; pde_off++) {
-            uint32_t pde = pde_list[pde_off];
-            if (pde & HAL_I386_MMU_PDE_FLAG_P) {
-                krnl::ALLOCATED_PAGE_INFO page_table(krnl::PHYS_PTR(pde & ~0xfffu), 1);
-                krnl::pmm::free(&page_table);
-            }
-        }
-    }
-    krnl::pmm::free(&self->pd_alloc);
-    delete self;
 }
-void krnl::hal::mmu_snapshot_current_to_addrspace(krnl::hal::ADDRSPACE *self) {
+void krnl::hal::mmu_snapshot_current_to_addrspace(krnl::hal::ADDRSPACE &self) {
     (void)self;
 }
-void krnl::hal::mmu_load_from_addrspace(krnl::hal::ADDRSPACE const *self) {
-    krnl::hal::i386_cpu_load_cr3(self->pd_alloc.base.addr);
-    s_active_addrspace = self;
+void krnl::hal::mmu_load_from_addrspace(krnl::hal::ADDRSPACE const &self) {
+    krnl::hal::i386_cpu_load_cr3(self.pd_alloc.base.addr);
+    s_active_addrspace = &self;
 }

@@ -94,15 +94,6 @@ static long bit_index_for_page_pool_block(long level, long block) {
     tb_assert(block < blocks_in_level);
     return start + block;
 }
-
-struct PAGE_POOL {
-    tb::BITMAP bitmap;
-    krnl::PHYS_PTR base;
-    long page_count;
-
-    PAGE_POOL(tb::BITMAP bitmap, krnl::PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
-};
-
 static long to_nearest_block_size(long page_count) {
     /* Adjust page size to nearest 2^n */
     long block_size = 1;
@@ -111,122 +102,130 @@ static long to_nearest_block_size(long page_count) {
     }
     return block_size;
 }
-static long pool_block_size_to_level(PAGE_POOL const *self, long size) {
-    long size_per_block = self->page_count;
-    long curr_level = 0;
-    while (size < size_per_block) {
-        curr_level += 1;
-        size_per_block /= 2;
-    }
-    return curr_level;
-}
-static krnl::RESULT pool_prepare_malloc(
-    long *block_size_out, long *wanted_level_out, long *found_level_out, long *found_block_index_out,
-    PAGE_POOL const *self, long page_count) {
-    tb_assert(page_count != 0);
-    long block_size = to_nearest_block_size(page_count);
-    if (self->page_count < block_size) {
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
-    }
-    long wanted_level = pool_block_size_to_level(self, block_size);
-    long found_level = wanted_level;
-    long found_block_index;
-    while (1) {
-        long bit_start, bit_end;
-        bit_indices_range_for_level(&bit_start, &bit_end, found_level);
-        long found_at = tb::bitmap::find_set_bits(&self->bitmap, bit_start, 1);
-        if (found_at != tb::bitmap_not_found && found_at <= bit_end) {
-            /* Found block */
-            found_block_index = found_at - bit_start;
-            break;
+struct PAGE_POOL {
+    tb::BITMAP bitmap;
+    krnl::PHYS_PTR base;
+    long page_count;
+
+    PAGE_POOL(tb::BITMAP bitmap, krnl::PHYS_PTR base, long page_count) : bitmap(bitmap), base(base), page_count(page_count) {}
+
+    long block_size_to_level(long size) const {
+        long size_per_block = this->page_count;
+        long curr_level = 0;
+        while (size < size_per_block) {
+            curr_level += 1;
+            size_per_block /= 2;
         }
-        if (found_level == 0) {
+        return curr_level;
+    }
+    krnl::RESULT prepare_malloc(
+        long *block_size_out, long *wanted_level_out, long *found_level_out, long *found_block_index_out,
+        long page_count) const {
+        tb_assert(page_count != 0);
+        long block_size = to_nearest_block_size(page_count);
+        if (this->page_count < block_size) {
             return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         }
-        found_level -= 1;
-    }
-    *block_size_out = block_size;
-    *wanted_level_out = wanted_level;
-    *found_level_out = found_level;
-    *found_block_index_out = found_block_index;
-    return krnl::RESULT_OK;
-}
-static krnl::RESULT pool_malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, PAGE_POOL *self, long page_count) {
-    long block_size;
-    long wanted_level;
-    long found_level;
-    long found_block_index;
-    krnl::RESULT res = pool_prepare_malloc(&block_size, &wanted_level, &found_level, &found_block_index, self, page_count);
-    if (res != krnl::RESULT_OK) {
-        return res;
-    }
-    /* If we found block at lower level, split blocks until we reach there. */
-    long curr_level = found_level;
-    long curr_block_index = found_block_index;
-    while (curr_level < wanted_level) {
-        /* Mark current one as unavilable *************************************/
-        long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
-        tb::bitmap::clear_bit(&self->bitmap, bit_index);
-        /* Mark upper block's second block as available. **********************/
-        /* (First block will be marked as unavailable next time, so don't touch that) */
-        bit_index = bit_index_for_page_pool_block(curr_level + 1, (curr_block_index * 2) + 1);
-        tb::bitmap::set_bit(&self->bitmap, bit_index);
-        curr_level += 1;
-        curr_block_index *= 2;
-    }
-    /* Mark resulting block as unavailable ************************************/
-    long bit_index = bit_index_for_page_pool_block(wanted_level, curr_block_index);
-    tb::bitmap::clear_bit(&self->bitmap, bit_index);
-
-    alloc_out->base.addr = self->base.addr + (block_size * curr_block_index * krnl::hal::mmu_page_size);
-    alloc_out->page_count = block_size;
-    return krnl::RESULT_OK;
-}
-static void pool_free(PAGE_POOL *self, krnl::ALLOCATED_PAGE_INFO const *info) {
-    tb_assert(info->page_count > 0);
-    tb_assert(info->page_count <= self->page_count);
-    long offset = info->base.addr - self->base.addr;
-    long pool_size = self->page_count * krnl::hal::mmu_page_size;
-    long alloc_size = info->page_count * krnl::hal::mmu_page_size;
-    tb_assert(offset <= pool_size);
-    tb_assert(alloc_size <= pool_size - offset);
-    long block_size = info->page_count;
-    long curr_block_index = offset / alloc_size;
-    long curr_level = pool_block_size_to_level(self, block_size);
-    tb_assert(block_size <= self->page_count);
-
-    long level = curr_level;
-    long index = curr_block_index;
-    while (level > 0) {
-        level -= 1;
-        index /= 2;
-        /* Check if the block is already free in an ancestor */
-        long parent_bit = bit_index_for_page_pool_block(level, index);
-        tb_assert(!tb::bitmap::is_bit_set(&self->bitmap, parent_bit));
-    }
-    while (1) {
-        /* Mark it as available ***********************************************/
-        long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
-        tb_assert(!tb::bitmap::is_bit_set(&self->bitmap, bit_index));
-
-        tb::bitmap::set_bit(&self->bitmap, bit_index);
-        if (curr_level == 0) {
-            /* No lower levels */
-            break;
+        long wanted_level = this->block_size_to_level(block_size);
+        long found_level = wanted_level;
+        long found_block_index;
+        while (1) {
+            long bit_start, bit_end;
+            bit_indices_range_for_level(&bit_start, &bit_end, found_level);
+            long found_at = this->bitmap.find_set_bits(bit_start, 1);
+            if (found_at != tb::bitmap_not_found && found_at <= bit_end) {
+                /* Found block */
+                found_block_index = found_at - bit_start;
+                break;
+            }
+            if (found_level == 0) {
+                return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            }
+            found_level -= 1;
         }
-        /* See if neighbor block is also available ****************************/
-        long neighbor_bit_index = (curr_block_index % 2 == 0) ? (bit_index + 1) : (bit_index - 1);
-        if (!tb::bitmap::is_bit_set(&self->bitmap, neighbor_bit_index)) {
-            /* Neighbor is in use; No further action is needed. */
-            break;
-        }
-        /* Combine with neighbor block, and move to lower level. **************/
-        tb::bitmap::clear_bit(&self->bitmap, bit_index);
-        tb::bitmap::clear_bit(&self->bitmap, neighbor_bit_index);
-        curr_level -= 1;
-        curr_block_index /= 2;
+        *block_size_out = block_size;
+        *wanted_level_out = wanted_level;
+        *found_level_out = found_level;
+        *found_block_index_out = found_block_index;
+        return krnl::RESULT_OK;
     }
-}
+    krnl::RESULT malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, long page_count) {
+        long block_size;
+        long wanted_level;
+        long found_level;
+        long found_block_index;
+        krnl::RESULT res = this->prepare_malloc(&block_size, &wanted_level, &found_level, &found_block_index, page_count);
+        if (res != krnl::RESULT_OK) {
+            return res;
+        }
+        /* If we found block at lower level, split blocks until we reach there. */
+        long curr_level = found_level;
+        long curr_block_index = found_block_index;
+        while (curr_level < wanted_level) {
+            /* Mark current one as unavilable *************************************/
+            long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
+            this->bitmap.clear_bit(bit_index);
+            /* Mark upper block's second block as available. **********************/
+            /* (First block will be marked as unavailable next time, so don't touch that) */
+            bit_index = bit_index_for_page_pool_block(curr_level + 1, (curr_block_index * 2) + 1);
+            this->bitmap.set_bit(bit_index);
+            curr_level += 1;
+            curr_block_index *= 2;
+        }
+        /* Mark resulting block as unavailable ************************************/
+        long bit_index = bit_index_for_page_pool_block(wanted_level, curr_block_index);
+        this->bitmap.clear_bit(bit_index);
+
+        alloc_out->base.addr = this->base.addr + (block_size * curr_block_index * krnl::hal::mmu_page_size);
+        alloc_out->page_count = block_size;
+        return krnl::RESULT_OK;
+    }
+    void free(krnl::ALLOCATED_PAGE_INFO const *info) {
+        tb_assert(info->page_count > 0);
+        tb_assert(info->page_count <= this->page_count);
+        long offset = info->base.addr - this->base.addr;
+        long pool_size = this->page_count * krnl::hal::mmu_page_size;
+        long alloc_size = info->page_count * krnl::hal::mmu_page_size;
+        tb_assert(offset <= pool_size);
+        tb_assert(alloc_size <= pool_size - offset);
+        long block_size = info->page_count;
+        long curr_block_index = offset / alloc_size;
+        long curr_level = this->block_size_to_level(block_size);
+        tb_assert(block_size <= this->page_count);
+
+        long level = curr_level;
+        long index = curr_block_index;
+        while (level > 0) {
+            level -= 1;
+            index /= 2;
+            /* Check if the block is already free in an ancestor */
+            long parent_bit = bit_index_for_page_pool_block(level, index);
+            tb_assert(!this->bitmap.is_bit_set(parent_bit));
+        }
+        while (1) {
+            /* Mark it as available ***********************************************/
+            long bit_index = bit_index_for_page_pool_block(curr_level, curr_block_index);
+            tb_assert(!this->bitmap.is_bit_set(bit_index));
+
+            this->bitmap.set_bit(bit_index);
+            if (curr_level == 0) {
+                /* No lower levels */
+                break;
+            }
+            /* See if neighbor block is also available ****************************/
+            long neighbor_bit_index = (curr_block_index % 2 == 0) ? (bit_index + 1) : (bit_index - 1);
+            if (!this->bitmap.is_bit_set(neighbor_bit_index)) {
+                /* Neighbor is in use; No further action is needed. */
+                break;
+            }
+            /* Combine with neighbor block, and move to lower level. **************/
+            this->bitmap.clear_bit(bit_index);
+            this->bitmap.clear_bit(neighbor_bit_index);
+            curr_level -= 1;
+            curr_block_index /= 2;
+        }
+    }
+};
 
 /******************************************************************************/
 
@@ -244,7 +243,7 @@ krnl::RESULT krnl::pmm::register_mem(krnl::PHYS_PTR base, long page_count) {
         krnl::RESULT res;
         long pool_size;
         PAGE_POOL_SIZES page_pool_sizes = calculate_page_pool_sizes(remaining_page_count);
-        long word_count = tb::bitmap::needed_word_count(page_pool_sizes.bit_count);
+        long word_count = tb::BITMAP::needed_word_count(page_pool_sizes.bit_count);
         uint32_t *bitmap_buf = new (NOTHROW) uint32_t[word_count];
         if (bitmap_buf == NULL) {
             leave_critical_section();
@@ -252,7 +251,7 @@ krnl::RESULT krnl::pmm::register_mem(krnl::PHYS_PTR base, long page_count) {
         }
         bitmap.words = bitmap_buf;
         bitmap.words_len = word_count;
-        tb::bitmap::set_bit(&bitmap, 0);
+        bitmap.set_bit(0);
         PAGE_POOL pool(bitmap, curr_base, page_pool_sizes.page_count);
         res = s_pools.push(&pool);
         if (res != krnl::RESULT_OK) {
@@ -271,7 +270,7 @@ krnl::RESULT krnl::pmm::malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, long page_c
     enter_critical_section();
     tb_assert(page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
-        if (pool_malloc(alloc_out, &s_pools[i], page_count) == krnl::RESULT_OK) {
+        if (s_pools[i].malloc(alloc_out, page_count) == krnl::RESULT_OK) {
             leave_critical_section();
             return krnl::RESULT_OK;
         }
@@ -279,23 +278,23 @@ krnl::RESULT krnl::pmm::malloc(krnl::ALLOCATED_PAGE_INFO *alloc_out, long page_c
     leave_critical_section();
     return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
 }
-void krnl::pmm::free(krnl::ALLOCATED_PAGE_INFO const *alloc) {
+void krnl::ALLOCATED_PAGE_INFO::release(void) const {
     enter_critical_section();
-    tb_assert(alloc->base.addr != 0);
-    tb_assert(alloc->page_count != 0);
+    tb_assert(this->base.addr != 0);
+    tb_assert(this->page_count != 0);
     for (long i = 0; i < s_pools.len(); i++) {
         PAGE_POOL *pool = &s_pools[i];
         krnl::PHYS_PTR pool_data_start = pool->base;
         krnl::PHYS_PTR pool_data_end = pool_data_start.addr + (krnl::hal::mmu_page_size * pool->page_count) - 1;
-        if ((alloc->base.addr < pool_data_start.addr) || (pool_data_end.addr < alloc->base.addr)) {
+        if ((this->base.addr < pool_data_start.addr) || (pool_data_end.addr < this->base.addr)) {
             continue;
         }
         long pool_size = pool->page_count * krnl::hal::mmu_page_size;
-        long alloc_size = alloc->page_count * krnl::hal::mmu_page_size;
-        long offset = alloc->base.addr - pool->base.addr;
+        long alloc_size = this->page_count * krnl::hal::mmu_page_size;
+        long offset = this->base.addr - pool->base.addr;
         tb_assert(offset < pool_size);
         tb_assert(alloc_size <= pool_size - offset);
-        pool_free(pool, alloc);
+        pool->free(this);
         leave_critical_section();
         return;
     }

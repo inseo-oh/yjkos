@@ -30,7 +30,7 @@ static krnl::hal::SERIAL s_serial;
 
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_t conventional_mem_size) {
     tb::run_constructors();
-    krnl::hal::serial_init(&s_serial, SERIAL_BAUD_RATE);
+    s_serial.init(SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
     msg("Initializing MMU...");
     krnl::hal::i386_mmu_init();
@@ -86,10 +86,10 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
 /* hal_console ****************************************************************/
 
 void krnl::hal::console_write(int chr) {
-    krnl::hal::serial_write_byte(&s_serial, chr);
+    s_serial.write_byte(chr);
 }
 int krnl::hal::console_read(void) {
-    return krnl::hal::serial_read_byte(&s_serial);
+    return s_serial.read_byte();
 }
 
 /* hal_io *********************************************************************/
@@ -154,12 +154,12 @@ void krnl::hal::system_reboot(void) {
 
 uint32_t krnl::hal::SYSCALL_TRAP_NUMBER = 0xa1;
 
-void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const *frame) {
-    input_out->func = frame->eax;
-    input_out->args[0] = frame->ebx;
-    input_out->args[1] = frame->ecx;
-    input_out->args[2] = frame->edx;
-    input_out->args[3] = frame->edi;
+void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const &frame) {
+    input_out->func = frame.eax;
+    input_out->args[0] = frame.ebx;
+    input_out->args[1] = frame.ecx;
+    input_out->args[2] = frame.edx;
+    input_out->args[3] = frame.edi;
 }
 void krnl::hal::syscall_prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result) {
     frame_out->eax = result;

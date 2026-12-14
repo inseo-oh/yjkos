@@ -21,6 +21,9 @@ struct ALLOCATED_PAGE_INFO {
      * @param page_count Number of allocated pages.
      */
     ALLOCATED_PAGE_INFO(krnl::PHYS_PTR base, long page_count) : base(base), page_count(page_count) {}
+
+    /** Returns these pages to the physical memory allocator. */
+    void release(void) const;
 };
 
 #ifdef YJKERNEL_SOURCE
@@ -45,12 +48,6 @@ krnl::RESULT register_mem(krnl::PHYS_PTR base, long page_count);
  * @note The allocator may return more pages than requested.
  */
 krnl::RESULT malloc(ALLOCATED_PAGE_INFO *alloc_out, long page_count);
-
-/**
- * Returns physical pages to the page allocator.
- * @param alloc Allocation returned by krnl::pmm::malloc.
- */
-void free(ALLOCATED_PAGE_INFO const *alloc);
 
 /** @return Total size, in bytes, of physical memory registered with the allocator. */
 long get_total_mem_size(void);

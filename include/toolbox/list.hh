@@ -5,50 +5,51 @@
  */
 #ifndef YJKOS_TOOLBOX_LIST_HH__
 #define YJKOS_TOOLBOX_LIST_HH__
-#include <toolbox/base.hh>
 
 namespace tb {
 
-namespace list {
-
 /**
- * Inserts `node` at the front of the list.
- * @param self List to update.
- * @param node Node to insert. It must not already belong to a list.
+ * Link fields embedded in a node stored in a LIST.
+ * This must be the first member of the containing node structure.
  */
-void insert_front(LIST *self, LIST_NODE_HEADER *node);
+struct LIST_NODE_HEADER {
+    void *prev; /**< Previous node, or NULL if this is the first node. */
+    void *next; /**< Next node, or NULL if this is the last node. */
+};
 
-/**
- * Inserts `node` at the back of the list.
- * @param self List to update.
- * @param node Node to insert. It must not already belong to a list.
- */
-void insert_back(LIST *self, LIST_NODE_HEADER *node);
+/** Doubly linked list of nodes that begin with a LIST_NODE_HEADER. */
+struct LIST {
+    void *front; /**< First node, or NULL if the list is empty. */
+    void *back;  /**< Last node, or NULL if the list is empty. */
 
-/**
- * Inserts `node` after `after`.
- * @param self List to update.
- * @param after Existing node after which to insert `node`.
- * @param node Node to insert. It must not already belong to a list.
- */
-void insert_after(LIST *self, LIST_NODE_HEADER *after, LIST_NODE_HEADER *node);
-
-/**
- * Inserts `node` before `before`.
- * @param self List to update.
- * @param before Existing node before which to insert `node`.
- * @param node Node to insert. It must not already belong to a list.
- */
-void insert_before(LIST *self, LIST_NODE_HEADER *before, LIST_NODE_HEADER *node);
-
-/**
- * Removes `node` from the list and clears its link fields.
- * @param self List to update.
- * @param node Node to remove. It must belong to `self`.
- */
-void remove(LIST *self, LIST_NODE_HEADER *node);
-
-} // namespace list
+    /**
+     * Inserts `node` at the front of the list.
+     * @param node Node to insert. It must not already belong to a list.
+     */
+    void insert_front(LIST_NODE_HEADER &node);
+    /**
+     * Inserts `node` at the back of the list.
+     * @param node Node to insert. It must not already belong to a list.
+     */
+    void insert_back(LIST_NODE_HEADER &node);
+    /**
+     * Inserts `node` after `after`.
+     * @param after Existing node after which to insert `node`.
+     * @param node Node to insert. It must not already belong to a list.
+     */
+    void insert_after(LIST_NODE_HEADER &after, LIST_NODE_HEADER &node);
+    /**
+     * Inserts `node` before `before`.
+     * @param before Existing node before which to insert `node`.
+     * @param node Node to insert. It must not already belong to a list.
+     */
+    void insert_before(LIST_NODE_HEADER &before, LIST_NODE_HEADER &node);
+    /**
+     * Removes `node` from the list and clears its link fields.
+     * @param node Node to remove. It must belong to this list.
+     */
+    void remove(LIST_NODE_HEADER &node);
+};
 
 } // namespace tb
 

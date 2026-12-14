@@ -6,6 +6,7 @@
 #ifndef YJKOS_TOOLBOX_UTIL_HH__
 #define YJKOS_TOOLBOX_UTIL_HH__
 #include <toolbox/base.hh>
+#include <toolbox/srcloc.hh>
 
 namespace tb {
 

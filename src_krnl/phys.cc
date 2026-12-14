@@ -8,10 +8,10 @@
 #include <toolbox/memory.hh>
 #include <toolbox/util.hh>
 
-void krnl::phys_copy_in(void *dest, krnl::PHYS_PTR src, long len) {
+void krnl::PHYS_PTR::copy_to(void *dest, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR src_page = tb::util::align_down(src.addr, krnl::hal::mmu_page_size);
-    long offset = src.addr - src_page.addr;
+    krnl::PHYS_PTR src_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
+    long offset = this->addr - src_page.addr;
     uint8_t *dest_byte = static_cast<uint8_t *>(dest);
     long copy_len;
     for (long i = 0; i < len; dest_byte += copy_len, src_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
@@ -25,10 +25,10 @@ void krnl::phys_copy_in(void *dest, krnl::PHYS_PTR src, long len) {
     }
     leave_critical_section();
 }
-void krnl::phys_copy_out(krnl::PHYS_PTR dest, void const *src, long len) {
+void krnl::PHYS_PTR::copy_from(void const *src, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
-    long offset = dest.addr - dest_page.addr;
+    krnl::PHYS_PTR dest_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
+    long offset = this->addr - dest_page.addr;
     uint8_t const *src_byte = static_cast<uint8_t const *>(src);
     long copy_len;
     for (long i = 0; i < len; src_byte += copy_len, dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
@@ -42,10 +42,10 @@ void krnl::phys_copy_out(krnl::PHYS_PTR dest, void const *src, long len) {
     }
     leave_critical_section();
 }
-void krnl::phys_set(krnl::PHYS_PTR dest, int byte, long len) {
+void krnl::PHYS_PTR::set(int byte, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(dest.addr, krnl::hal::mmu_page_size);
-    long offset = dest.addr - dest_page.addr;
+    krnl::PHYS_PTR dest_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
+    long offset = this->addr - dest_page.addr;
     long copy_len;
     for (long i = 0; i < len; dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
         long max_len = krnl::hal::mmu_page_size - offset;
@@ -58,34 +58,34 @@ void krnl::phys_set(krnl::PHYS_PTR dest, int byte, long len) {
     }
     leave_critical_section();
 }
-uint8_t krnl::phys_read8(krnl::PHYS_PTR at) {
+uint8_t krnl::PHYS_PTR::read8() const {
     uint8_t result;
-    krnl::phys_copy_in(&result, at, sizeof(result));
+    this->copy_to(&result, sizeof(result));
     return result;
 }
-uint16_t krnl::phys_read16(krnl::PHYS_PTR at) {
+uint16_t krnl::PHYS_PTR::read16() const {
     uint16_t result;
-    krnl::phys_copy_in(&result, at, sizeof(result));
+    this->copy_to(&result, sizeof(result));
     return result;
 }
-uint32_t krnl::phys_read32(krnl::PHYS_PTR at) {
+uint32_t krnl::PHYS_PTR::read32() const {
     uint32_t result;
-    krnl::phys_copy_in(&result, at, sizeof(result));
+    this->copy_to(&result, sizeof(result));
     return result;
 }
-void krnl::phys_write8(krnl::PHYS_PTR to, uint8_t val) {
-    krnl::phys_copy_out(to, &val, sizeof(val));
+void krnl::PHYS_PTR::write8(uint8_t val) const {
+    this->copy_from(&val, sizeof(val));
 }
-void krnl::phys_write16(krnl::PHYS_PTR to, uint16_t val) {
-    krnl::phys_copy_out(to, &val, sizeof(val));
+void krnl::PHYS_PTR::write16(uint16_t val) const {
+    this->copy_from(&val, sizeof(val));
 }
-void krnl::phys_write32(krnl::PHYS_PTR to, uint32_t val) {
-    krnl::phys_copy_out(to, &val, sizeof(val));
+void krnl::PHYS_PTR::write32(uint32_t val) const {
+    this->copy_from(&val, sizeof(val));
 }
-void krnl::phys_copy(krnl::PHYS_PTR dest, krnl::PHYS_PTR src, long len) {
+void krnl::PHYS_PTR::copy_from_phys(krnl::PHYS_PTR src, long len) const {
     for (long i = 0; i < len; i++) {
-        krnl::PHYS_PTR dest_ptr = dest.addr + i;
+        krnl::PHYS_PTR dest_ptr = this->addr + i;
         krnl::PHYS_PTR src_ptr = src.addr + i;
-        krnl::phys_write8(dest_ptr, krnl::phys_read8(src_ptr));
+        dest_ptr.write8(src_ptr.read8());
     }
 }

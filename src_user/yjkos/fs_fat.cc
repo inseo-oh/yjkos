@@ -283,7 +283,7 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
         goto out;
     }
-    visited_clusters.words_len = tb::bitmap::needed_word_count((long)fs.cluster_count);
+    visited_clusters.words_len = tb::BITMAP::needed_word_count((long)fs.cluster_count);
     visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[visited_clusters.words_len];
     if (visited_clusters.words == NULL) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
@@ -294,11 +294,11 @@ static krnl::RESULT read_dir(FS &fs, tb::VECTOR<DIRENT> *out, DIRENT const &dire
     }
     while (cluster != 0) {
         uint32_t cluster_index = (uint32_t)(cluster - 2);
-        if (tb::bitmap::is_bit_set(&visited_clusters, cluster_index)) {
+        if (visited_clusters.is_bit_set(cluster_index)) {
             res = krnl::RESULT_ERR_IO;
             goto out;
         }
-        tb::bitmap::set_bit(&visited_clusters, cluster_index);
+        visited_clusters.set_bit(cluster_index);
         res = read_cluster(fs, dirent_buf, &cluster);
         if (res != krnl::RESULT_OK) {
             goto out;
@@ -405,7 +405,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 return krnl::RESULT_ERR_IO;
             }
             if (this->visited_clusters.words == NULL) {
-                this->visited_clusters.words_len = tb::bitmap::needed_word_count((long)this->fs.cluster_count);
+                this->visited_clusters.words_len = tb::BITMAP::needed_word_count((long)this->fs.cluster_count);
                 this->visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[this->visited_clusters.words_len];
                 if (this->visited_clusters.words == NULL) {
                     this->visited_clusters.words_len = 0;
@@ -417,7 +417,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 }
             }
             uint32_t cluster_index = (uint32_t)(this->cluster - 2);
-            if (tb::bitmap::is_bit_set(&this->visited_clusters, cluster_index)) {
+            if (this->visited_clusters.is_bit_set(cluster_index)) {
                 *size = read_size;
                 return krnl::RESULT_ERR_IO;
             }
@@ -434,7 +434,7 @@ krnl::RESULT OPENED_FILE::read(void *buf, long *size) {
                 *size = read_size;
                 return res;
             }
-            tb::bitmap::set_bit(&this->visited_clusters, cluster_index);
+            this->visited_clusters.set_bit(cluster_index);
             this->last_cluster = this->cluster;
             this->next_cluster = cluster;
         }
@@ -489,7 +489,7 @@ krnl::RESULT OPENED_FILE::seek_forward(long size) {
                 return krnl::RESULT_ERR_IO;
             }
             if (this->visited_clusters.words == NULL) {
-                this->visited_clusters.words_len = tb::bitmap::needed_word_count((long)this->fs.cluster_count);
+                this->visited_clusters.words_len = tb::BITMAP::needed_word_count((long)this->fs.cluster_count);
                 this->visited_clusters.words = new (NOTHROW) tb::BITMAP_WORD[this->visited_clusters.words_len];
                 if (this->visited_clusters.words == NULL) {
                     this->visited_clusters.words_len = 0;
@@ -500,7 +500,7 @@ krnl::RESULT OPENED_FILE::seek_forward(long size) {
                 }
             }
             uint32_t cluster_index = (uint32_t)(this->cluster - 2);
-            if (tb::bitmap::is_bit_set(&this->visited_clusters, cluster_index)) {
+            if (this->visited_clusters.is_bit_set(cluster_index)) {
                 return krnl::RESULT_ERR_IO;
             }
             if (this->cluster_buf == NULL) {
@@ -514,7 +514,7 @@ krnl::RESULT OPENED_FILE::seek_forward(long size) {
             if (res != krnl::RESULT_OK) {
                 return res;
             }
-            tb::bitmap::set_bit(&this->visited_clusters, cluster_index);
+            this->visited_clusters.set_bit(cluster_index);
             this->last_cluster = this->cluster;
             this->next_cluster = cluster;
         }

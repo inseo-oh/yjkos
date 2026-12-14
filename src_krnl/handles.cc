@@ -42,7 +42,6 @@ static krnl::HANDLE make_handle(long slot_index, uint32_t generation) {
 }
 
 static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
-    enter_critical_section();
     uint32_t encoded_handle = static_cast<uint32_t>(handle);
     uint32_t encoded_index = encoded_handle & HANDLE_INDEX_MASK;
     uint32_t generation = encoded_handle >> HANDLE_INDEX_BITS;
@@ -57,7 +56,6 @@ static HANDLE_SLOT *get_slot_by_handle(krnl::HANDLE handle) {
     if (!slot->allocated || slot->generation != generation) {
         return NULL;
     }
-    leave_critical_section();
     return slot;
 }
 

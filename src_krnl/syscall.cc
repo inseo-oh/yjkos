@@ -59,7 +59,7 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
     krnl::SYSCALL_INPUT input;
     krnl::VMM_ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
-    krnl::hal::syscall_unpack_input(&input, frame);
+    krnl::hal::syscall_unpack_input(&input, *frame);
     switch (input.func) {
 
     /***************************************************************************
@@ -102,14 +102,14 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         } else if (!is_allowed_user_phys_mapping(phys_base, size)) {
             res = krnl::RESULT_ERR_ACCESS_VIOLATION;
         } else {
-            res = krnl::vmm::alloc_object(&object, addrspace, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
+            res = addrspace->alloc_object(&object, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         }
         if (res == krnl::RESULT_OK) {
             krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
         }
         if (object != NULL) {
-            krnl::vmm::free(object);
+            object->release();
         }
         krnl::hal::syscall_prepare_return(frame, res);
         break;
@@ -132,14 +132,14 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         } else if (!is_allowed_user_phys_mapping(phys_base, size)) {
             res = krnl::RESULT_ERR_ACCESS_VIOLATION;
         } else {
-            res = krnl::vmm::alloc_object_at(&object, addrspace, virt_base, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
+            res = addrspace->alloc_object_at(&object, virt_base, phys_base, (long)size, static_cast<krnl::VMM_MAP_FLAGS>(flags));
         }
         if (res == krnl::RESULT_OK) {
             krnl::hal::syscall_prepare_return(frame, (uint32_t)object->base);
             break;
         }
         if (object != NULL) {
-            krnl::vmm::free(object);
+            object->release();
         }
         krnl::hal::syscall_prepare_return(frame, res);
         break;
@@ -152,14 +152,14 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         void *ptr = (void *)input.args[0];
         krnl::VMM_OBJECT *found_object = NULL;
         for (long i = 0; i < addrspace->allocated_objects.len(); i++) {
-            krnl::VMM_OBJECT *object = &addrspace->allocated_objects[i];
+            krnl::VMM_OBJECT *object = addrspace->allocated_objects[i];
             if (object->base == ptr) {
                 found_object = object;
                 break;
             }
         }
         if (found_object != NULL) {
-            krnl::vmm::free(found_object);
+            found_object->release();
         } else {
             tb_printf("syscall: SYSCALL_VMM_FREE: %p does not match any VM object\n", ptr);
         }

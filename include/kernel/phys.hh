@@ -18,32 +18,55 @@ struct PHYS_PTR {
      * @param addr Physical address in bytes.
      */
     PHYS_PTR(uintptr_t addr) : addr(addr) {}
-};
 
 #ifdef YJKERNEL_SOURCE
-
-/** Copies bytes from physical memory to a virtual memory buffer. */
-void phys_copy_in(void *dest, PHYS_PTR src, long len);
-/** Copies bytes from a virtual memory buffer to physical memory. */
-void phys_copy_out(PHYS_PTR dest, void const *src, long len);
-/** Fills a physical memory range with a byte value. */
-void phys_set(PHYS_PTR dest, int byte, long len);
-/** Reads a value from physical memory. */
-uint8_t phys_read8(PHYS_PTR at);
-/** Reads a value from physical memory. */
-uint16_t phys_read16(PHYS_PTR at);
-/** Reads a value from physical memory. */
-uint32_t phys_read32(PHYS_PTR at);
-/** Writes a value to physical memory. */
-void phys_write8(PHYS_PTR to, uint8_t val);
-/** Writes a value to physical memory. */
-void phys_write16(PHYS_PTR to, uint16_t val);
-/** Writes a value to physical memory. */
-void phys_write32(PHYS_PTR to, uint32_t val);
-/** Copies bytes between physical memory ranges. */
-void phys_copy(PHYS_PTR dest, PHYS_PTR src, long len);
-
+    /**
+     * Copies bytes from this physical address to a virtual memory buffer.
+     * @param dest Destination buffer.
+     * @param len Number of bytes to copy.
+     */
+    void copy_to(void *dest, long len) const;
+    /**
+     * Copies bytes from a virtual memory buffer to this physical address.
+     * @param src Source buffer.
+     * @param len Number of bytes to copy.
+     */
+    void copy_from(void const *src, long len) const;
+    /**
+     * Copies bytes from another physical address to this physical address.
+     * @param src Source physical address.
+     * @param len Number of bytes to copy.
+     */
+    void copy_from_phys(PHYS_PTR src, long len) const;
+    /**
+     * Fills the physical memory range beginning at this address.
+     * @param byte Value written to each byte.
+     * @param len Number of bytes to fill.
+     */
+    void set(int byte, long len) const;
+    /** @return The 8-bit value at this physical address. */
+    uint8_t read8() const;
+    /** @return The 16-bit value at this physical address. */
+    uint16_t read16() const;
+    /** @return The 32-bit value at this physical address. */
+    uint32_t read32() const;
+    /**
+     * Writes an 8-bit value to this physical address.
+     * @param val Value to write.
+     */
+    void write8(uint8_t val) const;
+    /**
+     * Writes a 16-bit value to this physical address.
+     * @param val Value to write.
+     */
+    void write16(uint16_t val) const;
+    /**
+     * Writes a 32-bit value to this physical address.
+     * @param val Value to write.
+     */
+    void write32(uint32_t val) const;
 #endif
+};
 
 } // namespace krnl
 

@@ -211,9 +211,8 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         ALLOC_RANGE const *entry = &merged_ranges[i];
         uintptr_t address = entry->start_page * krnl::hal::mmu_page_size;
         long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu_page_size;
-        res = krnl::vmm::alloc_at(
+        res = addrspace->alloc_at(
             &objects[i],
-            addrspace,
             (void *)address,
             alloc_size,
             entry->flags | krnl::VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
@@ -221,7 +220,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         map_flags[i] = entry->flags;
         if (res != krnl::RESULT_OK) {
             for (long j = 0; j < i; j++) {
-                krnl::vmm::free(objects[j]);
+                objects[j]->release();
             }
             goto out;
         }
@@ -231,7 +230,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
     {
         enter_critical_section();
         krnl::VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
-        krnl::vmm::switch_to_user_addrspace(addrspace);
+        krnl::vmm::switch_to_user_addrspace(*addrspace);
         for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
             uint32_t p_type = elf_getProgramHeaderType(&elf, i);
             uint32_t p_memsz = elf_getProgramHeaderMemorySize(&elf, i);
@@ -252,7 +251,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             krnl::hal::mmu_remap(object->base, object->size / krnl::hal::mmu_page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }
         if (old_addrspace != NULL) {
-            krnl::vmm::switch_to_user_addrspace(old_addrspace);
+            krnl::vmm::switch_to_user_addrspace(*old_addrspace);
         }
         leave_critical_section();
     }

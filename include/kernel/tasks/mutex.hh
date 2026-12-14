@@ -6,8 +6,10 @@
 #ifndef INCLUDE_KERNEL_TASKS_MUTEX_HH__
 #define INCLUDE_KERNEL_TASKS_MUTEX_HH__
 #include <stdbool.h>
-#include <toolbox/base.hh>
+#include <toolbox/srcloc.hh>
 #include <toolbox/util.hh>
+
+namespace krnl {
 
 /**
  * Mutex that protects a shared resource.
@@ -16,36 +18,38 @@
 struct MUTEX {
     bool locked;                     /**< Whether the mutex is locked. */
     tb::SOURCE_LOCATION lock_source; /**< Source location that most recently acquired the mutex. */
+
+    /**
+     * Attempts to acquire the mutex without waiting.
+     * @param loc Source location of the lock attempt.
+     * @return true if this call acquired the mutex; false if it was already locked.
+     */
+    bool try_lock(tb::SOURCE_LOCATION loc);
+
+    /**
+     * Acquires the mutex, suspending the current thread until it is available.
+     * @param loc Source location of the lock attempt.
+     */
+    void lock(tb::SOURCE_LOCATION loc);
+
+    /** Releases the mutex. */
+    void unlock(void);
+
+    /** @return true if the mutex is locked; otherwise, false. */
+    bool is_locked(void) const {
+        return this->locked;
+    }
 };
 
-/**
- * Attempts to acquire a mutex without waiting.
- * @param self Mutex to acquire.
- * @param loc Source location of the lock attempt.
- * @return true if this call acquired the mutex; false if it was already locked.
- */
-bool __mutex_try_lock(MUTEX *self, tb::SOURCE_LOCATION loc);
-
-/**
- * Acquires a mutex, suspending the current thread until the mutex is available.
- * @param self Mutex to acquire.
- * @param loc Source location of the lock attempt.
- */
-void __mutex_lock(MUTEX *self, tb::SOURCE_LOCATION loc);
-
-/**
- * Releases a mutex.
- * @param self Mutex to release.
- */
-void mutex_unlock(MUTEX *self);
+} // namespace krnl
 
 /**
  * Attempts to acquire `self` without waiting and records the call site.
  * @return true if this call acquired the mutex; false if it was already locked.
  */
-#define mutex_try_lock(self) __mutex_try_lock(self, tb_source_location())
+#define mutex_try_lock(self) ((self)->try_lock(tb_source_location()))
 
 /** Acquires `self`, waiting until it becomes available, and records the call site. */
-#define mutex_lock(self) __mutex_lock(self, tb_source_location())
+#define mutex_lock(self) ((self)->lock(tb_source_location()))
 
 #endif

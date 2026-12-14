@@ -95,15 +95,13 @@ void krnl::hal::thread_destroy(krnl::hal::THREAD *self) {
 
 extern "C" void hal_i386_context_switch(void **old_stack_ptr, void *new_stack_ptr, uint32_t restore_with_iret);
 
-void krnl::hal::thread_switch_to(krnl::hal::THREAD *from, krnl::hal::THREAD *to) {
-    tb_assert(from);
-    tb_assert(to);
-    krnl::hal::i386_gdt_set_esp0(to->esp0_stack);
-    void **from_saved_esp = &from->saved_esp;
-    void *to_saved_esp = to->saved_esp;
-    bool restore_with_iret = to->restore_with_iret;
+void krnl::hal::thread_switch_to(krnl::hal::THREAD &from, krnl::hal::THREAD &to) {
+    krnl::hal::i386_gdt_set_esp0(to.esp0_stack);
+    void **from_saved_esp = &from.saved_esp;
+    void *to_saved_esp = to.saved_esp;
+    bool restore_with_iret = to.restore_with_iret;
     if (restore_with_iret) {
-        to->restore_with_iret = false;
+        to.restore_with_iret = false;
     }
     hal_i386_context_switch(from_saved_esp, to_saved_esp, restore_with_iret);
 }

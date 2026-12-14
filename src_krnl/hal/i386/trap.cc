@@ -14,20 +14,20 @@
 
 static krnl::MSG msg("i386/trap");
 
-void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const *frame) {
+void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const &frame) {
     msg(
         "eax=%08lx ebx=%08lx ecx=%08lx edx=%08lx esi=%08lx edi=%08lx\n",
-        (unsigned long)frame->eax, (unsigned long)frame->ebx,
-        (unsigned long)frame->ecx, (unsigned long)frame->edx,
-        (unsigned long)frame->esi, (unsigned long)frame->edi);
+        (unsigned long)frame.eax, (unsigned long)frame.ebx,
+        (unsigned long)frame.ecx, (unsigned long)frame.edx,
+        (unsigned long)frame.esi, (unsigned long)frame.edi);
     msg(
         "ebp=%08lx eip=%08lx efl=%08lx cs =%08lx ds =%08lx es =%08lx\n",
-        (unsigned long)frame->ebp, (unsigned long)frame->eip,
-        (unsigned long)frame->eflags, (unsigned long)frame->cs,
-        (unsigned long)frame->ds, (unsigned long)frame->es);
+        (unsigned long)frame.ebp, (unsigned long)frame.eip,
+        (unsigned long)frame.eflags, (unsigned long)frame.cs,
+        (unsigned long)frame.ds, (unsigned long)frame.es);
     msg(
         "fs =%08lx gs =%08lx\n",
-        (unsigned long)frame->fs, (unsigned long)frame->gs);
+        (unsigned long)frame.fs, (unsigned long)frame.gs);
 }
 
 /* Generic exception handler **************************************************/
@@ -36,7 +36,7 @@ static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     msg(
         "fatal exception %d occured (error code %0lx)\n",
         trap_num, (unsigned long)frame->err_code);
-    krnl::hal::trap_dump_frame(frame);
+    krnl::hal::trap_dump_frame(*frame);
     krnl::halt_cpu();
 }
 
@@ -56,7 +56,7 @@ static void page_fault_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         (frame->err_code & PF_FLAG_P) != 0,
         (frame->err_code & PF_FLAG_W) != 0,
         (frame->err_code & PF_FLAG_U) != 0,
-        frame);
+        *frame);
 }
 
 /* Initialization *************************************************************/
