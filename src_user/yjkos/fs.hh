@@ -19,10 +19,10 @@ namespace fs {
 
 /** A calendar date and time normalized across filesystems. */
 struct DATE_TIME {
-    uint16_t year; /**< Full calendar year. */
-    uint8_t month; /**< Month from 1 through 12. */
-    uint8_t day;   /**< Day of the month from 1 through 31. */
-    uint8_t hour;  /**< Hour from 0 through 23. */
+    uint16_t year;  /**< Full calendar year. */
+    uint8_t month;  /**< Month from 1 through 12. */
+    uint8_t day;    /**< Day of the month from 1 through 31. */
+    uint8_t hour;   /**< Hour from 0 through 23. */
     uint8_t minute; /**< Minute from 0 through 59. */
     uint8_t second; /**< Second from 0 through 59. */
     bool valid;     /**< Whether the source filesystem supplied a valid date and time. */
@@ -32,10 +32,10 @@ struct DATE_TIME {
 
 /** Volume properties needed for a directory summary. */
 struct VOLUME_INFO {
-    char label[12];       /**< Null-terminated volume label; empty if the volume has no label. */
+    char label[12];         /**< Null-terminated volume label; empty if the volume has no label. */
     uint32_t serial_number; /**< Filesystem volume serial number, or zero if unavailable. */
-    uint64_t total_bytes; /**< Total volume capacity in bytes. */
-    uint64_t free_bytes;  /**< Free volume capacity in bytes. */
+    uint64_t total_bytes;   /**< Total volume capacity in bytes. */
+    uint64_t free_bytes;    /**< Free volume capacity in bytes. */
 
     VOLUME_INFO() : serial_number(0), total_bytes(0), free_bytes(0) {
         for (size_t i = 0; i < sizeof(this->label); i++) {
