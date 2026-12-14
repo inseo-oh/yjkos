@@ -6,9 +6,6 @@
 #include "command/command.hh"
 #include "disk.hh"
 #include "diskata.hh"
-#include "fs.hh"
-#include "fs_fat.hh"
-#include "kbd.hh"
 #include "ps2.hh"
 #include <kernel/result.hh>
 #include <stddef.h>
