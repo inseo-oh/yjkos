@@ -4,7 +4,6 @@
  * See LICENSE for details.
  */
 
-/** @file */
 #ifndef QUEUE_H__
 #define QUEUE_H__
 #include <kernel/result.hh>
@@ -13,47 +12,30 @@
 
 namespace tb {
 
-/** Queue backed by a vector. */
 template <typename T>
 struct QUEUE {
-    VECTOR<T> inner; /**< Queue elements, with the front at index zero. */
+    VECTOR<T> elements;
 
     QUEUE() {}
 
-    /** @return true if the queue has no elements. */
-    bool is_empty() const { return inner.len() == 0; }
+    bool is_empty() const { return elements.len() == 0; }
 
-    /**
-     * Adds an element to the queue.
-     * @param item Element to enqueue.
-     * @return `krnl::RESULT_OK` on success; otherwise, an error code.
-     */
-    krnl::RESULT enqueue(T const &item) { return this->inner.insert(&item, 0); }
+    krnl::RESULT enqueue(T const &item) { return this->elements.insert(&item, 0); }
 
-    /**
-     * Removes and returns the oldest element.
-     * @param out Receives the removed element.
-     * @return true if an element was removed; false if the queue was empty.
-     */
-    bool dequeue(T *out) {
+    bool dequeue(T *item_out) {
         if (this->is_empty()) {
             return false;
         }
-        *out = this->inner[0];
-        this->inner.pop();
+        *item_out = this->elements[0];
+        this->elements.pop();
         return true;
     }
 
-    /**
-     * Copies the oldest element without removing it.
-     * @param out Receives the first element.
-     * @return true if an element was copied; false if the queue was empty.
-     */
-    bool peek(T *out) const {
+    bool peek(T *item_out) const {
         if (this->is_empty()) {
             return false;
         }
-        *out = this->inner[0];
+        *item_out = this->elements[0];
         return true;
     }
 

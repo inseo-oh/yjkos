@@ -14,12 +14,12 @@
 #include <toolbox/util.hh>
 #include <vector.hh>
 
-static void to_abs_block_range(size_t *firstaddr_out, u::disk::PARTITION *self, u::disk::LBA block_addr, size_t *blockcount_inout) {
-    tb_assert(self->block_count > 0);
-    size_t disk_first_block_addr = self->start_block_addr;
-    size_t disk_last_block_addr = self->start_block_addr + (self->block_count - 1);
+static void to_abs_block_range(size_t *first_block_addr_out, u::disk::PARTITION *partition, u::disk::LBA block_addr, size_t *block_count_in_out) {
+    tb_assert(partition->block_count > 0);
+    size_t disk_first_block_addr = partition->start_block_addr;
+    size_t disk_last_block_addr = partition->start_block_addr + (partition->block_count - 1);
     size_t first_abs_addr = 0;
-    size_t final_block_count = *blockcount_inout;
+    size_t final_block_count = *block_count_in_out;
     if (disk_last_block_addr - disk_first_block_addr < block_addr) {
         final_block_count = 0;
     } else {
@@ -28,12 +28,12 @@ static void to_abs_block_range(size_t *firstaddr_out, u::disk::PARTITION *self, 
             final_block_count = disk_last_block_addr - first_abs_addr + 1;
         }
     }
-    *firstaddr_out = first_abs_addr;
-    *blockcount_inout = final_block_count;
+    *first_block_addr_out = first_abs_addr;
+    *block_count_in_out = final_block_count;
 }
 
-krnl::RESULT u::disk::PARTITION::read(void *buf, u::disk::LBA block_addr, size_t *block_count) {
-    size_t final_block_count = *block_count;
+krnl::RESULT u::disk::PARTITION::read(void *buf, u::disk::LBA block_addr, size_t *block_count_in_out) {
+    size_t final_block_count = *block_count_in_out;
     size_t first_abs_addr = 0;
     to_abs_block_range(&first_abs_addr, this, block_addr, &final_block_count);
     if (final_block_count != 0) {
@@ -42,13 +42,13 @@ krnl::RESULT u::disk::PARTITION::read(void *buf, u::disk::LBA block_addr, size_t
             return res;
         }
     }
-    *block_count = final_block_count;
+    *block_count_in_out = final_block_count;
     return krnl::RESULT_OK;
 }
 
-krnl::RESULT u::disk::PARTITION::write(void *buf, u::disk::LBA block_addr, size_t *block_count) {
+krnl::RESULT u::disk::PARTITION::write(void *buf, u::disk::LBA block_addr, size_t *block_count_in_out) {
     size_t first_abs_addr = 0;
-    size_t final_block_count = *block_count;
+    size_t final_block_count = *block_count_in_out;
     to_abs_block_range(&first_abs_addr, this, block_addr, &final_block_count);
     if (final_block_count != 0) {
         krnl::RESULT res = this->disk->write(buf, first_abs_addr, final_block_count);
@@ -56,7 +56,7 @@ krnl::RESULT u::disk::PARTITION::write(void *buf, u::disk::LBA block_addr, size_
             return res;
         }
     }
-    *block_count = final_block_count;
+    *block_count_in_out = final_block_count;
     return krnl::RESULT_OK;
 }
 
@@ -67,7 +67,7 @@ krnl::RESULT u::disk::PARTITION::read_exact(void *buf, u::disk::LBA block_addr, 
         return res;
     }
     if (new_block_count != block_count) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
     return krnl::RESULT_OK;
 }
@@ -79,23 +79,23 @@ krnl::RESULT u::disk::PARTITION::write_exact(void *buf, u::disk::LBA block_addr,
         return res;
     }
     if (new_block_count != block_count) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
     return krnl::RESULT_OK;
 }
 
-struct mbr_entry {
+struct MBR_PARTITION_ENTRY {
     uint32_t start_lba;
     uint32_t sector_count;
     uint8_t partition_type;
     uint8_t flags;
 };
 
-static void mbr_entry_at(struct mbr_entry *out, uint8_t const *ptr) {
-    out->flags = ptr[0x0];
-    out->partition_type = ptr[0x4];
-    out->start_lba = *((uint32_t *)&ptr[0x8]);
-    out->sector_count = *((uint32_t *)&ptr[0xc]);
+static void mbr_entry_at(struct MBR_PARTITION_ENTRY *entry_out, uint8_t const *entry_bytes) {
+    entry_out->flags = entry_bytes[0x0];
+    entry_out->partition_type = entry_bytes[0x4];
+    entry_out->start_lba = *((uint32_t *)&entry_bytes[0x8]);
+    entry_out->sector_count = *((uint32_t *)&entry_bytes[0xc]);
 }
 
 /******************************************************************************/
@@ -114,30 +114,30 @@ size_t u::disk::partition_count(void) {
 
 krnl::RESULT u::disk::get_partition(char drive_letter, u::disk::PARTITION **partition_out) {
     if (partition_out == NULL) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
     if ('a' <= drive_letter && drive_letter <= 'z') {
         drive_letter -= 'a' - 'A';
     }
     if (drive_letter < 'A' || 'Z' < drive_letter) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
-    size_t partition_index = drive_letter - 'A';
-    if (partition_index >= (size_t)s_partitions.len()) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+    size_t partition_idx = drive_letter - 'A';
+    if (partition_idx >= (size_t)s_partitions.len()) {
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
-    *partition_out = s_partitions[partition_index];
+    *partition_out = s_partitions[partition_idx];
     return krnl::RESULT_OK;
 }
 
 static krnl::RESULT register_partition(u::disk::DISK *disk, u::disk::LBA start_block_addr, size_t block_count) {
     krnl::RESULT res;
     if (26 <= s_partitions.len()) {
-        return krnl::RESULT_ERR_INVALID_ARGUMENT;
+        return krnl::RESULT_ERR_INVALID_ARG;
     }
     u::disk::PARTITION *part = new (NOTHROW) u::disk::PARTITION;
     if (part == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto fail;
     }
     part->disk = disk;
@@ -163,7 +163,7 @@ static bool parse_mbr(u::disk::DISK *disk, uint8_t const *first_block, size_t bl
         /* No valid MBR */
         return false;
     }
-    struct mbr_entry mbrentries[4];
+    struct MBR_PARTITION_ENTRY mbrentries[4];
     mbr_entry_at(&mbrentries[0], &first_block[0x1be]);
     mbr_entry_at(&mbrentries[1], &first_block[0x1ce]);
     mbr_entry_at(&mbrentries[2], &first_block[0x1de]);
@@ -174,7 +174,7 @@ static bool parse_mbr(u::disk::DISK *disk, uint8_t const *first_block, size_t bl
         if (mbrentries[i].partition_type == 0x00) {
             continue;
         }
-        disk->printf("[%u] %02x     %02x    %08x  %u MiB\n", i, mbrentries[i].flags, mbrentries[i].partition_type, mbrentries[i].start_lba, tb::util::size_to_blocks(mbrentries[i].sector_count, (1024 * 1024 / MBR_BLOCK_SIZE)));
+        disk->printf("[%u] %02x     %02x    %08x  %u MiB\n", i, mbrentries[i].flags, mbrentries[i].partition_type, mbrentries[i].start_lba, tb::size_to_blocks(mbrentries[i].sector_count, (1024 * 1024 / MBR_BLOCK_SIZE)));
     }
     disk->printf("----------------------------------------\n");
     for (size_t i = 0; i < sizeof(mbrentries) / sizeof(*mbrentries); i++) {

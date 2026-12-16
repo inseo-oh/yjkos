@@ -21,19 +21,19 @@ enum {
     PIT_MODE_FLAG_BINMODE = (0 << 1) /* Binary/BCD mode (Bit 0) */,
 
     PIT_IRQ = 0,
-    FREQ_MILLIS = 1
+    TICK_MS = 1
 };
 
 static uint16_t counter_value_from_hz(long hz) {
     return (PIT_FREQ / hz);
 }
 
-static long hz_from_millis(long millis) {
-    return 1000 / millis;
+static long hz_from_ms(long ms) {
+    return 1000 / ms;
 }
 
-static uint16_t counter_from_millis(long millis) {
-    return counter_value_from_hz(hz_from_millis(millis));
+static uint16_t counter_from_ms(long ms) {
+    return counter_value_from_hz(hz_from_ms(ms));
 }
 
 static void short_internal_delay() {
@@ -42,14 +42,14 @@ static void short_internal_delay() {
 
 static void irq_handler(int irq_num) {
     (void)irq_num;
-    krnl::increment_ticktime();
+    krnl::increment_uptime_ms();
     krnl::sched::schedule();
 }
 
 void krnl::hal::i386_pit_init() {
     enter_critical_section();
     krnl::hal::i386_pic_mask_irq(PIT_IRQ);
-    uint16_t init_counter = counter_from_millis(FREQ_MILLIS);
+    uint16_t init_counter = counter_from_ms(TICK_MS);
     krnl::hal::io_out8(
         PIT_MODE_PORT,
         PIT_MODE_FLAG_SELECT_CH0 | PIT_MODE_FLAG_ACCESS_LSB_MSB | PIT_MODE_FLAG_OP_RATEGEN | PIT_MODE_FLAG_BINMODE);

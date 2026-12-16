@@ -4,7 +4,6 @@
  * See LICENSE for details.
  */
 
-/** @file */
 #ifndef VECTOR_H__
 #define VECTOR_H__
 #include <kernel/result.hh>
@@ -13,7 +12,6 @@
 
 namespace tb {
 
-/** @cond INTERNAL */
 
 namespace detail {
 
@@ -25,8 +23,8 @@ struct VECTOR {
     VECTOR();
     VECTOR(void *data, long len);
     ~VECTOR();
-    krnl::RESULT insert(void const *ptr, long insert_index, long item_size);
-    void remove_by_index(long index, long item_size);
+    krnl::RESULT insert(void const *ptr, long insert_idx, long item_size);
+    void remove_by_idx(long idx, long item_size);
     void remove_by_item(void const *ptr, long item_size);
     krnl::RESULT push(void const *ptr, long item_size);
     void pop(long item_size);
@@ -37,144 +35,69 @@ private:
 };
 
 } /* namespace detail */
-/** @endcond */
 
-/**
- * Dynamically sized array of `T` items allocated from the kernel heap.
- *
- * Items are copied, shifted, and relocated as raw bytes. Use only types whose
- * values remain valid after bytewise copying and relocation, such as pointers
- * and plain data structures. Constructors and destructors for individual
- * items are not called, and resources referenced by an item are not owned by
- * the vector. The vector itself cannot be copied.
- *
- * @tparam T Bytewise-copyable and bytewise-relocatable item type.
- */
 template <typename T>
 struct VECTOR {
-    detail::VECTOR inner; /**< Type-erased storage owned by this vector. */
+    detail::VECTOR storage;
 
-    /** Creates an empty vector. */
     VECTOR() {}
 
-    /**
-     * Creates a vector by adopting an existing heap-allocated array.
-     * @param data Array to own, or NULL for an empty array.
-     * @param len Number of items stored in `data`.
-     *
-     * @note The vector takes ownership of `data` and releases it with
-     * `delete[]`. The allocation must be compatible with the kernel allocator;
-     * if `data` is NULL, `len` must be zero.
-     */
-    VECTOR(T *data, long len) : inner(data, len) {}
+    VECTOR(T *data, long len) : storage(data, len) {}
 
-    /**
-     * Transfers this vector's allocation and item count to another vector.
-     * Any allocation already owned by the destination is released first.
-     * @param another Destination vector.
-     *
-     * @note After the transfer, this vector is empty and `another` owns the
-     * allocation. Moving a vector to itself has no effect.
-     */
-    void move_to(VECTOR<T> *another) {
-        if (another == this) {
+    void move_to(VECTOR<T> *dest) {
+        if (dest == this) {
             return;
         }
-        ::operator delete[](another->inner.data);
-        another->inner.data = this->inner.data;
-        another->inner.len = this->inner.len;
-        another->inner.capacity = this->inner.capacity;
-        this->inner.data = NULL;
-        this->inner.len = 0;
-        this->inner.capacity = 0;
+        ::operator delete[](dest->storage.data);
+        dest->storage.data = this->storage.data;
+        dest->storage.len = this->storage.len;
+        dest->storage.capacity = this->storage.capacity;
+        this->storage.data = NULL;
+        this->storage.len = 0;
+        this->storage.capacity = 0;
     }
 
-    /**
-     * Releases the backing allocation and resets the vector to an empty state.
-     * @note Items are not destroyed. Release any resources they own before clearing.
-     */
     void clear() {
-        ::operator delete[](this->inner.data);
-        this->inner.data = NULL;
-        this->inner.len = 0;
-        this->inner.capacity = 0;
+        ::operator delete[](this->storage.data);
+        this->storage.data = NULL;
+        this->storage.len = 0;
+        this->storage.capacity = 0;
     }
 
-    /**
-     * Inserts a copy of an item at the given index.
-     * @param ptr Item to copy into the vector.
-     * @param insert_idx Insertion index, from zero through `len()`.
-     * @return krnl::RESULT_OK on success; otherwise, an error code.
-     *
-     * @note `ptr` must not point to an item stored in this vector. Insertion
-     * may reallocate the backing storage or move existing items, invalidating
-     * such a pointer before it is copied.
-     */
     krnl::RESULT insert(T const *ptr, long insert_idx) {
-        return this->inner.insert(ptr, insert_idx, sizeof(T));
+        return this->storage.insert(ptr, insert_idx, sizeof(T));
     }
 
-    /**
-     * Removes the item at `index`.
-     * @param index Item index in `[0, len())`.
-     */
-    void remove_by_index(long index) {
-        return this->inner.remove_by_index(index, sizeof(T));
+    void remove_by_idx(long idx) {
+        return this->storage.remove_by_idx(idx, sizeof(T));
     }
 
-    /**
-     * Removes the item pointed to by `ptr`.
-     * @param ptr Address of the item to remove.
-     * @note `ptr` must point to an item currently stored in this vector.
-     */
     void remove_by_item(T const *ptr) {
-        return this->inner.remove_by_item(ptr, sizeof(T));
+        return this->storage.remove_by_item(ptr, sizeof(T));
     }
 
-    /**
-     * Appends a copy of an item to the vector.
-     * @param ptr Item to copy. It must not point into this vector's storage.
-     * @return krnl::RESULT_OK on success; otherwise, an error code.
-     */
     krnl::RESULT push(T const *ptr) {
-        return this->inner.push(ptr, sizeof(T));
+        return this->storage.push(ptr, sizeof(T));
     }
 
-    /** Removes the last item. The vector must not be empty. */
     void pop() {
-        return this->inner.pop(sizeof(T));
+        return this->storage.pop(sizeof(T));
     }
 
-    /**
-     * Returns the item at `index`.
-     * @param index Item index in `[0, len())`.
-     * @return Mutable reference to the item.
-     */
-    T &operator[](long index) {
-        return ((T *)this->inner.data)[index];
+    T &operator[](long idx) {
+        return ((T *)this->storage.data)[idx];
     }
 
-    /**
-     * Returns the item at `index`.
-     * @param index Item index in `[0, len())`.
-     * @return Read-only reference to the item.
-     */
-    T const &operator[](long index) const {
-        return ((T *)this->inner.data)[index];
+    T const &operator[](long idx) const {
+        return ((T *)this->storage.data)[idx];
     }
 
-    /**
-     * @return Number of items in the vector.
-     */
     long len() const {
-        return this->inner.len;
+        return this->storage.len;
     }
 
-    /**
-     * @return Number of items that fit without reallocating.
-     */
     long capacity() const {
-        return this->inner.capacity;
+        return this->storage.capacity;
     }
 
 private:

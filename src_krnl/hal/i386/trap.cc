@@ -35,7 +35,7 @@ void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const &frame) {
 static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     msg(
         "fatal exception %d occured (error code %0lx)\n",
-        trap_num, (unsigned long)frame->err_code);
+        trap_num, (unsigned long)frame->error_code);
     krnl::hal::trap_dump_frame(*frame);
     krnl::halt_cpu();
 }
@@ -53,9 +53,9 @@ static void page_fault_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     uint32_t fault_addr = krnl::hal::i386_cpu_read_cr2();
     krnl::vmm::page_fault(
         (void *)fault_addr,
-        (frame->err_code & PF_FLAG_P) != 0,
-        (frame->err_code & PF_FLAG_W) != 0,
-        (frame->err_code & PF_FLAG_U) != 0,
+        (frame->error_code & PF_FLAG_P) != 0,
+        (frame->error_code & PF_FLAG_W) != 0,
+        (frame->error_code & PF_FLAG_U) != 0,
         *frame);
 }
 

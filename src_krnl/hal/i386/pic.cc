@@ -90,32 +90,32 @@ void krnl::hal::i386_pic_unmask_irq(int irq) {
     set_irq_mask(get_irq_mask() & ~(1 << irq));
 }
 
-struct IRQ_CONTEXT {
+struct IRQ_HANDLER_LIST {
     tb::VECTOR<krnl::hal::HAL_I386_IRQ_HANDLER *> handlers;
 };
 
-static IRQ_CONTEXT s_irq_contexts[IRQS_TOTAL];
-static uint32_t s_irq_state;
+static IRQ_HANDLER_LIST s_irq_handler_lists[IRQS_TOTAL];
+static uint32_t s_pending_irq_mask;
 
 static void irq_trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)frame;
     int irq_num = (trap_num - PIC_VECTOR_BASE);
     tb_assert(irq_num < IRQS_TOTAL);
-    bool is_suprious_irq = check_spurious_irq(irq_num);
-    if (!is_suprious_irq) {
+    bool is_spurious_irq = check_spurious_irq(irq_num);
+    if (!is_spurious_irq) {
         krnl::hal::i386_pic_send_eoi(irq_num);
     }
-    IRQ_CONTEXT const *irq_ctx = &s_irq_contexts[irq_num];
-    s_irq_state |= 1U << irq_num;
-    if (irq_ctx->handlers.len() != 0) {
-        for (long i = 0; i < irq_ctx->handlers.len(); i++) {
-            irq_ctx->handlers[i](irq_num);
+    IRQ_HANDLER_LIST const *handler_list = &s_irq_handler_lists[irq_num];
+    s_pending_irq_mask |= 1U << irq_num;
+    if (handler_list->handlers.len() != 0) {
+        for (long i = 0; i < handler_list->handlers.len(); i++) {
+            handler_list->handlers[i](irq_num);
         }
     }
 }
 uint32_t krnl::hal::pic_poll_irq(uint32_t irq_mask) {
-    uint32_t res = s_irq_state & irq_mask;
-    s_irq_state &= ~irq_mask;
+    uint32_t res = s_pending_irq_mask & irq_mask;
+    s_pending_irq_mask &= ~irq_mask;
     return res;
 }
 
@@ -144,8 +144,8 @@ void krnl::hal::i386_pic_init(void) {
 krnl::RESULT krnl::hal::i386_pic_register_irq_handler(int irq_num, krnl::hal::HAL_I386_IRQ_HANDLER *handler) {
     enter_critical_section();
     tb_assert(irq_num < IRQS_TOTAL);
-    IRQ_CONTEXT *irq_ctx = &s_irq_contexts[irq_num];
-    krnl::RESULT res = irq_ctx->handlers.push(&handler);
+    IRQ_HANDLER_LIST *handler_list = &s_irq_handler_lists[irq_num];
+    krnl::RESULT res = handler_list->handlers.push(&handler);
     leave_critical_section();
     return res;
 }

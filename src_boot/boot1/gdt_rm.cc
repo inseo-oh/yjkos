@@ -10,16 +10,16 @@
 
 /* Segment descriptor (SD for short below) ************************************/
 
-struct SEGMENT_DESCRIPTOR {
+struct SEG_DESC {
     uint16_t limit_b15_to_b0, base_b15_to_b0;
     uint8_t base_b23_to_b16, access_byte, limit_b19_to_b16_and_flags, base_b31_to_b24;
 
-    SEGMENT_DESCRIPTOR() : limit_b15_to_b0(0),
-                           base_b15_to_b0(0),
-                           base_b23_to_b16(0),
-                           access_byte(0),
-                           limit_b19_to_b16_and_flags(0),
-                           base_b31_to_b24(0) {}
+    SEG_DESC() : limit_b15_to_b0(0),
+                 base_b15_to_b0(0),
+                 base_b23_to_b16(0),
+                 access_byte(0),
+                 limit_b19_to_b16_and_flags(0),
+                 base_b31_to_b24(0) {}
 } __attribute__((aligned(4)));
 
 /* Access byte flags */
@@ -46,8 +46,8 @@ enum {
     SD_FLAG_G = (1 << 3) /* Granularity flag - 0=1-byte blocks, 1=4K-byte blocks */
 };
 
-static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
-    SEGMENT_DESCRIPTOR res;
+static SEG_DESC make_seg_desc(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
+    SEG_DESC res;
     res.limit_b15_to_b0 = limit & 0xffff;
     res.base_b15_to_b0 = base & 0xffff;
     res.base_b23_to_b16 = (base >> 16) & 0xffff;
@@ -59,23 +59,23 @@ static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit,
 
 /* Global Descriptor Table ****************************************************/
 
-struct GLOBAL_DESCRIPTOR_TABLE {
-    SEGMENT_DESCRIPTOR null;
-    SEGMENT_DESCRIPTOR kernel_code;
-    SEGMENT_DESCRIPTOR kernel_data;
+struct GDT {
+    SEG_DESC null;
+    SEG_DESC kernel_code;
+    SEG_DESC kernel_data;
 };
 
-static const size_t kernel_cs = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code);
-static const size_t kernel_ds = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data);
+static const size_t kernel_cs = offsetof(GDT, kernel_code);
+static const size_t kernel_ds = offsetof(GDT, kernel_data);
 
-static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt) {
-    *gdt = GLOBAL_DESCRIPTOR_TABLE();
-    gdt->kernel_code = make_segment_descriptor(
+static void init_gdt(GDT *gdt) {
+    *gdt = GDT();
+    gdt->kernel_code = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
-    gdt->kernel_data = make_segment_descriptor(
+    gdt->kernel_data = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
@@ -89,7 +89,7 @@ struct GDTR {
     uint32_t offset;
 } __attribute__((packed));
 
-static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
+static void lgdt(GDT *gdt, uint16_t size) {
     volatile GDTR gdtr;
     gdtr.offset = (uint32_t)gdt;
     gdtr.size = size;
@@ -103,7 +103,7 @@ const uint16_t gdt_kernel_ds = kernel_ds;
 
 /* Initialization *************************************************************/
 
-static GLOBAL_DESCRIPTOR_TABLE s_gdt;
+static GDT s_gdt;
 
 extern "C" {
 void boot1_rm_run_constructors(void) {
@@ -115,5 +115,5 @@ void gdt_init(void) {
     init_gdt(&s_gdt);
 }
 void gdt_load(void) {
-    lgdt((GLOBAL_DESCRIPTOR_TABLE *)((uintptr_t)&s_gdt + 0x500), sizeof(s_gdt));
+    lgdt((GDT *)((uintptr_t)&s_gdt + 0x500), sizeof(s_gdt));
 }

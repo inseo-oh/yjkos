@@ -8,11 +8,10 @@
 
 namespace tb {
 
-/** File, function, and line information for a source location. */
-struct SOURCE_LOCATION {
-    char const *file_name; /**< Name of the source file. */
-    char const *func_name; /**< Name of the function. */
-    int line;              /**< Line number in the source file. */
+struct SRC_LOC {
+    char const *file_name;
+    char const *func_name;
+    int line;
 };
 
 } // namespace tb

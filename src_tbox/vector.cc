@@ -20,12 +20,12 @@ tb::detail::VECTOR::~VECTOR() {
     ::operator delete[](this->data);
 }
 
-krnl::RESULT tb::detail::VECTOR::insert(void const *ptr, long insert_index, long item_size) {
+krnl::RESULT tb::detail::VECTOR::insert(void const *ptr, long insert_idx, long item_size) {
     tb_assert(ptr != NULL);
-    tb_assert(0 <= insert_index && insert_index <= this->len);
+    tb_assert(0 <= insert_idx && insert_idx <= this->len);
     tb_assert(0 < item_size);
     if (this->len == LONG_MAX) {
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
     }
     long new_len = this->len + 1;
     long new_capacity = this->capacity;
@@ -42,11 +42,11 @@ krnl::RESULT tb::detail::VECTOR::insert(void const *ptr, long insert_index, long
             new_capacity *= 2;
         }
         if (new_capacity > LONG_MAX / item_size) {
-            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         }
         uint8_t *new_data = new (NOTHROW) uint8_t[new_capacity * item_size];
         if (new_data == NULL) {
-            return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         }
         if (this->data != NULL) {
             tb::memory::copy(new_data, this->data, this->len * item_size);
@@ -54,21 +54,21 @@ krnl::RESULT tb::detail::VECTOR::insert(void const *ptr, long insert_index, long
         }
         new_list = new_data;
     }
-    for (long i = this->len; insert_index < i; i--) {
+    for (long i = this->len; insert_idx < i; i--) {
         long src_pos = (i - 1) * item_size;
         long dest_pos = i * item_size;
         tb::memory::copy(&((uint8_t *)new_list)[dest_pos], &((uint8_t const *)new_list)[src_pos], item_size);
     }
-    tb::memory::copy(&((uint8_t *)new_list)[insert_index * item_size], ptr, item_size);
+    tb::memory::copy(&((uint8_t *)new_list)[insert_idx * item_size], ptr, item_size);
     this->len = new_len;
     this->data = new_list;
     this->capacity = new_capacity;
     return krnl::RESULT_OK;
 }
 
-void tb::detail::VECTOR::remove_by_index(long index, long item_size) {
-    tb_assert(0 <= index && index < this->len);
-    for (long i = index + 1; i < this->len; i++) {
+void tb::detail::VECTOR::remove_by_idx(long idx, long item_size) {
+    tb_assert(0 <= idx && idx < this->len);
+    for (long i = idx + 1; i < this->len; i++) {
         long src_pos = i * item_size;
         long dest_pos = (i - 1) * item_size;
         tb::memory::copy(&((uint8_t *)this->data)[dest_pos], &((uint8_t const *)this->data)[src_pos], item_size);
@@ -90,7 +90,7 @@ void tb::detail::VECTOR::remove_by_item(void const *ptr, long item_size) {
     uintptr_t item_idx = offset / (uintptr_t)item_size;
     tb_assert(item_idx < (uintptr_t)this->len);
 
-    this->remove_by_index((long)item_idx, item_size);
+    this->remove_by_idx((long)item_idx, item_size);
 }
 krnl::RESULT tb::detail::VECTOR::push(void const *ptr, long item_size) {
     tb_assert(ptr != NULL);
@@ -98,5 +98,5 @@ krnl::RESULT tb::detail::VECTOR::push(void const *ptr, long item_size) {
 }
 void tb::detail::VECTOR::pop(long item_size) {
     tb_assert(0 < this->len);
-    return this->remove_by_index(this->len - 1, item_size);
+    return this->remove_by_idx(this->len - 1, item_size);
 }

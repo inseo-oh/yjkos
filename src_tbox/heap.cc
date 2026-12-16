@@ -31,7 +31,7 @@ struct ALLOC_HEADER {
     tb::LIST_NODE_HEADER list_node_header;
     POOL_HEADER *pool;
     long block_count;
-    long size;
+    long requested_size_bytes;
     __extension__ tb::MAX_ALIGN data[0];
 };
 
@@ -47,7 +47,7 @@ static long actual_alloc_size(long size) {
     return size + sizeof(ALLOC_HEADER) + sizeof(POISON_VALUES);
 }
 static ALLOC_HEADER *alloc_header_of(void *ptr) {
-    if ((ptr == NULL) || (!tb::util::is_aligned((uintptr_t)ptr, TB_ALIGNOF(tb::MAX_ALIGN))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
+    if ((ptr == NULL) || (!tb::is_aligned((uintptr_t)ptr, TB_ALIGNOF(tb::MAX_ALIGN))) || ((uintptr_t)ptr < offsetof(ALLOC_HEADER, data))) {
         return NULL;
     }
     return (ALLOC_HEADER *)(void *)((char *)ptr - offsetof(ALLOC_HEADER, data));
@@ -57,10 +57,10 @@ static void check_heap_overflow(tb::HEAP *self) {
     bool die = false;
     for (ALLOC_HEADER *alloc = static_cast<ALLOC_HEADER *>(self->alloc_list.front); alloc != NULL; alloc = static_cast<ALLOC_HEADER *>(alloc->list_node_header.next)) {
         bool corrupted = false;
-        uint8_t *poision = &((uint8_t *)alloc->data)[alloc->size];
+        uint8_t *poison = &((uint8_t *)alloc->data)[alloc->requested_size_bytes];
         for (size_t i = 0; i < sizeof(POISON_VALUES); i++) {
-            if (poision[i] != POISON_VALUES[i]) {
-                tb_printf("Heap: Bad poision value at offset %lu: expected %02x, got %02x\n", (long)i, POISON_VALUES[i], poision[i]);
+            if (poison[i] != POISON_VALUES[i]) {
+                tb_printf("Heap: Bad poison value at offset %lu: expected %02x, got %02x\n", (long)i, POISON_VALUES[i], poison[i]);
                 corrupted = true;
             }
         }
@@ -88,20 +88,20 @@ static void *alloc_from_pool(tb::HEAP *self, POOL_HEADER *pool, long size) {
         return NULL;
     }
     long actual_size = actual_alloc_size(size);
-    long block_count = tb::util::size_to_blocks(actual_size, self->block_size);
-    long block_index = pool->block_bitmap.find_set_bits(0, block_count);
-    if (block_index < 0) {
+    long block_count = tb::size_to_blocks(actual_size, self->block_size);
+    long block_idx = pool->block_bitmap.find_first_contig_set_bits(0, block_count);
+    if (block_idx < 0) {
         goto out;
     }
     for (long i = 0; i < block_count; i++) {
-        tb_assert(pool->block_bitmap.is_bit_set(block_index + i));
+        tb_assert(pool->block_bitmap.is_bit_set(block_idx + i));
     }
-    pool->block_bitmap.clear_bits(block_index, block_count);
+    pool->block_bitmap.clear_bits(block_idx, block_count);
     for (long i = 0; i < block_count; i++) {
-        tb_assert(!pool->block_bitmap.is_bit_set(block_index + i));
+        tb_assert(!pool->block_bitmap.is_bit_set(block_idx + i));
     }
-    alloc_off = block_index * self->block_size;
-    tb_assert(tb::util::is_aligned(alloc_off, TB_ALIGNOF(tb::MAX_ALIGN)));
+    alloc_off = block_idx * self->block_size;
+    tb_assert(tb::is_aligned(alloc_off, TB_ALIGNOF(tb::MAX_ALIGN)));
     alloc = (ALLOC_HEADER *)((char *)pool->block_pool + alloc_off);
     pool->used_block_count += block_count;
 out:
@@ -110,11 +110,11 @@ out:
     }
     alloc->pool = pool;
     alloc->block_count = block_count;
-    alloc->size = size;
+    alloc->requested_size_bytes = size;
     tb_assert(block_count <= self->free_block_count);
     self->free_block_count -= block_count;
     tb::memory::set(alloc->data, 0x90, size);
-    /* Setup poision values ***************************************************/
+    /* Setup poison values ***************************************************/
     uint8_t *poison_dest = &((uint8_t *)alloc->data)[size];
     for (size_t i = 0; i < sizeof(POISON_VALUES); i++) {
         poison_dest[i] = POISON_VALUES[i];
@@ -122,24 +122,24 @@ out:
     self->alloc_list.insert_back(alloc->list_node_header);
     return alloc->data;
 }
-void tb::HEAP::add_mem(void *mem, long mem_size) {
-    long max_block_count = tb::util::size_to_blocks(mem_size, this->block_size);
+void tb::HEAP::add_region(void *region_base, long region_size_bytes) {
+    long max_block_count = tb::size_to_blocks(region_size_bytes, this->block_size);
 
     long words_len = tb::BITMAP::needed_word_count(max_block_count);
     long metadata_size = sizeof(POOL_HEADER) + (words_len * sizeof(uint32_t));
     long max_size = metadata_size + (max_block_count * this->block_size);
-    long page_count = tb::util::size_to_blocks(max_size, this->page_size);
-    POOL_HEADER *pool = static_cast<POOL_HEADER *>(mem);
+    long page_count = tb::size_to_blocks(max_size, this->page_size);
+    POOL_HEADER *pool = static_cast<POOL_HEADER *>(region_base);
     long bitmap_size = 0;
     long pool_block_count = 0;
 
     /* We have to make sure that total size doesn't exceed size of that buffer. */
-    while (mem_size < (page_count * this->page_size)) {
+    while (region_size_bytes < (page_count * this->page_size)) {
         page_count--;
     }
 
     /* Now we calculate the actual size ***************************************/
-    long total_block_count = tb::util::size_to_blocks(page_count * this->page_size, this->block_size);
+    long total_block_count = tb::size_to_blocks(page_count * this->page_size, this->block_size);
 
     words_len = tb::BITMAP::needed_word_count(total_block_count);
     bitmap_size = words_len * sizeof(uint32_t);
@@ -168,7 +168,7 @@ void tb::HEAP::add_mem(void *mem, long mem_size) {
 void *tb::HEAP::alloc(long size) {
     check_heap_overflow(this);
     long actual_size = actual_alloc_size(size);
-    long actual_block_count = tb::util::size_to_blocks(actual_size, this->block_size);
+    long actual_block_count = tb::size_to_blocks(actual_size, this->block_size);
 
     if (size == 0) {
         return NULL;
@@ -210,8 +210,8 @@ void tb::HEAP::free(void *ptr) {
     tb_assert(alloc_end_addr <= pool_end_addr);
     tb_assert(alloc->block_count <= alloc->pool->used_block_count);
     uintptr_t offset_in_pool = (uintptr_t)alloc - pool_start_addr;
-    long block_index = offset_in_pool / this->block_size;
-    alloc->pool->block_bitmap.set_bits((long)block_index, alloc->block_count);
+    long block_idx = offset_in_pool / this->block_size;
+    alloc->pool->block_bitmap.set_bits((long)block_idx, alloc->block_count);
     alloc->pool->used_block_count -= alloc->block_count;
     this->free_block_count += alloc->block_count;
     tb::memory::set(alloc, 0x6f, alloc->block_count * this->block_size);
@@ -226,10 +226,10 @@ void *tb::HEAP::realloc(void *ptr, long new_size) {
     ALLOC_HEADER *alloc = alloc_header_of(ptr);
     tb_assert(alloc != NULL);
     long copy_size = 0;
-    if (new_size < alloc->size) {
+    if (new_size < alloc->requested_size_bytes) {
         copy_size = new_size;
     } else {
-        copy_size = alloc->size;
+        copy_size = alloc->requested_size_bytes;
     }
     void *new_mem = this->alloc(new_size);
     if (new_mem == NULL) {

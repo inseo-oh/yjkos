@@ -11,11 +11,11 @@
 #include <toolbox/base.hh>
 
 void krnl::MSG::operator()(char const *fmt, ...) const {
-    uint64_t ticktime = krnl::load_ticktime();
-    long msecs = ticktime % 1000;
-    long secs = ticktime / 1000;
+    uint64_t uptime_ms = krnl::get_uptime_ms();
+    long ms = uptime_ms % 1000;
+    long secs = uptime_ms / 1000;
 
-    tb_printf("[%6ld.%03ld] %s: ", secs, msecs, prefix_);
+    tb_printf("[%6ld.%03ld] %s: ", secs, ms, prefix_);
 
     va_list ap;
     va_start(ap, fmt);

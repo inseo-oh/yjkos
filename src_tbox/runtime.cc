@@ -8,9 +8,9 @@ extern "C" {
 
 void *__dso_handle __attribute__((visibility("hidden"))) = &__dso_handle;
 
-typedef void (*ATEXIT_FUNCTION)(void *);
+typedef void (*ATEXIT_FUNC)(void *);
 
-int __cxa_atexit(ATEXIT_FUNCTION, void *, void *) {
+int __cxa_atexit(ATEXIT_FUNC, void *, void *) {
     return 0;
 }
 }

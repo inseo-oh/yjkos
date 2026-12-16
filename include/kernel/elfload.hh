@@ -10,7 +10,6 @@
 namespace krnl {
 
 #ifdef YJKERNEL_SOURCE
-/** Loads an ELF executable into an address space. */
 RESULT elfload(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
 #endif
 

@@ -6,7 +6,6 @@
 #include "boot1.hh"
 #include <stdint.h>
 
-/** @file */
 #ifndef YJKERNEL_BOOT1_SERIAL_H__
 #define YJKERNEL_BOOT1_SERIAL_H__
 
@@ -83,20 +82,19 @@ enum {
     MCR_FLAG_LOOPBACK = (1 << 4)
 };
 
-/** Hardware serial port configuration. */
 struct SERIAL {
-    long master_clock;   /**< Master clock of the serial port. */
-    PORT_ADDR base_addr; /**< Base port address of the serial port. */
+    long master_clock;
+    PORT_ADDR base_addr;
 };
 
 static inline uint16_t serial_get_divisor(SERIAL const *self, long baud_rate) {
     return self->master_clock / baud_rate;
 }
-static inline void serial_write_reg(SERIAL const *self, int reg_index, int value) {
-    io_out8(self->base_addr + reg_index, value);
+static inline void serial_write_reg(SERIAL const *self, int reg_idx, int value) {
+    io_out8(self->base_addr + reg_idx, value);
 }
-static inline int serial_read_reg(SERIAL const *self, int reg_index) {
-    return io_in8(self->base_addr + reg_index);
+static inline int serial_read_reg(SERIAL const *self, int reg_idx) {
+    return io_in8(self->base_addr + reg_idx);
 }
 static inline void serial_set_dlab(SERIAL const *self) {
     serial_write_reg(self, REG_LCR, serial_read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
@@ -136,11 +134,6 @@ static inline void serial_wait_lsr_ready_to_recv(SERIAL const *self) {
     }
 }
 
-/**
- * Initializes the serial port and configures it to use the specified baud rate.
- * @param self Serial port to initialize.
- * @param baud_rate Baud rate to use.
- */
 static inline void serial_init(SERIAL *self, long baud_rate) {
     long divisor;
 
@@ -155,21 +148,11 @@ static inline void serial_init(SERIAL *self, long baud_rate) {
     serial_write_reg(self, REG_LCR, LCR_FLAG_WORD_LEN_EIGHT);
 }
 
-/**
- * Writes a byte to the serial port.
- * @param self Serial port to write to.
- * @param byte Byte to write.
- */
 static inline void serial_write_byte(SERIAL *self, int byte) {
     serial_wait_lsr_ready_to_send(self);
     serial_write_data(self, byte);
 }
 
-/**
- * Reads a byte from the serial port.
- * @param self Serial port to read from.
- * @return Byte read from the serial port.
- */
 static inline int serial_read_byte(SERIAL *self) {
     serial_wait_lsr_ready_to_recv(self);
     return serial_read_data(self);

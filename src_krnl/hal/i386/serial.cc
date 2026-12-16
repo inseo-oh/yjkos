@@ -85,11 +85,11 @@ enum {
 static uint16_t get_divisor(krnl::hal::SERIAL const &self, long baud_rate) {
     return self.master_clock / baud_rate;
 }
-static void write_reg(krnl::hal::SERIAL const &self, int reg_index, int value) {
-    krnl::hal::io_out8(self.base_addr + reg_index, value);
+static void write_reg(krnl::hal::SERIAL const &self, int reg_idx, int value) {
+    krnl::hal::io_out8(self.base_port_addr + reg_idx, value);
 }
-static int read_reg(krnl::hal::SERIAL const &self, int reg_index) {
-    return krnl::hal::io_in8(self.base_addr + reg_index);
+static int read_reg(krnl::hal::SERIAL const &self, int reg_idx) {
+    return krnl::hal::io_in8(self.base_port_addr + reg_idx);
 }
 static void set_dlab(krnl::hal::SERIAL const &self) {
     write_reg(self, REG_LCR, read_reg(self, REG_LCR) | LCR_FLAG_DLAB);
@@ -181,7 +181,7 @@ void krnl::hal::SERIAL::init(long baud_rate) {
     long divisor;
 
     tb::memory::set(this, 0, sizeof(*this));
-    this->base_addr = 0x3f8;
+    this->base_port_addr = 0x3f8;
     this->master_clock = 115200;
     divisor = get_divisor(*this, baud_rate);
     write_ier(*this, 0);

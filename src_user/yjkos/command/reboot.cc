@@ -11,14 +11,14 @@
 #include <stdint.h>
 #include <user/syscall.hh>
 
-static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
+static krnl::RESULT param(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const &args, long arg_idx) {
     (void)args;
-    (void)arg_index;
-    *param_out = NULL;
-    switch (arg_index) {
+    (void)arg_idx;
+    *completion_provider_out = NULL;
+    switch (arg_idx) {
     case 0:
         static KEYWORD const help_keywords[] = {{"/?", "Shows help"}};
-        keyword_parameter(param_out, help_keywords);
+        keyword_param(completion_provider_out, help_keywords);
         break;
     }
     return krnl::RESULT_OK;
@@ -35,24 +35,24 @@ static void execute(ARG_LIST const &args) {
     const uint16_t KBC_DATA = 0x60;
     const uint16_t KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
 
-    const unsigned KBC_OUTPUT_BUFFER_FULL = 1 << 0;
-    const unsigned KBC_INPUT_BUFFER_FULL = 1 << 1;
+    const unsigned KBC_OUTPUT_BUF_FULL = 1 << 0;
+    const unsigned KBC_INPUT_BUF_FULL = 1 << 1;
     const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
 
     while (1) {
-        if (u::syscall::io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+        if (u::syscall::io_in8(KBC_CTRL) & KBC_OUTPUT_BUF_FULL) {
             u::syscall::io_in8(KBC_DATA);
         }
-        if (!(u::syscall::io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(u::syscall::io_in8(KBC_CTRL) & KBC_INPUT_BUF_FULL)) {
             break;
         }
     }
     u::syscall::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
 }
 
-COMMAND cmd_reboot = {
+CMD cmd_reboot = {
     "reboot",
     "Reboots the system",
-    parameter,
+    param,
     execute,
 };

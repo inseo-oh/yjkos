@@ -12,17 +12,17 @@ void *operator new[](size_t size, NOTHROW_T const &) throw() {
 }
 
 void operator delete(void *ptr) throw() {
-    tb::heap::free_alloc(ptr);
+    tb::heap::free(ptr);
 }
 
 void operator delete[](void *ptr) throw() {
-    tb::heap::free_alloc(ptr);
+    tb::heap::free(ptr);
 }
 
 void operator delete(void *ptr, NOTHROW_T const &) throw() {
-    tb::heap::free_alloc(ptr);
+    tb::heap::free(ptr);
 }
 
 void operator delete[](void *ptr, NOTHROW_T const &) throw() {
-    tb::heap::free_alloc(ptr);
+    tb::heap::free(ptr);
 }

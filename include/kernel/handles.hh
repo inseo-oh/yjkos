@@ -10,17 +10,15 @@
 
 namespace krnl {
 
-/** String that identifies a handle's type. */
 typedef char const *HANDLE_TYPE;
-/** Integer identifier for an allocated handle. */
 typedef int32_t HANDLE;
 
 #ifdef YJKERNEL_SOURCE
 
-RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE type, void *data);
+RESULT handle_alloc(HANDLE *handle_out, HANDLE_TYPE handle_type, void *payload);
 void handle_free(HANDLE handle);
 HANDLE_TYPE handle_type_of(HANDLE handle);
-void *handle_get(HANDLE handle);
+void *handle_get_data(HANDLE handle);
 void handles_show(void);
 
 #endif

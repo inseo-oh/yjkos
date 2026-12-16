@@ -22,20 +22,20 @@ static KEYWORD s_keywords[] = {
     {"vmemory", "Virtual memory"},
     {"heap", "Kernel heap"},
     {"scheduler", "Task scheduler"},
-    {"ticktime", "Ticktime value"},
+    {"uptime", "System uptime"},
     {"handles", "Userspace handles"},
     {"traps", "Exception/Interrupt traps"},
 };
 
-static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
+static krnl::RESULT param(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const &args, long arg_idx) {
     (void)args;
-    (void)arg_index;
-    switch (arg_index) {
+    (void)arg_idx;
+    switch (arg_idx) {
     case 0:
-        return keyword_parameter(param_out, s_keywords);
+        return keyword_param(completion_provider_out, s_keywords);
     }
 
-    *param_out = NULL;
+    *completion_provider_out = NULL;
     return krnl::RESULT_OK;
 }
 
@@ -56,11 +56,11 @@ static void execute(ARG_LIST const &args) {
         krnl::traps_show();
     } else if (tb::string::strcmp(args[0], "handles") == 0) {
         krnl::handles_show();
-    } else if (tb::string::strcmp(args[0], "ticktime") == 0) {
-        long total_msecs = krnl::load_ticktime();
+    } else if (tb::string::strcmp(args[0], "uptime") == 0) {
+        long total_ms = krnl::get_uptime_ms();
 
-        long total_secs = total_msecs / 1000;
-        int msecs = total_msecs % 1000;
+        long total_secs = total_ms / 1000;
+        int ms = total_ms % 1000;
 
         long total_mins = total_secs / 60;
         int secs = total_secs % 60;
@@ -73,13 +73,13 @@ static void execute(ARG_LIST const &args) {
 
         tb_printf(
             "%08lx %ld days %02d:%02d:%02d %dms\n",
-            (long)krnl::load_ticktime(), total_days, hours, mins, secs, msecs);
+            (long)krnl::get_uptime_ms(), total_days, hours, mins, secs, ms);
     }
 }
 
-COMMAND diagshell_show = {
+CMD dsh_show = {
     "show",
     "Shows information about kernel",
-    parameter,
+    param,
     execute,
 };

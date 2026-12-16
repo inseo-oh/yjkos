@@ -30,7 +30,7 @@ struct VALUE_PARAM : u::cmd_parser::PARAM {
         delete[] parsed_value;
     }
     u::cmd_parser::PARAM_TYPE param_type() const { return u::cmd_parser::PARAM_TYPE_VALUE; }
-    char const *value() const { return this->parsed_value; }
+    char const *text_value() const { return this->parsed_value; }
     bool is_set() const { return this->parsed_value != NULL; }
 
     char *name;
@@ -41,7 +41,7 @@ struct SWITCH_PARAM : u::cmd_parser::PARAM {
     u::cmd_parser::PARAM_TYPE param_type() const { return u::cmd_parser::PARAM_TYPE_SWITCH; }
     bool is_set() const { return this->set; }
     char switch_char() const { return this->parsed_switch_char; }
-    u::cmd_parser::PARAM_LIST const *inner_args() const { return &this->parsed_inner_args; }
+    u::cmd_parser::PARAM_LIST const *get_parsed_inner_args() const { return &this->parsed_inner_args; }
 
     u::cmd_parser::PARAM_LIST parsed_inner_args;
     char parsed_switch_char;
@@ -51,7 +51,7 @@ struct OPTIONAL_PARAM : u::cmd_parser::PARAM {
     OPTIONAL_PARAM() : set(false) {}
     u::cmd_parser::PARAM_TYPE param_type() const { return u::cmd_parser::PARAM_TYPE_OPTIONAL; }
     bool is_set() const { return this->set; }
-    u::cmd_parser::PARAM_LIST const *inner_args() const { return &this->parsed_inner_args; }
+    u::cmd_parser::PARAM_LIST const *get_parsed_inner_args() const { return &this->parsed_inner_args; }
 
     u::cmd_parser::PARAM_LIST parsed_inner_args;
     bool set;
@@ -60,7 +60,7 @@ struct DELIM_PARAM : u::cmd_parser::PARAM {
     DELIM_PARAM(char delim_char) : delim_char(delim_char), set(false) {}
     u::cmd_parser::PARAM_TYPE param_type() const { return u::cmd_parser::PARAM_TYPE_DELIM; }
     bool is_set() const { return this->set; }
-    u::cmd_parser::PARAM_LIST const *inner_args() const { return &this->parsed_inner_args; }
+    u::cmd_parser::PARAM_LIST const *get_parsed_inner_args() const { return &this->parsed_inner_args; }
 
     u::cmd_parser::PARAM_LIST parsed_inner_args;
     char delim_char;
@@ -74,19 +74,19 @@ static bool is_delim_char(char ch) {
         return false;
     }
 }
-static krnl::RESULT parse_param(u::cmd_parser::PARAM **arg_out, char const **str, char const *end) {
+static krnl::RESULT parse_param(u::cmd_parser::PARAM **param_out, char const **fmt_cursor, char const *fmt_end) {
     krnl::RESULT res;
-    char const *next_str = *str;
-    if (next_str >= end) {
-        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+    char const *next_fmt_char = *fmt_cursor;
+    if (next_fmt_char >= fmt_end) {
+        res = krnl::RESULT_ERR_INVALID_ARG;
         goto out;
     }
-    if (*next_str == '[') {
-        next_str++;
+    if (*next_fmt_char == '[') {
+        next_fmt_char++;
         /* Optional argument */
-        char const *optional_end = next_str;
+        char const *optional_end = next_fmt_char;
         long optional_depth = 1;
-        while (optional_end < end && optional_depth > 0) {
+        while (optional_end < fmt_end && optional_depth > 0) {
             if (*optional_end == '[') {
                 optional_depth++;
             } else if (*optional_end == ']') {
@@ -98,13 +98,13 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **arg_out, char const **str
             optional_end++;
         }
         if (optional_depth != 0) {
-            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            res = krnl::RESULT_ERR_INVALID_ARG;
             goto out;
         }
         u::cmd_parser::PARAM_LIST args;
-        while (next_str < optional_end) {
+        while (next_fmt_char < optional_end) {
             u::cmd_parser::PARAM *inner_arg;
-            res = parse_param(&inner_arg, &next_str, optional_end);
+            res = parse_param(&inner_arg, &next_fmt_char, optional_end);
             if (res != krnl::RESULT_OK) {
                 goto out;
             }
@@ -114,31 +114,31 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **arg_out, char const **str
                 goto out;
             }
         }
-        if (next_str != optional_end) {
-            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        if (next_fmt_char != optional_end) {
+            res = krnl::RESULT_ERR_INVALID_ARG;
             goto out;
         }
-        next_str = optional_end + 1;
+        next_fmt_char = optional_end + 1;
         OPTIONAL_PARAM *arg = new (NOTHROW) OPTIONAL_PARAM;
         if (arg == NULL) {
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
         args.move_to(&arg->parsed_inner_args);
-        *arg_out = arg;
-    } else if (*next_str == '/') {
+        *param_out = arg;
+    } else if (*next_fmt_char == '/') {
         /* Switch argument */
-        next_str++;
-        if (next_str >= end || !('A' <= *next_str && *next_str <= 'Z')) {
-            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        next_fmt_char++;
+        if (next_fmt_char >= fmt_end || !('A' <= *next_fmt_char && *next_fmt_char <= 'Z')) {
+            res = krnl::RESULT_ERR_INVALID_ARG;
             goto out;
         }
-        char switch_char = *next_str;
-        next_str++;
+        char switch_char = *next_fmt_char;
+        next_fmt_char++;
         u::cmd_parser::PARAM_LIST args;
-        while (next_str < end) {
+        while (next_fmt_char < fmt_end) {
             u::cmd_parser::PARAM *inner_arg;
-            res = parse_param(&inner_arg, &next_str, end);
+            res = parse_param(&inner_arg, &next_fmt_char, fmt_end);
             if (res != krnl::RESULT_OK) {
                 goto out;
             }
@@ -150,39 +150,39 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **arg_out, char const **str
         }
         SWITCH_PARAM *arg = new (NOTHROW) SWITCH_PARAM(switch_char);
         if (arg == NULL) {
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
         args.move_to(&arg->parsed_inner_args);
-        *arg_out = arg;
-    } else if (is_delim_char(*next_str)) {
-        char delim_char = *next_str;
-        next_str++;
+        *param_out = arg;
+    } else if (is_delim_char(*next_fmt_char)) {
+        char delim_char = *next_fmt_char;
+        next_fmt_char++;
         DELIM_PARAM *arg = new (NOTHROW) DELIM_PARAM(delim_char);
         if (arg == NULL) {
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
-        *arg_out = arg;
+        *param_out = arg;
     } else {
         /* Value argument */
-        char const *start_pos = next_str;
+        char const *start_pos = next_fmt_char;
         char const *end_pos = NULL;
-        while (('a' <= *next_str && *next_str <= 'z') ||
-               ('A' <= *next_str && *next_str <= 'Z') ||
-               ('0' <= *next_str && *next_str <= '9') ||
-               *next_str == '_') {
-            next_str++;
-            end_pos = next_str;
+        while (('a' <= *next_fmt_char && *next_fmt_char <= 'z') ||
+               ('A' <= *next_fmt_char && *next_fmt_char <= 'Z') ||
+               ('0' <= *next_fmt_char && *next_fmt_char <= '9') ||
+               *next_fmt_char == '_') {
+            next_fmt_char++;
+            end_pos = next_fmt_char;
         }
         if (end_pos == NULL) {
-            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            res = krnl::RESULT_ERR_INVALID_ARG;
             goto out;
         }
         long len = end_pos - start_pos;
         char *arg_name = new (NOTHROW) char[len + 1];
         if (arg_name == NULL) {
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
         tb::memory::copy(arg_name, start_pos, len);
@@ -190,18 +190,18 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **arg_out, char const **str
         VALUE_PARAM *arg = new (NOTHROW) VALUE_PARAM(arg_name);
         if (arg == NULL) {
             delete[] arg_name;
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
-        *arg_out = arg;
+        *param_out = arg;
     }
-    *str = next_str;
+    *fmt_cursor = next_fmt_char;
     res = krnl::RESULT_OK;
 out:
     /* TODO: Clean up arguments on failure */
     return res;
 }
-krnl::RESULT u::cmd_parser::parse_format(u::cmd_parser::PARAM_LIST *args_out, char const *help_str) {
+krnl::RESULT u::cmd_parser::parse_fmt(u::cmd_parser::PARAM_LIST *params_out, char const *help_str) {
     krnl::RESULT res;
     u::cmd_parser::PARAM_LIST args;
     char const *next_fmt_char = help_str;
@@ -222,26 +222,26 @@ krnl::RESULT u::cmd_parser::parse_format(u::cmd_parser::PARAM_LIST *args_out, ch
         if (content_end > line_start && content_end[-1] == '\r') {
             content_end--;
         }
-        char const *format_end = line_start;
-        while (format_end < content_end && *format_end != ' ') {
-            format_end++;
+        char const *fmt_end = line_start;
+        while (fmt_end < content_end && *fmt_end != ' ') {
+            fmt_end++;
         }
-        char const *help_start = format_end < content_end ? format_end + 1 : content_end;
+        char const *help_start = fmt_end < content_end ? fmt_end + 1 : content_end;
         u::cmd_parser::PARAM *arg;
-        res = parse_param(&arg, &next_fmt_char, format_end);
+        res = parse_param(&arg, &next_fmt_char, fmt_end);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
-        if (next_fmt_char != format_end) {
+        if (next_fmt_char != fmt_end) {
             delete arg;
-            res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            res = krnl::RESULT_ERR_INVALID_ARG;
             goto out;
         }
         long help_len = content_end - help_start;
         arg->help = new (NOTHROW) char[help_len + 1];
         if (arg->help == NULL) {
             delete arg;
-            res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
         tb::memory::copy(arg->help, help_start, help_len);
@@ -256,12 +256,12 @@ krnl::RESULT u::cmd_parser::parse_format(u::cmd_parser::PARAM_LIST *args_out, ch
             next_fmt_char++;
         }
     }
-    args.move_to(args_out);
+    args.move_to(params_out);
     res = krnl::RESULT_OK;
 out:
     return res;
 }
-static krnl::RESULT parse_inner_args(char const **inner_arg, u::cmd_parser::PARAM_LIST &params) {
+static krnl::RESULT parse_nested_args(char const **inner_arg, u::cmd_parser::PARAM_LIST &params) {
     krnl::RESULT res;
     char const *inner_arg_in = *inner_arg;
     /* NOTE: Everything is positional in inner args */
@@ -269,41 +269,41 @@ static krnl::RESULT parse_inner_args(char const **inner_arg, u::cmd_parser::PARA
         switch (params[i]->param_type()) {
         case u::cmd_parser::PARAM_TYPE_SWITCH: {
             /* doesn't seem useful, but whatever... */
-            SWITCH_PARAM *sparam = static_cast<SWITCH_PARAM *>(params[i]);
+            SWITCH_PARAM *switch_param = static_cast<SWITCH_PARAM *>(params[i]);
             if (inner_arg_in[0] == 0) {
-                res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+                res = krnl::RESULT_ERR_INVALID_ARG;
                 goto out;
             }
-            if (inner_arg_in[0] != '/' || inner_arg_in[1] != sparam->parsed_switch_char) {
-                res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            if (inner_arg_in[0] != '/' || inner_arg_in[1] != switch_param->parsed_switch_char) {
+                res = krnl::RESULT_ERR_INVALID_ARG;
                 goto out;
             }
             inner_arg_in += 2;
-            res = parse_inner_args(&inner_arg_in, sparam->parsed_inner_args);
+            res = parse_nested_args(&inner_arg_in, switch_param->parsed_inner_args);
             if (res != krnl::RESULT_OK) {
                 goto out;
             }
-            sparam->set = true;
+            switch_param->set = true;
             break;
         }
         case u::cmd_parser::PARAM_TYPE_DELIM: {
-            DELIM_PARAM *dparam = static_cast<DELIM_PARAM *>(params[i]);
-            if (inner_arg_in[0] != dparam->delim_char) {
-                res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+            DELIM_PARAM *delim_param = static_cast<DELIM_PARAM *>(params[i]);
+            if (inner_arg_in[0] != delim_param->delim_char) {
+                res = krnl::RESULT_ERR_INVALID_ARG;
                 goto out;
             }
-            dparam->set = true;
+            delim_param->set = true;
             inner_arg_in = &inner_arg_in[1];
             break;
         }
         case u::cmd_parser::PARAM_TYPE_OPTIONAL: {
-            OPTIONAL_PARAM *oparam = static_cast<OPTIONAL_PARAM *>(params[i]);
+            OPTIONAL_PARAM *optional_param = static_cast<OPTIONAL_PARAM *>(params[i]);
             char const *optional_arg_in = inner_arg_in;
-            res = parse_inner_args(&optional_arg_in, oparam->parsed_inner_args);
+            res = parse_nested_args(&optional_arg_in, optional_param->parsed_inner_args);
             if (res == krnl::RESULT_OK) {
                 inner_arg_in = optional_arg_in;
-                oparam->set = true;
-            } else if (res != krnl::RESULT_ERR_INVALID_ARGUMENT) {
+                optional_param->set = true;
+            } else if (res != krnl::RESULT_ERR_INVALID_ARG) {
                 goto out;
             } else {
                 res = krnl::RESULT_OK;
@@ -311,7 +311,7 @@ static krnl::RESULT parse_inner_args(char const **inner_arg, u::cmd_parser::PARA
             break;
         }
         case u::cmd_parser::PARAM_TYPE_VALUE: {
-            VALUE_PARAM *vparam = static_cast<VALUE_PARAM *>(params[i]);
+            VALUE_PARAM *value_param = static_cast<VALUE_PARAM *>(params[i]);
             char const *start_pos = inner_arg_in;
             char const *end_pos = inner_arg_in;
             while (*end_pos != 0 && !is_delim_char(*end_pos)) {
@@ -319,19 +319,19 @@ static krnl::RESULT parse_inner_args(char const **inner_arg, u::cmd_parser::PARA
             }
             long len = end_pos - start_pos;
             if (len == 0) {
-                res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+                res = krnl::RESULT_ERR_INVALID_ARG;
                 goto out;
             }
             char *arg_value = new (NOTHROW) char[len + 1];
             if (arg_value == NULL) {
-                res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+                res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
                 goto out;
             }
             tb::memory::copy(arg_value, start_pos, len);
             arg_value[len] = 0;
             inner_arg_in = end_pos;
-            delete[] vparam->parsed_value;
-            vparam->parsed_value = arg_value;
+            delete[] value_param->parsed_value;
+            value_param->parsed_value = arg_value;
             break;
         }
         }
@@ -349,7 +349,7 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
         }
         char switch_char = raw_args[i][1];
         if (switch_char == 0) {
-            return krnl::RESULT_ERR_INVALID_ARGUMENT;
+            return krnl::RESULT_ERR_INVALID_ARG;
         }
         SWITCH_PARAM *param = NULL;
         for (long i = 0; i < params.len(); i++) {
@@ -363,16 +363,16 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
             }
         }
         if (param == NULL) {
-            return krnl::RESULT_ERR_INVALID_ARGUMENT;
+            return krnl::RESULT_ERR_INVALID_ARG;
         }
         param->set = true;
         char const *inner_arg_raw = &raw_args[i][2];
-        krnl::RESULT res = parse_inner_args(&inner_arg_raw, param->parsed_inner_args);
+        krnl::RESULT res = parse_nested_args(&inner_arg_raw, param->parsed_inner_args);
         if (res != krnl::RESULT_OK) {
             return res;
         }
         if (inner_arg_raw[0] != 0) {
-            return krnl::RESULT_ERR_INVALID_ARGUMENT;
+            return krnl::RESULT_ERR_INVALID_ARG;
         }
     }
     /* Handle positional arguments */
@@ -381,34 +381,34 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
         if (raw_args[i][0] == '/') {
             continue;
         }
-        VALUE_PARAM *vparam = NULL;
-        OPTIONAL_PARAM *oparam = NULL;
+        VALUE_PARAM *value_param = NULL;
+        OPTIONAL_PARAM *optional_param = NULL;
         for (; param_idx < params.len(); param_idx++) {
             switch (params[param_idx]->param_type()) {
             case u::cmd_parser::PARAM_TYPE_VALUE:
-                vparam = static_cast<VALUE_PARAM *>(params[param_idx]);
+                value_param = static_cast<VALUE_PARAM *>(params[param_idx]);
                 break;
             case u::cmd_parser::PARAM_TYPE_OPTIONAL:
-                oparam = static_cast<OPTIONAL_PARAM *>(params[param_idx]);
+                optional_param = static_cast<OPTIONAL_PARAM *>(params[param_idx]);
                 break;
             default:
                 continue;
             }
             break;
         }
-        if (vparam == NULL && oparam == NULL) {
-            return krnl::RESULT_ERR_INVALID_ARGUMENT;
-        } else if (vparam != NULL) {
+        if (value_param == NULL && optional_param == NULL) {
+            return krnl::RESULT_ERR_INVALID_ARG;
+        } else if (value_param != NULL) {
             char *value = tb::string::strdup(raw_args[i]);
             if (value == NULL) {
-                return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+                return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             }
-            delete[] vparam->parsed_value;
-            vparam->parsed_value = value;
-        } else if (oparam != NULL) {
+            delete[] value_param->parsed_value;
+            value_param->parsed_value = value;
+        } else if (optional_param != NULL) {
             char const *inner_arg_raw = raw_args[i];
-            krnl::RESULT res = parse_inner_args(&inner_arg_raw, oparam->parsed_inner_args);
-            if (res == krnl::RESULT_ERR_INVALID_ARGUMENT) {
+            krnl::RESULT res = parse_nested_args(&inner_arg_raw, optional_param->parsed_inner_args);
+            if (res == krnl::RESULT_ERR_INVALID_ARG) {
                 i--;
                 param_idx++;
                 continue;
@@ -416,9 +416,9 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
                 return res;
             }
             if (inner_arg_raw[0] != 0) {
-                return krnl::RESULT_ERR_INVALID_ARGUMENT;
+                return krnl::RESULT_ERR_INVALID_ARG;
             }
-            oparam->set = true;
+            optional_param->set = true;
         }
         param_idx++;
     }
@@ -426,7 +426,7 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
         if (params[i]->param_type() == u::cmd_parser::PARAM_TYPE_VALUE) {
             VALUE_PARAM *param = static_cast<VALUE_PARAM *>(params[i]);
             if (param->parsed_value == NULL) {
-                return krnl::RESULT_ERR_INVALID_ARGUMENT;
+                return krnl::RESULT_ERR_INVALID_ARG;
             }
         }
     }

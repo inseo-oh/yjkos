@@ -13,24 +13,12 @@ namespace krnl {
 
 namespace sched {
 
-/**
- * Blocks the current thread until it can acquire a mutex.
- * @param mutex Mutex the current thread is waiting to acquire.
- * @param lock_source Source location of the lock request.
- */
-void wait_mutex(krnl::MUTEX &mutex, tb::SOURCE_LOCATION const &lock_source);
+void wait_mutex(krnl::MUTEX &mutex, tb::SRC_LOC const &lock_loc);
 
-/**
- * Adds a thread to the scheduler queue for its process priority.
- * @param thread Thread to queue.
- */
-void queue(THREAD *thread);
+void enqueue_thread(THREAD *thread);
 
-/** Selects and switches to the next runnable thread, if one is available. */
 void schedule(void);
-/** Initializes the scheduler's initial kernel process and running thread. */
 void init_initial_process(void);
-/** Displays scheduler queues, processes, and threads. */
 void show(void);
 
 } // namespace sched

@@ -19,43 +19,43 @@
  * Those init_ parameters are only valid for initial setup.
  * This of course applies to any new thread, but the boot thread is exception: It's thread for already running code.
  */
-krnl::RESULT krnl::THREAD::create(THREAD **thread_out, krnl::PROCESS &process, long init_stack_size, void (*init_mainfunc)(void *), void *init_data) {
+krnl::RESULT krnl::THREAD::create(THREAD **thread_out, krnl::PROCESS &process, long init_stack_size, void (*entry_func)(void *), void *entry_data) {
     krnl::RESULT res;
     krnl::VMM_ADDRSPACE *addrspace = process.addrspace;
     bool is_user = addrspace->is_user;
     tb_assert(!is_user || (is_user && 0 < init_stack_size));
-    krnl::VMM_OBJECT *stack_object = NULL;
+    krnl::VMM_OBJ *stack_obj = NULL;
     THREAD *thread = NULL;
     void *stack_base = NULL;
     krnl::hal::THREAD *hal_thread = NULL;
     if (0 < init_stack_size) {
-        res = addrspace->alloc(&stack_object, init_stack_size, krnl::VMM_MAP_FLAG_WRITE);
+        res = addrspace->alloc(&stack_obj, init_stack_size, krnl::VMM_MAP_FLAG_WRITE);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
-        stack_base = stack_object->base;
+        stack_base = stack_obj->virt_base;
     }
-    res = krnl::hal::thread_create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, init_mainfunc, init_data, process.addrspace->is_user);
+    res = krnl::hal::thread_create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, entry_func, entry_data, process.addrspace->is_user);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
     thread = new (NOTHROW) THREAD;
     if (thread == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto out;
     }
     thread->hal_thread = hal_thread;
     hal_thread = NULL;
-    thread->stack_object = stack_object;
-    stack_object = NULL;
-    thread->process = process.ref();
+    thread->stack_obj = stack_obj;
+    stack_obj = NULL;
+    thread->process = process.acquire_ref();
     res = krnl::RESULT_OK;
     goto out;
 out:
     if (res != krnl::RESULT_OK) {
         delete thread;
-        if (stack_object != NULL) {
-            stack_object->release();
+        if (stack_obj != NULL) {
+            stack_obj->release();
         }
         krnl::hal::thread_destroy(hal_thread);
         thread = NULL;
@@ -66,12 +66,12 @@ out:
 }
 krnl::THREAD::~THREAD() {
     enter_critical_section();
-    if (this->stack_object != NULL) {
-        this->stack_object->release();
+    if (this->stack_obj != NULL) {
+        this->stack_obj->release();
     }
     krnl::hal::thread_destroy(this->hal_thread);
     if (this->process != NULL) {
-        this->process->unref();
+        this->process->release_ref();
     }
     leave_critical_section();
 }

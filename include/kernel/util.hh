@@ -9,12 +9,10 @@
 
 namespace krnl {
 
-/** Checks whether adding two nonnegative values exceeds a maximum. */
 static inline bool add_will_overflow(size_t x, size_t y, size_t max_value) {
     return max_value - y < x;
 }
 
-/** Checks whether multiplying nonnegative values exceeds a maximum. */
 static inline bool mul_will_overflow(size_t x, size_t y, size_t max_value) {
     return max_value / y < x;
 }

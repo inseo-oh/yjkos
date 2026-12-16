@@ -14,16 +14,16 @@
 #include <toolbox/base.hh>
 #include <vector.hh>
 
-enum INPUT_STATE {
-    INPUT_STATE_DEFAULT,
-    INPUT_STATE_WAITING_RESPONSE_DATA,
-    INPUT_STATE_WAITING_E0EXT,
-    INPUT_STATE_WAITING_E1EXT1,
-    INPUT_STATE_WAITING_E1EXT2,
-    INPUT_STATE_WAITING_NORMAL_RELEASE,
-    INPUT_STATE_WAITING_E0_RELEASE,
-    INPUT_STATE_WAITING_E1_RELEASE1,
-    INPUT_STATE_WAITING_E1_RELEASE2
+enum KBD_INPUT_STATE {
+    KBD_INPUT_STATE_DEFAULT,
+    KBD_INPUT_STATE_WAITING_RESP_DATA,
+    KBD_INPUT_STATE_WAITING_E0EXT,
+    KBD_INPUT_STATE_WAITING_E1EXT1,
+    KBD_INPUT_STATE_WAITING_E1EXT2,
+    KBD_INPUT_STATE_WAITING_NORMAL_RELEASE,
+    KBD_INPUT_STATE_WAITING_E0_RELEASE,
+    KBD_INPUT_STATE_WAITING_E1_RELEASE1,
+    KBD_INPUT_STATE_WAITING_E1_RELEASE2
 };
 
 #define MAX_RESEND_COUNT 3
@@ -32,19 +32,19 @@ enum INPUT_STATE {
 #define CMD_ECHO 0xee
 #define CMD_SCANCODESET 0xf0
 
-#define RESPONSE_ECHO 0xee
+#define RESP_ECHO 0xee
 
-enum CMD_STATE {
-    CMD_STATE_QUEUED,
-    CMD_STATE_WAITING_RESPONSE,
-    CMD_STATE_SUCCESS,
-    CMD_STATE_FAILED
+enum KBD_CMD_STATE {
+    KBD_CMD_STATE_QUEUED,
+    KBD_CMD_STATE_WAITING_RESP,
+    KBD_CMD_STATE_SUCCESS,
+    KBD_CMD_STATE_FAILED
 };
 
-struct COMMAND_CONTEXT {
-    CMD_STATE state;
-    uint8_t response_data;
-    uint8_t cmd_byte, resend_count, need_data;
+struct KBD_CMD {
+    KBD_CMD_STATE state;
+    uint8_t resp_data;
+    uint8_t cmd_byte, resend_count, expects_resp_data;
     bool no_retry : 1, async : 1;
 };
 
@@ -55,35 +55,35 @@ struct COMMAND_CONTEXT {
 #define FLAG_FAKELCTRL_DOWN (1U << 2)
 #define FLAG_FAKENUMLOCK_DOWN (1U << 3)
 
-struct u::kbd::CONTEXT {
-    INPUT_STATE state;
+struct u::kbd::KBD_STATE {
+    KBD_INPUT_STATE input_state;
     u::ps2::PORT *port;
-    uint8_t flags, keybytes[8], next_key_byte_index;
-    tb::VECTOR<COMMAND_CONTEXT *> cmd_queue;
+    uint8_t special_key_seq_flags, scancode_bytes[8], next_scancode_byte_idx;
+    tb::VECTOR<KBD_CMD *> cmd_queue;
 };
 
-static void cmd_finished(u::kbd::CONTEXT *ctx, CMD_STATE final_state) {
-    tb_assert(ctx);
-    while (ctx->cmd_queue.len() != 0) {
-        COMMAND_CONTEXT *cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
-        ctx->cmd_queue.pop();
+static void cmd_finished(u::kbd::KBD_STATE *kbd_state, KBD_CMD_STATE final_state) {
+    tb_assert(kbd_state);
+    while (kbd_state->cmd_queue.len() != 0) {
+        KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
+        kbd_state->cmd_queue.pop();
         cmd->state = final_state;
         if (cmd->async) {
             delete cmd;
         }
-        if (ctx->cmd_queue.len() == 0) {
+        if (kbd_state->cmd_queue.len() == 0) {
             return;
         }
 
         /* Start the next queued command. */
-        cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
-        cmd->state = CMD_STATE_WAITING_RESPONSE;
-        krnl::RESULT res = ctx->port->send_byte(cmd->cmd_byte);
+        cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
+        cmd->state = KBD_CMD_STATE_WAITING_RESP;
+        krnl::RESULT res = kbd_state->port->send_byte(cmd->cmd_byte);
         if (res == krnl::RESULT_OK) {
             return;
         }
         tb_printf("failed to send command %#x from queue\n", cmd->cmd_byte);
-        final_state = CMD_STATE_FAILED;
+        final_state = KBD_CMD_STATE_FAILED;
     }
 }
 
@@ -215,34 +215,34 @@ static SCANCODE_MAPPING const KEYMAP_E0[] = {
 #undef KEY_WITH_SHIFTED
 #undef KEY_WITH_NUMLOCK
 
-static void report_bad_scancode(u::kbd::CONTEXT *ctx) {
-    static char const *MESSAGE_HEADER = "bad scancode sequence";
-    tb_assert(ctx);
+static void report_bad_scancode(u::kbd::KBD_STATE *kbd_state) {
+    static char const *MSG_HEADER = "bad scancode sequence";
+    tb_assert(kbd_state);
     /* TODO: Find better ways to print than below mess */
-    switch (ctx->next_key_byte_index) {
+    switch (kbd_state->next_scancode_byte_idx) {
     case 1:
-        tb_printf("%s %#x\n", MESSAGE_HEADER, ctx->keybytes[0]);
+        tb_printf("%s %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0]);
         break;
     case 2:
-        tb_printf("%s %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1]);
+        tb_printf("%s %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1]);
         break;
     case 3:
-        tb_printf("%s %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2]);
+        tb_printf("%s %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2]);
         break;
     case 4:
-        tb_printf("%s %#x %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2], ctx->keybytes[3]);
+        tb_printf("%s %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3]);
         break;
     case 5:
-        tb_printf("%s %#x %#x %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2], ctx->keybytes[3], ctx->keybytes[4]);
+        tb_printf("%s %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4]);
         break;
     case 6:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2], ctx->keybytes[3], ctx->keybytes[4], ctx->keybytes[5]);
+        tb_printf("%s %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5]);
         break;
     case 7:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2], ctx->keybytes[3], ctx->keybytes[4], ctx->keybytes[5], ctx->keybytes[6]);
+        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6]);
         break;
     case 8:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x %#x\n", MESSAGE_HEADER, ctx->keybytes[0], ctx->keybytes[1], ctx->keybytes[2], ctx->keybytes[3], ctx->keybytes[4], ctx->keybytes[5], ctx->keybytes[6], ctx->keybytes[7]);
+        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6], kbd_state->scancode_bytes[7]);
         break;
     default:
         tb_assert(false);
@@ -252,177 +252,177 @@ static void report_bad_scancode(u::kbd::CONTEXT *ctx) {
 static void kbd_key_pressed(u::kbd::KEY key);
 static void kbd_key_released(u::kbd::KEY key);
 
-static void key_pressed(u::kbd::CONTEXT *ctx, u::kbd::KEY key) {
+static void key_pressed(u::kbd::KBD_STATE *kbd_state, u::kbd::KEY key) {
     if (key == u::kbd::KEY_INVALID) {
-        report_bad_scancode(ctx);
+        report_bad_scancode(kbd_state);
         return;
     }
     kbd_key_pressed(key);
 }
 
-static void key_released(u::kbd::CONTEXT *ctx, u::kbd::KEY key) {
+static void key_released(u::kbd::KBD_STATE *kbd_state, u::kbd::KEY key) {
     if (key == u::kbd::KEY_INVALID) {
-        report_bad_scancode(ctx);
+        report_bad_scancode(kbd_state);
         return;
     }
     kbd_key_released(key);
 }
 
-static void check_printscreen_press(u::kbd::CONTEXT *ctx) {
-    tb_assert(ctx);
+static void check_printscreen_press(u::kbd::KBD_STATE *kbd_state) {
+    tb_assert(kbd_state);
     uint8_t flagmask = FLAG_FAKELSHIFT_DOWN | FLAG_FAKENUMPADMUL_DOWN;
 
-    if ((ctx->flags & flagmask) == flagmask) {
-        key_pressed(ctx, u::kbd::KEY_PRINT_SCREEN);
+    if ((kbd_state->special_key_seq_flags & flagmask) == flagmask) {
+        key_pressed(kbd_state, u::kbd::KEY_PRINT_SCREEN);
     }
 }
 
-static void check_printscreen_release(u::kbd::CONTEXT *ctx) {
-    tb_assert(ctx);
+static void check_printscreen_release(u::kbd::KBD_STATE *kbd_state) {
+    tb_assert(kbd_state);
     uint8_t flagmask = FLAG_FAKELSHIFT_DOWN | FLAG_FAKENUMPADMUL_DOWN;
 
-    if ((ctx->flags & flagmask) == 0) {
-        key_released(ctx, u::kbd::KEY_PRINT_SCREEN);
+    if ((kbd_state->special_key_seq_flags & flagmask) == 0) {
+        key_released(kbd_state, u::kbd::KEY_PRINT_SCREEN);
     }
 }
 
-static void check_pause_press(u::kbd::CONTEXT *ctx) {
-    tb_assert(ctx);
+static void check_pause_press(u::kbd::KBD_STATE *kbd_state) {
+    tb_assert(kbd_state);
     uint8_t flagmask = FLAG_FAKELCTRL_DOWN | FLAG_FAKENUMLOCK_DOWN;
 
-    if ((ctx->flags & flagmask) == flagmask) {
-        key_pressed(ctx, u::kbd::KEY_PAUSE);
+    if ((kbd_state->special_key_seq_flags & flagmask) == flagmask) {
+        key_pressed(kbd_state, u::kbd::KEY_PAUSE);
     }
 }
 
-static void check_pause_release(u::kbd::CONTEXT *ctx) {
-    tb_assert(ctx);
+static void check_pause_release(u::kbd::KBD_STATE *kbd_state) {
+    tb_assert(kbd_state);
     uint8_t flagmask = FLAG_FAKELCTRL_DOWN | FLAG_FAKENUMLOCK_DOWN;
 
-    if ((ctx->flags & flagmask) == 0) {
-        key_released(ctx, u::kbd::KEY_PAUSE);
+    if ((kbd_state->special_key_seq_flags & flagmask) == 0) {
+        key_released(kbd_state, u::kbd::KEY_PAUSE);
     }
 }
 
-static void ack_received(u::kbd::CONTEXT *ctx) {
-    COMMAND_CONTEXT *cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
+static void ack_received(u::kbd::KBD_STATE *kbd_state) {
+    KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
         tb_printf("received ACK, but there are no commands\n");
         return;
     }
-    if (cmd->state != CMD_STATE_WAITING_RESPONSE) {
-        tb_printf("received ACK on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, CMD_STATE_WAITING_RESPONSE, cmd->state);
+    if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
+        tb_printf("received ACK on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
-        if (cmd->need_data) {
-            ctx->state = INPUT_STATE_WAITING_RESPONSE_DATA;
+        if (cmd->expects_resp_data) {
+            kbd_state->input_state = KBD_INPUT_STATE_WAITING_RESP_DATA;
         } else {
-            cmd_finished(ctx, CMD_STATE_SUCCESS);
+            cmd_finished(kbd_state, KBD_CMD_STATE_SUCCESS);
         }
     }
 }
 
-static void resend_received(u::kbd::CONTEXT *ctx) {
-    COMMAND_CONTEXT *cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
+static void resend_received(u::kbd::KBD_STATE *kbd_state) {
+    KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
         tb_printf("received RESEND, but there are no commands\n");
         return;
     }
-    if (cmd->state != CMD_STATE_WAITING_RESPONSE) {
-        tb_printf("received RESEND on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, CMD_STATE_WAITING_RESPONSE, cmd->state);
+    if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
+        tb_printf("received RESEND on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
         if ((0 < cmd->resend_count) && !cmd->no_retry) {
             tb_printf("received RESEND for command %#x (remaining retries: %d)\n", cmd->cmd_byte, cmd->resend_count);
             cmd->resend_count--;
-            krnl::RESULT res = ctx->port->send_byte(cmd->cmd_byte);
+            krnl::RESULT res = kbd_state->port->send_byte(cmd->cmd_byte);
             if (res != krnl::RESULT_OK) {
                 tb_printf("failed to resend command %#x\n", cmd->cmd_byte);
-                cmd->state = CMD_STATE_FAILED;
+                cmd->state = KBD_CMD_STATE_FAILED;
             }
         } else {
             tb_printf("command %#x failed\n", cmd->cmd_byte);
-            cmd_finished(ctx, CMD_STATE_FAILED);
+            cmd_finished(kbd_state, KBD_CMD_STATE_FAILED);
         }
     }
 }
 
-static void echo_received(u::kbd::CONTEXT *ctx) {
-    COMMAND_CONTEXT *cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
+static void echo_received(u::kbd::KBD_STATE *kbd_state) {
+    KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
         tb_printf("received ECHO, but there are no commands\n");
         return;
     }
-    if (cmd->state != CMD_STATE_WAITING_RESPONSE) {
-        tb_printf("received ECHO on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, CMD_STATE_WAITING_RESPONSE, cmd->state);
+    if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
+        tb_printf("received ECHO on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else if (cmd->cmd_byte != CMD_ECHO) {
         tb_printf("received ECHO on command %#x which isn't ECHO\n", cmd->cmd_byte);
     } else {
-        cmd_finished(ctx, CMD_STATE_SUCCESS);
+        cmd_finished(kbd_state, KBD_CMD_STATE_SUCCESS);
     }
 }
 
-static void response_byte_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    COMMAND_CONTEXT *cmd = ctx->cmd_queue[ctx->cmd_queue.len() - 1];
+static void resp_byte_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
         tb_printf("received response data, but there are no commands\n");
         return;
     }
-    if (cmd->state != CMD_STATE_WAITING_RESPONSE) {
-        tb_printf("received response data on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, CMD_STATE_WAITING_RESPONSE, cmd->state);
+    if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
+        tb_printf("received response data on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
-        cmd->response_data = byte;
-        cmd_finished(ctx, CMD_STATE_SUCCESS);
+        cmd->resp_data = byte;
+        cmd_finished(kbd_state, KBD_CMD_STATE_SUCCESS);
     }
-    ctx->state = INPUT_STATE_DEFAULT;
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
 }
 
-static void e0_ext_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_DEFAULT;
+static void e0_ext_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E0_RELEASE;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_E0_RELEASE;
         break;
     case 0x12:
-        ctx->flags |= FLAG_FAKELSHIFT_DOWN;
-        check_printscreen_press(ctx);
+        kbd_state->special_key_seq_flags |= FLAG_FAKELSHIFT_DOWN;
+        check_printscreen_press(kbd_state);
         break;
     case 0x7c:
-        ctx->flags |= FLAG_FAKENUMPADMUL_DOWN;
-        check_printscreen_press(ctx);
+        kbd_state->special_key_seq_flags |= FLAG_FAKENUMPADMUL_DOWN;
+        check_printscreen_press(kbd_state);
         break;
     default:
-        key_pressed(ctx, lookup_scancode(KEYMAP_E0, sizeof(KEYMAP_E0) / sizeof(KEYMAP_E0[0]), byte));
+        key_pressed(kbd_state, lookup_scancode(KEYMAP_E0, sizeof(KEYMAP_E0) / sizeof(KEYMAP_E0[0]), byte));
         break;
     }
 }
 
-static void e0_release_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_DEFAULT;
+static void e0_release_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0x12:
-        ctx->flags &= ~FLAG_FAKELSHIFT_DOWN;
-        check_printscreen_release(ctx);
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKELSHIFT_DOWN;
+        check_printscreen_release(kbd_state);
         break;
     case 0x7c:
-        ctx->flags &= ~FLAG_FAKENUMPADMUL_DOWN;
-        check_printscreen_release(ctx);
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKENUMPADMUL_DOWN;
+        check_printscreen_release(kbd_state);
         break;
     default:
-        key_released(ctx, lookup_scancode(KEYMAP_E0, sizeof(KEYMAP_E0) / sizeof(KEYMAP_E0[0]), byte));
+        key_released(kbd_state, lookup_scancode(KEYMAP_E0, sizeof(KEYMAP_E0) / sizeof(KEYMAP_E0[0]), byte));
         break;
     }
 }
 
-static void e1_ext1_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_WAITING_E1EXT2;
+static void e1_ext1_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_WAITING_E1EXT2;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E1_RELEASE1;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_E1_RELEASE1;
         break;
     case 0x14:
-        ctx->flags |= FLAG_FAKELCTRL_DOWN;
+        kbd_state->special_key_seq_flags |= FLAG_FAKELCTRL_DOWN;
         break;
     case 0x77:
-        ctx->flags |= FLAG_FAKENUMLOCK_DOWN;
+        kbd_state->special_key_seq_flags |= FLAG_FAKENUMLOCK_DOWN;
         break;
     default:
         /* Unknown key */
@@ -430,14 +430,14 @@ static void e1_ext1_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
     }
 }
 
-static void e1_release1_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_WAITING_E1EXT2;
+static void e1_release1_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_WAITING_E1EXT2;
     switch (byte) {
     case 0x14:
-        ctx->flags &= ~FLAG_FAKELCTRL_DOWN;
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKELCTRL_DOWN;
         break;
     case 0x77:
-        ctx->flags &= ~FLAG_FAKENUMLOCK_DOWN;
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKENUMLOCK_DOWN;
         break;
     default:
         /* Unknown key */
@@ -445,116 +445,116 @@ static void e1_release1_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
     }
 }
 
-static void e1_ext2_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_DEFAULT;
+static void e1_ext2_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_E1_RELEASE2;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_E1_RELEASE2;
         break;
     case 0x14:
-        ctx->flags |= FLAG_FAKELCTRL_DOWN;
-        check_pause_press(ctx);
+        kbd_state->special_key_seq_flags |= FLAG_FAKELCTRL_DOWN;
+        check_pause_press(kbd_state);
         break;
     case 0x77:
-        ctx->flags |= FLAG_FAKENUMLOCK_DOWN;
-        check_pause_press(ctx);
+        kbd_state->special_key_seq_flags |= FLAG_FAKENUMLOCK_DOWN;
+        check_pause_press(kbd_state);
         break;
     default:
-        report_bad_scancode(ctx);
+        report_bad_scancode(kbd_state);
         break;
     }
 }
 
-static void e1_release2_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_DEFAULT;
+static void e1_release2_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
     switch (byte) {
     case 0x14:
-        ctx->flags &= ~FLAG_FAKELCTRL_DOWN;
-        check_pause_release(ctx);
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKELCTRL_DOWN;
+        check_pause_release(kbd_state);
         break;
     case 0x77:
-        ctx->flags &= ~FLAG_FAKENUMLOCK_DOWN;
-        check_pause_release(ctx);
+        kbd_state->special_key_seq_flags &= ~FLAG_FAKENUMLOCK_DOWN;
+        check_pause_release(kbd_state);
         break;
     default:
-        report_bad_scancode(ctx);
+        report_bad_scancode(kbd_state);
         break;
     }
 }
 
-static void normal_release_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
-    ctx->state = INPUT_STATE_DEFAULT;
-    key_released(ctx, lookup_scancode(KEYMAP_DEFAULT, sizeof(KEYMAP_DEFAULT) / sizeof(KEYMAP_DEFAULT[0]), byte));
+static void normal_release_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
+    key_released(kbd_state, lookup_scancode(KEYMAP_DEFAULT, sizeof(KEYMAP_DEFAULT) / sizeof(KEYMAP_DEFAULT[0]), byte));
 }
 
-static void scancode_first_byte_received(u::kbd::CONTEXT *ctx, uint8_t byte) {
+static void scancode_first_byte_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
     switch (byte) {
     case 0xe0:
-        ctx->state = INPUT_STATE_WAITING_E0EXT;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_E0EXT;
         break;
     case 0xe1:
-        ctx->state = INPUT_STATE_WAITING_E1EXT1;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_E1EXT1;
         break;
     case 0xf0:
-        ctx->state = INPUT_STATE_WAITING_NORMAL_RELEASE;
+        kbd_state->input_state = KBD_INPUT_STATE_WAITING_NORMAL_RELEASE;
         break;
     default:
-        key_pressed(ctx, lookup_scancode(KEYMAP_DEFAULT, sizeof(KEYMAP_DEFAULT) / sizeof(KEYMAP_DEFAULT[0]), byte));
+        key_pressed(kbd_state, lookup_scancode(KEYMAP_DEFAULT, sizeof(KEYMAP_DEFAULT) / sizeof(KEYMAP_DEFAULT[0]), byte));
         break;
     }
 }
 
 /*
- * If the command sends back additional result bytes, set `result_out` non-NULL
+ * If the command sends back additional response bytes, set `resp_data_out` non-NULL
  * value where the result will be stored.
  */
-static krnl::RESULT request_cmd(uint8_t *result_out, u::kbd::CONTEXT *ctx, uint8_t cmdbyte, bool noretry, bool async) {
+static krnl::RESULT request_cmd(uint8_t *resp_data_out, u::kbd::KBD_STATE *kbd_state, uint8_t cmd_byte, bool no_retry, bool async) {
     krnl::RESULT res;
     bool is_queue_empty;
 
-    tb_assert(ctx);
+    tb_assert(kbd_state);
     /* async mode cannot be used to receive values */
-    tb_assert(!async || (async && !result_out));
-    COMMAND_CONTEXT *cmd = new (NOTHROW) COMMAND_CONTEXT;
+    tb_assert(!async || (async && !resp_data_out));
+    KBD_CMD *cmd = new (NOTHROW) KBD_CMD;
     if (cmd == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto fail;
     }
-    cmd->cmd_byte = cmdbyte;
+    cmd->cmd_byte = cmd_byte;
     cmd->resend_count = MAX_RESEND_COUNT;
-    cmd->no_retry = noretry;
+    cmd->no_retry = no_retry;
     cmd->async = async;
-    cmd->need_data = result_out != NULL;
-    is_queue_empty = ctx->cmd_queue.len() == 0;
-    cmd->state = CMD_STATE_QUEUED;
-    if (result_out) {
-        *result_out = 0;
+    cmd->expects_resp_data = resp_data_out != NULL;
+    is_queue_empty = kbd_state->cmd_queue.len() == 0;
+    cmd->state = KBD_CMD_STATE_QUEUED;
+    if (resp_data_out) {
+        *resp_data_out = 0;
     }
     if (is_queue_empty) {
-        cmd->state = CMD_STATE_WAITING_RESPONSE;
+        cmd->state = KBD_CMD_STATE_WAITING_RESP;
     }
-    res = ctx->cmd_queue.insert(&cmd, 0);
+    res = kbd_state->cmd_queue.insert(&cmd, 0);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
     if (is_queue_empty) {
-        res = ctx->port->send_byte(cmdbyte);
+        res = kbd_state->port->send_byte(cmd_byte);
         if (res != krnl::RESULT_OK) {
-            ctx->cmd_queue.remove_by_index(0);
+            kbd_state->cmd_queue.remove_by_idx(0);
             goto fail;
         }
     }
     if (!async) {
-        while ((cmd->state != CMD_STATE_SUCCESS) && (cmd->state != CMD_STATE_FAILED)) {
+        while ((cmd->state != KBD_CMD_STATE_SUCCESS) && (cmd->state != KBD_CMD_STATE_FAILED)) {
             u::ps2::check_and_handle_irqs();
         }
-        if (cmd->state == CMD_STATE_FAILED) {
+        if (cmd->state == KBD_CMD_STATE_FAILED) {
             res = krnl::RESULT_ERR_IO;
             goto fail;
         }
-        if (cmd->need_data) {
-            tb_assert(result_out != NULL);
-            *result_out = cmd->response_data;
+        if (cmd->expects_resp_data) {
+            tb_assert(resp_data_out != NULL);
+            *resp_data_out = cmd->resp_data;
         }
         delete cmd;
     }
@@ -566,8 +566,8 @@ out:
     return res;
 }
 
-static krnl::RESULT echo(u::kbd::CONTEXT *ctx, bool async) {
-    return request_cmd(NULL, ctx, CMD_ECHO, false, async);
+static krnl::RESULT echo(u::kbd::KBD_STATE *kbd_state, bool async) {
+    return request_cmd(NULL, kbd_state, CMD_ECHO, false, async);
 }
 
 enum {
@@ -576,13 +576,13 @@ enum {
     LED_CAPS = 1 << 2
 };
 
-static krnl::RESULT set_led_state(u::kbd::CONTEXT *ctx, uint8_t leds, bool async) {
+static krnl::RESULT set_led_state(u::kbd::KBD_STATE *kbd_state, uint8_t leds, bool async) {
     krnl::RESULT res;
-    res = request_cmd(NULL, ctx, CMD_SETLEDS, false, async);
+    res = request_cmd(NULL, kbd_state, CMD_SETLEDS, false, async);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    res = request_cmd(NULL, ctx, leds, true, async);
+    res = request_cmd(NULL, kbd_state, leds, true, async);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
@@ -593,14 +593,14 @@ out:
     return res;
 }
 
-static krnl::RESULT get_scancode_set(uint8_t *result_out, u::kbd::CONTEXT *ctx) {
-    tb_assert(result_out != NULL);
+static krnl::RESULT get_scancode_set(uint8_t *scancode_set_out, u::kbd::KBD_STATE *kbd_state) {
+    tb_assert(scancode_set_out != NULL);
     krnl::RESULT res;
-    res = request_cmd(NULL, ctx, CMD_SCANCODESET, false, false);
+    res = request_cmd(NULL, kbd_state, CMD_SCANCODESET, false, false);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    res = request_cmd(result_out, ctx, 0, true, false);
+    res = request_cmd(scancode_set_out, kbd_state, 0, true, false);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
@@ -610,14 +610,14 @@ out:
     return res;
 }
 
-static krnl::RESULT set_scancode_set(u::kbd::CONTEXT *ctx, uint8_t set, bool async) {
+static krnl::RESULT set_scancode_set(u::kbd::KBD_STATE *kbd_state, uint8_t set, bool async) {
     tb_assert(set != 0);
     krnl::RESULT res;
-    res = request_cmd(NULL, ctx, CMD_SCANCODESET, false, async);
+    res = request_cmd(NULL, kbd_state, CMD_SCANCODESET, false, async);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    res = request_cmd(NULL, ctx, set, true, async);
+    res = request_cmd(NULL, kbd_state, set, true, async);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
@@ -629,47 +629,47 @@ out:
 
 /******************************************************************************/
 
-static tb::VECTOR<u::kbd::CONTEXT *> s_keyboards;
+static tb::VECTOR<u::kbd::KBD_STATE *> s_kbds;
 
-krnl::RESULT u::kbd::add(u::ps2::PORT &port) {
+krnl::RESULT u::kbd::register_kbd(u::ps2::PORT &port) {
     krnl::RESULT res;
     bool is_registered = false;
     bool scancodes_supported[3] = {false, false, false};
-    CONTEXT *ctx = new (NOTHROW) CONTEXT;
-    if (ctx == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+    KBD_STATE *kbd_state = new (NOTHROW) KBD_STATE;
+    if (kbd_state == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto fail;
     }
-    ctx->state = INPUT_STATE_DEFAULT;
-    ctx->port = &port;
-    ctx->flags = 0;
+    kbd_state->input_state = KBD_INPUT_STATE_DEFAULT;
+    kbd_state->port = &port;
+    kbd_state->special_key_seq_flags = 0;
 
-    res = s_keyboards.push(&ctx);
+    res = s_kbds.push(&kbd_state);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
     is_registered = true;
 
     tb_printf("kbd: testing echo\n");
-    res = echo(ctx, false);
+    res = echo(kbd_state, false);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
     tb_printf("kbd: resetting leds\n");
-    res = set_led_state(ctx, 0, false);
+    res = set_led_state(kbd_state, 0, false);
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
 
     for (uint8_t set = 1; set <= 3; set++) {
         scancodes_supported[set - 1] = false;
-        krnl::RESULT res = set_scancode_set(ctx, set, false);
+        krnl::RESULT res = set_scancode_set(kbd_state, set, false);
         if (res != krnl::RESULT_OK) {
             tb_printf("kbd: scancode set %u test failed: set command error\n", set);
             continue;
         }
         uint8_t current_set;
-        res = get_scancode_set(&current_set, ctx);
+        res = get_scancode_set(&current_set, kbd_state);
         if (res != krnl::RESULT_OK) {
             tb_printf("kbd: scancode set %u test failed: get command error\n", set);
             continue;
@@ -685,7 +685,7 @@ krnl::RESULT u::kbd::add(u::ps2::PORT &port) {
     }
     tb_printf("kbd: configuring scancode set\n");
     {
-        krnl::RESULT res = set_scancode_set(ctx, 2, false);
+        krnl::RESULT res = set_scancode_set(kbd_state, 2, false);
         if (res != krnl::RESULT_OK) {
             tb_printf("kbd: WARNING: couldn't set scancode set to 2.\n");
         }
@@ -694,76 +694,76 @@ krnl::RESULT u::kbd::add(u::ps2::PORT &port) {
     goto out;
 fail:
     if (is_registered) {
-        for (long i = 0; i < s_keyboards.len(); i++) {
-            if (s_keyboards[i] == ctx) {
-                s_keyboards.remove_by_index(i);
+        for (long i = 0; i < s_kbds.len(); i++) {
+            if (s_kbds[i] == kbd_state) {
+                s_kbds.remove_by_idx(i);
                 break;
             }
         }
     }
-    delete ctx;
+    delete kbd_state;
 out:
     return res;
 }
 krnl::RESULT u::kbd::ps2_byte_received(u::ps2::PORT &port, uint8_t byte) {
-    CONTEXT *ctx = NULL;
-    for (long i = 0; i < s_keyboards.len(); i++) {
-        if (s_keyboards[i]->port == &port) {
-            ctx = s_keyboards[i];
+    KBD_STATE *kbd_state = NULL;
+    for (long i = 0; i < s_kbds.len(); i++) {
+        if (s_kbds[i]->port == &port) {
+            kbd_state = s_kbds[i];
         }
     }
-    if (ctx == NULL) {
+    if (kbd_state == NULL) {
         return krnl::RESULT_OK;
     }
-    if (ctx->state == INPUT_STATE_DEFAULT) {
-        ctx->next_key_byte_index = 0;
+    if (kbd_state->input_state == KBD_INPUT_STATE_DEFAULT) {
+        kbd_state->next_scancode_byte_idx = 0;
     }
-    ctx->keybytes[ctx->next_key_byte_index] = byte;
-    ctx->next_key_byte_index++;
+    kbd_state->scancode_bytes[kbd_state->next_scancode_byte_idx] = byte;
+    kbd_state->next_scancode_byte_idx++;
 
     switch (byte) {
-    case u::ps2::RESPONSE_ACK: {
-        ack_received(ctx);
+    case u::ps2::RESP_ACK: {
+        ack_received(kbd_state);
         goto out;
     }
-    case u::ps2::RESPONSE_RESEND: {
-        resend_received(ctx);
+    case u::ps2::RESP_RESEND: {
+        resend_received(kbd_state);
         goto out;
     }
     case CMD_ECHO: {
-        echo_received(ctx);
+        echo_received(kbd_state);
         goto out;
     }
     default:
         break;
     }
-    switch (ctx->state) {
-    case INPUT_STATE_WAITING_RESPONSE_DATA:
-        response_byte_received(ctx, byte);
+    switch (kbd_state->input_state) {
+    case KBD_INPUT_STATE_WAITING_RESP_DATA:
+        resp_byte_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E0EXT:
-        e0_ext_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E0EXT:
+        e0_ext_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E0_RELEASE:
-        e0_release_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E0_RELEASE:
+        e0_release_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E1EXT1:
-        e1_ext1_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E1EXT1:
+        e1_ext1_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E1_RELEASE1:
-        e1_release1_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E1_RELEASE1:
+        e1_release1_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E1EXT2:
-        e1_ext2_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E1EXT2:
+        e1_ext2_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_E1_RELEASE2:
-        e1_release2_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_E1_RELEASE2:
+        e1_release2_received(kbd_state, byte);
         break;
-    case INPUT_STATE_WAITING_NORMAL_RELEASE:
-        normal_release_received(ctx, byte);
+    case KBD_INPUT_STATE_WAITING_NORMAL_RELEASE:
+        normal_release_received(kbd_state, byte);
         break;
-    case INPUT_STATE_DEFAULT:
-        scancode_first_byte_received(ctx, byte);
+    case KBD_INPUT_STATE_DEFAULT:
+        scancode_first_byte_received(kbd_state, byte);
         break;
     }
 out:
@@ -771,7 +771,7 @@ out:
 }
 
 static tb::QUEUE<u::kbd::KEY_EVENT> s_event_queue;
-static uint16_t s_flags;
+static uint16_t s_kbd_mod_and_lock_flags;
 /* TODO: Use bitmap instead? */
 static bool s_keysdown[u::kbd::KEY_COUNT];
 
@@ -782,22 +782,22 @@ enum {
 };
 
 struct KEYMAP_ENTRY {
-    u::kbd::KEY key_alt;
-    char chr, chralt;
-    uint8_t flags;
+    u::kbd::KEY key_when_numlock_off;
+    char ch, shifted_ch;
+    uint8_t modifier_flags;
 };
 
 /* KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well. */
 #define KEY_NOCHAR() \
     { u::kbd::KEY_INVALID, 0, 0, 0 }
-#define KEY_CHAR(_chr) \
-    { u::kbd::KEY_INVALID, (_chr), (_chr), 0 }
-#define KEY_CHAR_WITH_SHIFT(_chr, _chralt) \
-    { u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT }
-#define KEY_CHAR_WITH_CAPSLOCK(_chr, _chralt) \
-    { u::kbd::KEY_INVALID, (_chr), (_chralt), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK }
-#define KEY_CHAR_WITH_NUMLOCK(_numlock_off_k, _chr) \
-    { (_numlock_off_k), (_chr), (_chr), KEYMAP_FLAG_NUMLOCK }
+#define KEY_CHAR(_ch) \
+    { u::kbd::KEY_INVALID, (_ch), (_ch), 0 }
+#define KEY_CHAR_WITH_SHIFT(_ch, _shifted_ch) \
+    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT }
+#define KEY_CHAR_WITH_CAPSLOCK(_ch, _shifted_ch) \
+    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK }
+#define KEY_CHAR_WITH_NUMLOCK(_key_when_numlock_off, _ch) \
+    { (_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK }
 
 static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
     KEY_NOCHAR(),                                      /* KEY_INVALID */
@@ -914,9 +914,9 @@ static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
 #undef KEY_CHAR_WITH_NUMLOCK
 
 static void update_leds(void) {
-    bool scroll = s_flags & u::kbd::FLAG_LOCK_SCROLL;
-    bool caps = s_flags & u::kbd::FLAG_LOCK_CAPS;
-    bool num = s_flags & u::kbd::FLAG_LOCK_NUM;
+    bool scroll = s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_SCROLL;
+    bool caps = s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_CAPS;
+    bool num = s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_NUM;
     uint8_t led_state = 0;
     if (scroll) {
         led_state |= LED_SCROLL;
@@ -927,8 +927,8 @@ static void update_leds(void) {
     if (num) {
         led_state |= LED_NUM;
     }
-    for (long i = 0; i < s_keyboards.len(); i++) {
-        krnl::RESULT res = set_led_state(s_keyboards[i], led_state, true);
+    for (long i = 0; i < s_kbds.len(); i++) {
+        krnl::RESULT res = set_led_state(s_kbds[i], led_state, true);
         if (res != krnl::RESULT_OK) {
             tb_printf("kbd: failed to update LEDs for keyboard %ld (error %#x)\n", i, res);
         }
@@ -946,8 +946,8 @@ static void release_all_keys_except(u::kbd::KEY except) {
     }
 }
 
-bool u::kbd::pull_event(u::kbd::KEY_EVENT *out) {
-    return s_event_queue.dequeue(out);
+bool u::kbd::pull_event(u::kbd::KEY_EVENT *event_out) {
+    return s_event_queue.dequeue(event_out);
 }
 
 static void kbd_key_pressed(u::kbd::KEY key) {
@@ -955,60 +955,60 @@ static void kbd_key_pressed(u::kbd::KEY key) {
     switch (key) {
     /* Modifier key except for lock keys, like Shift and Alt. */
     case u::kbd::KEY_LSHIFT:
-        s_flags |= u::kbd::FLAG_MOD_LSHIFT;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_LSHIFT;
         break;
     case u::kbd::KEY_RSHIFT:
-        s_flags |= u::kbd::FLAG_MOD_RSHIFT;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_RSHIFT;
         break;
     case u::kbd::KEY_LCTRL:
-        s_flags |= u::kbd::FLAG_MOD_LCTRL;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_LCTRL;
         break;
     case u::kbd::KEY_RCTRL:
-        s_flags |= u::kbd::FLAG_MOD_RCTRL;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_RCTRL;
         break;
     case u::kbd::KEY_LALT:
-        s_flags |= u::kbd::FLAG_MOD_LALT;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_LALT;
         break;
     case u::kbd::KEY_RALT:
-        s_flags |= u::kbd::FLAG_MOD_RALT;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_RALT;
         break;
     case u::kbd::KEY_LSUPER:
-        s_flags |= u::kbd::FLAG_MOD_LSUPER;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_LSUPER;
         break;
     case u::kbd::KEY_RSUPER:
-        s_flags |= u::kbd::FLAG_MOD_RSUPER;
+        s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_RSUPER;
         break;
     /* Lock keys(Capslock, Numlock...) */
     case u::kbd::KEY_CAPS_LOCK:
-        s_flags ^= u::kbd::FLAG_LOCK_CAPS;
+        s_kbd_mod_and_lock_flags ^= u::kbd::FLAG_LOCK_CAPS;
         update_leds();
         break;
     case u::kbd::KEY_NUM_LOCK:
-        s_flags ^= u::kbd::FLAG_LOCK_NUM;
+        s_kbd_mod_and_lock_flags ^= u::kbd::FLAG_LOCK_NUM;
         update_leds();
         release_all_keys_except(u::kbd::KEY_NUM_LOCK);
         break;
     case u::kbd::KEY_SCROLL_LOCK:
-        s_flags ^= u::kbd::FLAG_LOCK_SCROLL;
+        s_kbd_mod_and_lock_flags ^= u::kbd::FLAG_LOCK_SCROLL;
         update_leds();
         break;
     default:
         break;
     }
     u::kbd::KEY key_to_report = key;
-    char chr = entry->chr;
-    if ((entry->flags & KEYMAP_FLAG_NUMLOCK) && !(s_flags & u::kbd::FLAG_LOCK_NUM)) {
-        key_to_report = entry->key_alt;
-        chr = 0;
+    char ch = entry->ch;
+    if ((entry->modifier_flags & KEYMAP_FLAG_NUMLOCK) && !(s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_NUM)) {
+        key_to_report = entry->key_when_numlock_off;
+        ch = 0;
     } else if (
-        ((entry->flags & KEYMAP_FLAG_CAPSLOCK) && (s_flags & u::kbd::FLAG_LOCK_CAPS)) ||
-        ((entry->flags & KEYMAP_FLAG_SHIFT) && (s_flags & u::kbd::FLAG_MOD_SHIFT))) {
-        chr = entry->chralt;
+        ((entry->modifier_flags & KEYMAP_FLAG_CAPSLOCK) && (s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_CAPS)) ||
+        ((entry->modifier_flags & KEYMAP_FLAG_SHIFT) && (s_kbd_mod_and_lock_flags & u::kbd::FLAG_MOD_SHIFT))) {
+        ch = entry->shifted_ch;
     }
     s_keysdown[key] = true;
     if (key_to_report != u::kbd::KEY_INVALID) {
         u::kbd::KEY_EVENT event;
-        event.chr = chr;
+        event.ch = ch;
         event.is_down = true;
         event.key = key_to_report;
         s_event_queue.enqueue(event);
@@ -1020,41 +1020,41 @@ static void kbd_key_released(u::kbd::KEY key) {
     switch (key) {
     /* Modifier key except for lock keys, like Shift and Alt. */
     case u::kbd::KEY_LSHIFT:
-        s_flags &= ~u::kbd::FLAG_MOD_LSHIFT;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_LSHIFT;
         break;
     case u::kbd::KEY_RSHIFT:
-        s_flags &= ~u::kbd::FLAG_MOD_RSHIFT;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_RSHIFT;
         break;
     case u::kbd::KEY_LCTRL:
-        s_flags &= ~u::kbd::FLAG_MOD_LCTRL;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_LCTRL;
         break;
     case u::kbd::KEY_RCTRL:
-        s_flags &= ~u::kbd::FLAG_MOD_RCTRL;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_RCTRL;
         break;
     case u::kbd::KEY_LALT:
-        s_flags &= ~u::kbd::FLAG_MOD_LALT;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_LALT;
         break;
     case u::kbd::KEY_RALT:
-        s_flags &= ~u::kbd::FLAG_MOD_RALT;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_RALT;
         break;
     case u::kbd::KEY_LSUPER:
-        s_flags &= ~u::kbd::FLAG_MOD_LSUPER;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_LSUPER;
         break;
     case u::kbd::KEY_RSUPER:
-        s_flags &= ~u::kbd::FLAG_MOD_RSUPER;
+        s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_RSUPER;
         break;
     default:
         break;
     }
     u::kbd::KEY key_to_report = key;
-    char chr = entry->chr;
-    if ((entry->flags & KEYMAP_FLAG_NUMLOCK) && !(s_flags & u::kbd::FLAG_LOCK_NUM)) {
-        key_to_report = entry->key_alt;
-        chr = 0;
+    char ch = entry->ch;
+    if ((entry->modifier_flags & KEYMAP_FLAG_NUMLOCK) && !(s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_NUM)) {
+        key_to_report = entry->key_when_numlock_off;
+        ch = 0;
     } else if (
-        ((entry->flags & KEYMAP_FLAG_CAPSLOCK) && (s_flags & u::kbd::FLAG_LOCK_CAPS)) ||
-        ((entry->flags & KEYMAP_FLAG_SHIFT) && (s_flags & u::kbd::FLAG_MOD_SHIFT))) {
-        chr = entry->chralt;
+        ((entry->modifier_flags & KEYMAP_FLAG_CAPSLOCK) && (s_kbd_mod_and_lock_flags & u::kbd::FLAG_LOCK_CAPS)) ||
+        ((entry->modifier_flags & KEYMAP_FLAG_SHIFT) && (s_kbd_mod_and_lock_flags & u::kbd::FLAG_MOD_SHIFT))) {
+        ch = entry->shifted_ch;
     }
     if (!s_keysdown[key]) {
         return;
@@ -1062,7 +1062,7 @@ static void kbd_key_released(u::kbd::KEY key) {
     s_keysdown[key] = false;
     if (key_to_report != u::kbd::KEY_INVALID) {
         u::kbd::KEY_EVENT event;
-        event.chr = chr;
+        event.ch = ch;
         event.is_down = false;
         event.key = key_to_report;
         s_event_queue.enqueue(event);

@@ -8,7 +8,6 @@
 
 namespace krnl {
 
-/** Permissions and caching options for a virtual memory mapping. */
 enum VMM_MAP_FLAGS {
     VMM_MAP_FLAG_NONE = 0,
     VMM_MAP_FLAG_WRITE = 1 << 0,

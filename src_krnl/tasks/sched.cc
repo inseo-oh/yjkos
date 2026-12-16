@@ -20,32 +20,32 @@
 
 /*
  * Each queue has associated priority, and when selecting the next thread we
- * start from lowest priority, but every time a queue is selected, remaining
- * opportunities is decreased.
- * (Initial opportunities count is 1 for lowest priority, 2 for next lowest,
+ * start from lowest priority, but every time a queue is selected, its remaining
+ * selections are decreased.
+ * (Initial selection count is 1 for lowest priority, 2 for next lowest,
  * and so on...)
  *
- * When opportunities become zero, that queue is no longer selected, thus lower
+ * When a queue has no remaining selections, it is no longer selected, thus lower
  * priority queues are selected less than higher priority ones.
  */
 
-struct QUEUE {
+struct PRIORITY_THREAD_QUEUE {
     /* Lower value -> Higher priority (similar to UNIX niceness) */
     long priority;
-    long opportunities;
+    long remaining_queue_selections;
     tb::VECTOR<krnl::THREAD *> threads; /* Non-owning reference */
 
-    explicit QUEUE(long priority) : priority(priority), opportunities(0), threads() {}
+    explicit PRIORITY_THREAD_QUEUE(long priority) : priority(priority), remaining_queue_selections(0), threads() {}
 
-    void reset_opportunities(long count) {
-        this->opportunities = count;
+    void reset_remaining_queue_selections(long selection_count) {
+        this->remaining_queue_selections = selection_count;
     }
     bool can_schedule(void) const {
-        return this->opportunities != 0 && 0 < this->threads.len();
+        return this->remaining_queue_selections != 0 && 0 < this->threads.len();
     }
-    void consume_opportunity(void) {
-        tb_assert(this->opportunities != 0);
-        this->opportunities--;
+    void consume_queue_selection(void) {
+        tb_assert(this->remaining_queue_selections != 0);
+        this->remaining_queue_selections--;
     }
     krnl::THREAD *take_next_thread(void) {
         tb_assert(0 < this->threads.len());
@@ -65,14 +65,14 @@ struct QUEUE {
 
 enum { KERNEL_PROCESS_PRIORITY = 20 };
 
-static tb::VECTOR<QUEUE *> s_queues;
-static QUEUE *s_current_queue; /* Non-owning reference */
+static tb::VECTOR<PRIORITY_THREAD_QUEUE *> s_queues;
+static PRIORITY_THREAD_QUEUE *s_current_queue; /* Non-owning reference */
 static krnl::THREAD *s_running_thread;
 static tb::VECTOR<krnl::THREAD *> s_mutex_wait_threads; /* Non-owning reference */
 static krnl::PROCESS *s_kernel_process;
 
 /* If insert_after is NULL, queue will be inserted at front. */
-static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long priority) {
+static krnl::RESULT alloc_queue(PRIORITY_THREAD_QUEUE **queue_out, PRIORITY_THREAD_QUEUE *insert_after, long priority) {
     krnl::RESULT res;
     enter_critical_section();
     long insert_idx = -1;
@@ -82,9 +82,9 @@ static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long pri
         }
     }
     tb_assert(insert_after == NULL || insert_idx != -1);
-    QUEUE *queue = new (NOTHROW) QUEUE(priority);
+    PRIORITY_THREAD_QUEUE *queue = new (NOTHROW) PRIORITY_THREAD_QUEUE(priority);
     if (queue == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto out;
     }
     if (insert_after == NULL) {
@@ -93,7 +93,7 @@ static krnl::RESULT alloc_queue(QUEUE **queue_out, QUEUE *insert_after, long pri
         res = s_queues.insert(&queue, insert_idx);
     }
     if (res != krnl::RESULT_OK) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto out;
     }
     res = krnl::RESULT_OK;
@@ -108,12 +108,12 @@ out:
     leave_critical_section();
     return res;
 }
-static krnl::RESULT get_queue(QUEUE **queue_out, long priority) {
+static krnl::RESULT get_queue(PRIORITY_THREAD_QUEUE **queue_out, long priority) {
     enter_critical_section();
-    QUEUE *insert_after = NULL;
-    QUEUE *result_queue = NULL;
+    PRIORITY_THREAD_QUEUE *insert_after = NULL;
+    PRIORITY_THREAD_QUEUE *result_queue = NULL;
     bool should_insert_front = false;
-    QUEUE *queue = NULL;
+    PRIORITY_THREAD_QUEUE *queue = NULL;
     if (s_queues.len() != 0) {
         queue = s_queues[0];
         if (priority < queue->priority) {
@@ -122,8 +122,8 @@ static krnl::RESULT get_queue(QUEUE **queue_out, long priority) {
     }
     if (!should_insert_front) {
         for (long i = 0; i < s_queues.len(); i++) {
-            QUEUE *queue = s_queues[i];
-            QUEUE *next_queue = NULL;
+            PRIORITY_THREAD_QUEUE *queue = s_queues[i];
+            PRIORITY_THREAD_QUEUE *next_queue = NULL;
             if (i + 1 < s_queues.len()) {
                 next_queue = s_queues[i + 1];
             }
@@ -158,39 +158,39 @@ static krnl::RESULT get_queue(QUEUE **queue_out, long priority) {
 static void reset_queues(void) {
     /*
      * We have to reset the scheduler either because we are scheduling for
-     * the first time, or every queue ran out of opportunities.
+     * the first time, or every queue ran out of selections.
      */
     enter_critical_section();
-    long opportunities = s_queues.len();
+    long selection_count = s_queues.len();
     for (long i = 0; i < s_queues.len(); i++) {
-        QUEUE *queue = s_queues[i];
-        queue->reset_opportunities(opportunities);
-        opportunities--;
+        PRIORITY_THREAD_QUEUE *queue = s_queues[i];
+        queue->reset_remaining_queue_selections(selection_count);
+        selection_count--;
     }
     leave_critical_section();
 }
-static long find_next_queue_index(long start_index) {
+static long find_next_queue_idx(long start_idx) {
     enter_critical_section();
     long count = s_queues.len();
-    long res_idx = -1;
+    long next_queue_idx = -1;
     for (long i = 0; i < count; i++) {
-        long index = (start_index + i) % count;
-        QUEUE const *queue = s_queues[index];
+        long idx = (start_idx + i) % count;
+        PRIORITY_THREAD_QUEUE const *queue = s_queues[idx];
         if (queue->can_schedule()) {
-            res_idx = index;
+            next_queue_idx = idx;
             break;
         }
     }
     leave_critical_section();
-    return res_idx;
+    return next_queue_idx;
 }
 /* Returns NULL if there is no queue to switch to */
-static QUEUE *pick_next_queue(void) {
+static PRIORITY_THREAD_QUEUE *pick_next_queue(void) {
     enter_critical_section();
-    long curr_queue_index = -1;
+    long current_queue_idx = -1;
     for (long i = 0; i < s_queues.len(); i++) {
         if (s_queues[i] == s_current_queue) {
-            curr_queue_index = i;
+            current_queue_idx = i;
         }
     }
     long queues_len = s_queues.len();
@@ -198,35 +198,35 @@ static QUEUE *pick_next_queue(void) {
         leave_critical_section();
         return NULL;
     }
-    long start_index = 0;
-    if (0 <= curr_queue_index) {
-        start_index = (curr_queue_index + 1) % queues_len;
+    long start_idx = 0;
+    if (0 <= current_queue_idx) {
+        start_idx = (current_queue_idx + 1) % queues_len;
     }
-    long res_idx = find_next_queue_index(start_index);
-    if (res_idx == -1) {
+    long next_queue_idx = find_next_queue_idx(start_idx);
+    if (next_queue_idx == -1) {
         reset_queues();
-        res_idx = find_next_queue_index(start_index);
+        next_queue_idx = find_next_queue_idx(start_idx);
     }
-    if (res_idx == -1) {
+    if (next_queue_idx == -1) {
         leave_critical_section();
         return NULL;
     }
-    QUEUE *queue = s_queues[res_idx];
-    queue->consume_opportunity();
+    PRIORITY_THREAD_QUEUE *queue = s_queues[next_queue_idx];
+    queue->consume_queue_selection();
     s_current_queue = queue;
     leave_critical_section();
     return queue;
 }
 static krnl::THREAD *pick_next_task_from_mutex_wait_list(void) {
     enter_critical_section();
-    krnl::THREAD *result = NULL;
+    krnl::THREAD *selected_thread = NULL;
     for (long i = 0; i < s_mutex_wait_threads.len(); i++) {
         krnl::THREAD *thread = s_mutex_wait_threads[i];
         tb_assert(thread->waiting_mutex != NULL);
-        if (thread->waiting_mutex->try_lock(thread->waiting_mutex_requested_by)) {
+        if (thread->waiting_mutex->try_lock(thread->wait_lock_loc)) {
             s_mutex_wait_threads.remove_by_item(&s_mutex_wait_threads[i]);
-            result = thread;
-            if (result->shutdown) {
+            selected_thread = thread;
+            if (selected_thread->shutdown) {
                 thread->waiting_mutex->unlock();
             }
             thread->waiting_mutex = NULL;
@@ -235,16 +235,16 @@ static krnl::THREAD *pick_next_task_from_mutex_wait_list(void) {
         }
     }
     leave_critical_section();
-    return result;
+    return selected_thread;
 }
 static krnl::THREAD *pick_next_task(void) {
     enter_critical_section();
-    krnl::THREAD *result = NULL;
+    krnl::THREAD *selected_thread = NULL;
     while (1) {
-        result = pick_next_task_from_mutex_wait_list();
-        if (result == NULL) {
+        selected_thread = pick_next_task_from_mutex_wait_list();
+        if (selected_thread == NULL) {
             while (1) {
-                QUEUE *queue = pick_next_queue();
+                PRIORITY_THREAD_QUEUE *queue = pick_next_queue();
                 if (queue == NULL) {
                     break;
                 }
@@ -255,25 +255,25 @@ static krnl::THREAD *pick_next_task(void) {
                 if (thread == NULL) {
                     break;
                 }
-                result = thread;
+                selected_thread = thread;
                 break;
             }
         }
-        if ((result == NULL) || (!result->shutdown)) {
+        if ((selected_thread == NULL) || (!selected_thread->shutdown)) {
             break;
         }
-        delete result;
-        result = NULL;
+        delete selected_thread;
+        selected_thread = NULL;
     }
     leave_critical_section();
-    return result;
+    return selected_thread;
 }
-void krnl::sched::wait_mutex(krnl::MUTEX &mutex, tb::SOURCE_LOCATION const &lock_source) {
+void krnl::sched::wait_mutex(krnl::MUTEX &mutex, tb::SRC_LOC const &lock_loc) {
     enter_critical_section();
 
     tb_assert(mutex.is_locked());
     tb_assert(s_running_thread != NULL);
-    tb::memory::copy(&s_running_thread->waiting_mutex_requested_by, &lock_source, sizeof(lock_source));
+    tb::memory::copy(&s_running_thread->wait_lock_loc, &lock_loc, sizeof(lock_loc));
     tb_assert(s_running_thread->waiting_mutex == NULL);
     s_running_thread->waiting_mutex = &mutex;
 
@@ -289,9 +289,9 @@ void krnl::sched::wait_mutex(krnl::MUTEX &mutex, tb::SOURCE_LOCATION const &lock
 
     leave_critical_section();
 }
-void krnl::sched::queue(krnl::THREAD *thread) {
+void krnl::sched::enqueue_thread(krnl::THREAD *thread) {
     enter_critical_section();
-    QUEUE *queue = NULL;
+    PRIORITY_THREAD_QUEUE *queue = NULL;
     krnl::RESULT res = get_queue(&queue, thread->process->priority);
     tb_assert(res == krnl::RESULT_OK);
     res = queue->add_thread(thread);
@@ -313,7 +313,7 @@ void krnl::sched::schedule(void) {
      * so it doesn't trip below assert.
      */
     tb_assert(s_running_thread != NULL);
-    krnl::sched::queue(s_running_thread);
+    krnl::sched::enqueue_thread(s_running_thread);
     old_thread = s_running_thread;
     tb_assert(old_thread != NULL);
     tb_assert(next_thread != old_thread);
@@ -341,7 +341,7 @@ static void show_process(krnl::PROCESS *process, tb::VECTOR<krnl::THREAD *> cons
         (long)(uintptr_t)process,
         (long)(uintptr_t)process->addrspace,
         (long)(uintptr_t)process->priority,
-        (long)(uintptr_t)process->reference_count(),
+        (long)(uintptr_t)process->get_ref_count(),
         process->addrspace->is_user ? "USER" : "KERNEL");
     /* Show threads of this process */
     for (long i = 0; i < threads.len(); i++) {
@@ -363,15 +363,15 @@ static void show_process(krnl::PROCESS *process, tb::VECTOR<krnl::THREAD *> cons
             "| |-- Thread %08lx [HALThread %08lx, StackObj %08lx, Status %s]\n",
             (long)(uintptr_t)thread,
             (long)(uintptr_t)thread->hal_thread,
-            (long)(uintptr_t)thread->stack_object,
+            (long)(uintptr_t)thread->stack_obj,
             status);
         if (thread->waiting_mutex != NULL) {
             tb_printf(
                 "| |   > Mutex %08lx Lock requested by %s:%d (%s)\n",
                 (long)(uintptr_t)thread->waiting_mutex,
-                thread->waiting_mutex_requested_by.file_name,
-                thread->waiting_mutex_requested_by.line,
-                thread->waiting_mutex_requested_by.func_name);
+                thread->wait_lock_loc.file_name,
+                thread->wait_lock_loc.line,
+                thread->wait_lock_loc.func_name);
         }
     }
 }
@@ -380,10 +380,10 @@ void krnl::sched::show(void) {
     tb_printf("# Scheduler information\n\n");
     tb_printf("1. Scheduler queues\n");
     for (long i = 0; i < s_queues.len(); i++) {
-        QUEUE *queue = s_queues[i];
+        PRIORITY_THREAD_QUEUE *queue = s_queues[i];
         tb_printf(
             "+ Queue %08lx [Opportunities %ld, Priority %ld, %ld Thread(s)]\n",
-            (long)(uintptr_t)queue, queue->opportunities, queue->priority, queue->threads.len());
+            (long)(uintptr_t)queue, queue->remaining_queue_selections, queue->priority, queue->threads.len());
         /* Show processes using list of threads */
         for (long i = 0; i < queue->threads.len(); i++) {
             krnl::PROCESS *process = queue->threads[i]->process;

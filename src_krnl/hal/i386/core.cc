@@ -47,13 +47,13 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
     msg("Initialize traps...");
     krnl::hal::i386_trap_init();
     msg("Add physical memory...");
-    uintptr_t conventional_memory_end = conventional_mem_size & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
-    uintptr_t kernel_paddr_end = (uintptr_t)krnl::hal::physical_addr_end;
-    if (conventional_memory_end > kernel_paddr_end) {
-        long page_count = (conventional_memory_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
+    uintptr_t conventional_mem_end = conventional_mem_size & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
+    uintptr_t free_phys_start = (uintptr_t)krnl::hal::kernel_phys_end;
+    if (conventional_mem_end > free_phys_start) {
+        long page_count = (conventional_mem_end - free_phys_start) / krnl::hal::mmu_page_size;
         msg("> Registering conventional memory: [%08lX, %08lX) (%ld pages)...",
-            (unsigned long)kernel_paddr_end, (unsigned long)conventional_memory_end, page_count);
-        krnl::RESULT res = krnl::pmm::register_mem(krnl::PHYS_PTR(kernel_paddr_end), page_count);
+            (unsigned long)free_phys_start, (unsigned long)conventional_mem_end, page_count);
+        krnl::RESULT res = krnl::pmm::register_phys_range(krnl::PHYS_PTR(free_phys_start), page_count);
         if (res != krnl::RESULT_OK) {
             msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
         }
@@ -61,14 +61,14 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
 
     uintptr_t high_mem_start = 0x100000;
     uintptr_t high_mem_end = high_mem_start + extended_mem_size;
-    if (kernel_paddr_end < high_mem_start) {
-        kernel_paddr_end = high_mem_start;
+    if (free_phys_start < high_mem_start) {
+        free_phys_start = high_mem_start;
     }
-    if (high_mem_end > kernel_paddr_end) {
-        long page_count = (high_mem_end - kernel_paddr_end) / krnl::hal::mmu_page_size;
+    if (high_mem_end > free_phys_start) {
+        long page_count = (high_mem_end - free_phys_start) / krnl::hal::mmu_page_size;
         msg("> Registering extended memory: [%08lX, %08lX) (%ld pages)...",
-            (unsigned long)kernel_paddr_end, (unsigned long)high_mem_end, page_count);
-        krnl::RESULT res = krnl::pmm::register_mem(krnl::PHYS_PTR(kernel_paddr_end), page_count);
+            (unsigned long)free_phys_start, (unsigned long)high_mem_end, page_count);
+        krnl::RESULT res = krnl::pmm::register_phys_range(krnl::PHYS_PTR(free_phys_start), page_count);
         if (res != krnl::RESULT_OK) {
             msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
         }
@@ -131,16 +131,16 @@ void krnl::hal::system_reboot(void) {
     const krnl::hal::PORT_ADDR KBC_DATA = 0x60;
     const krnl::hal::PORT_ADDR KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
 
-    const unsigned KBC_OUTPUT_BUFFER_FULL = 1 << 0;
-    const unsigned KBC_INPUT_BUFFER_FULL = 1 << 1;
+    const unsigned KBC_OUTPUT_BUF_FULL = 1 << 0;
+    const unsigned KBC_INPUT_BUF_FULL = 1 << 1;
     const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
 
     krnl::hal::cpu_cli();
     while (1) {
-        if (krnl::hal::io_in8(KBC_CTRL) & KBC_OUTPUT_BUFFER_FULL) {
+        if (krnl::hal::io_in8(KBC_CTRL) & KBC_OUTPUT_BUF_FULL) {
             krnl::hal::io_in8(KBC_DATA);
         }
-        if (!(krnl::hal::io_in8(KBC_CTRL) & KBC_INPUT_BUFFER_FULL)) {
+        if (!(krnl::hal::io_in8(KBC_CTRL) & KBC_INPUT_BUF_FULL)) {
             break;
         }
     }
@@ -152,10 +152,10 @@ void krnl::hal::system_reboot(void) {
 
 /* hal_syscall ****************************************************************/
 
-uint32_t krnl::hal::SYSCALL_TRAP_NUMBER = 0xa1;
+uint32_t krnl::hal::SYSCALL_TRAP_NUM = 0xa1;
 
 void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const &frame) {
-    input_out->func = frame.eax;
+    input_out->syscall_num = frame.eax;
     input_out->args[0] = frame.ebx;
     input_out->args[1] = frame.ecx;
     input_out->args[2] = frame.edx;

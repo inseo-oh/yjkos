@@ -28,18 +28,18 @@ static inline void atomic_store_bool(volatile bool *ptr, bool value) {
         : "memory");
 }
 
-bool krnl::MUTEX::try_lock(tb::SOURCE_LOCATION loc) {
+bool krnl::MUTEX::try_lock(tb::SRC_LOC loc) {
     enter_critical_section();
     if (atomic_exchange_bool(&this->locked, true)) {
         leave_critical_section();
         return false;
     }
-    tb::memory::copy(&this->lock_source, &loc, sizeof(this->lock_source));
+    tb::memory::copy(&this->lock_loc, &loc, sizeof(this->lock_loc));
     leave_critical_section();
     return true;
 }
 
-void krnl::MUTEX::lock(tb::SOURCE_LOCATION loc) {
+void krnl::MUTEX::lock(tb::SRC_LOC loc) {
     enter_critical_section();
     if (!this->try_lock(loc)) {
         krnl::sched::wait_mutex(*this, loc);
@@ -49,8 +49,8 @@ void krnl::MUTEX::lock(tb::SOURCE_LOCATION loc) {
 }
 
 void krnl::MUTEX::unlock(void) {
-    this->lock_source.file_name = NULL;
-    this->lock_source.func_name = NULL;
-    this->lock_source.line = 0;
+    this->lock_loc.file_name = NULL;
+    this->lock_loc.func_name = NULL;
+    this->lock_loc.line = 0;
     atomic_store_bool(&this->locked, false);
 }

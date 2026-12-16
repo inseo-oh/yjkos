@@ -10,11 +10,11 @@
 
 void krnl::PHYS_PTR::copy_to(void *dest, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR src_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
-    long offset = this->addr - src_page.addr;
+    krnl::PHYS_PTR src_page = tb::align_down(this->phys_addr, krnl::hal::mmu_page_size);
+    long offset = this->phys_addr - src_page.phys_addr;
     uint8_t *dest_byte = static_cast<uint8_t *>(dest);
     long copy_len;
-    for (long i = 0; i < len; dest_byte += copy_len, src_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
+    for (long i = 0; i < len; dest_byte += copy_len, src_page.phys_addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
         copy_len = len - i;
         long max_len = krnl::hal::mmu_page_size - offset;
         if (max_len < copy_len) {
@@ -27,11 +27,11 @@ void krnl::PHYS_PTR::copy_to(void *dest, long len) const {
 }
 void krnl::PHYS_PTR::copy_from(void const *src, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
-    long offset = this->addr - dest_page.addr;
+    krnl::PHYS_PTR dest_page = tb::align_down(this->phys_addr, krnl::hal::mmu_page_size);
+    long offset = this->phys_addr - dest_page.phys_addr;
     uint8_t const *src_byte = static_cast<uint8_t const *>(src);
     long copy_len;
-    for (long i = 0; i < len; src_byte += copy_len, dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
+    for (long i = 0; i < len; src_byte += copy_len, dest_page.phys_addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
         long max_len = krnl::hal::mmu_page_size - offset;
         copy_len = len - i;
         if (max_len < copy_len) {
@@ -44,10 +44,10 @@ void krnl::PHYS_PTR::copy_from(void const *src, long len) const {
 }
 void krnl::PHYS_PTR::set(int byte, long len) const {
     enter_critical_section();
-    krnl::PHYS_PTR dest_page = tb::util::align_down(this->addr, krnl::hal::mmu_page_size);
-    long offset = this->addr - dest_page.addr;
+    krnl::PHYS_PTR dest_page = tb::align_down(this->phys_addr, krnl::hal::mmu_page_size);
+    long offset = this->phys_addr - dest_page.phys_addr;
     long copy_len;
-    for (long i = 0; i < len; dest_page.addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
+    for (long i = 0; i < len; dest_page.phys_addr += krnl::hal::mmu_page_size, i += copy_len, offset = 0) {
         long max_len = krnl::hal::mmu_page_size - offset;
         copy_len = len - i;
         if (max_len < copy_len) {
@@ -84,8 +84,8 @@ void krnl::PHYS_PTR::write32(uint32_t val) const {
 }
 void krnl::PHYS_PTR::copy_from_phys(krnl::PHYS_PTR src, long len) const {
     for (long i = 0; i < len; i++) {
-        krnl::PHYS_PTR dest_ptr = this->addr + i;
-        krnl::PHYS_PTR src_ptr = src.addr + i;
+        krnl::PHYS_PTR dest_ptr = this->phys_addr + i;
+        krnl::PHYS_PTR src_ptr = src.phys_addr + i;
         dest_ptr.write8(src_ptr.read8());
     }
 }

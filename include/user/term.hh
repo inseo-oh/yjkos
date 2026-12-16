@@ -10,16 +10,10 @@ namespace u {
 
 namespace term {
 
-/** Initializes the userspace text terminal. Repeated calls have no effect. */
 void init(void);
 
-/**
- * Writes a null-terminated string to the terminal.
- * @param str String to write.
- */
 void write(char const *str);
 
-/** Displays any buffered terminal output. */
 void flush(void);
 
 } // namespace term

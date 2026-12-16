@@ -14,8 +14,8 @@ namespace krnl {
 void kmain(void) __attribute__((noreturn));
 void halt_cpu(void) __attribute__((noreturn));
 void panic(char const *msg) __attribute__((noreturn));
-uint64_t load_ticktime(void);
-void increment_ticktime(void);
+uint64_t get_uptime_ms(void);
+void increment_uptime_ms(void);
 #endif
 
 } // namespace krnl

@@ -10,7 +10,6 @@
 
 namespace krnl {
 
-/** Callback invoked when a trap occurs. */
 typedef void(TRAP_CALLBACK)(int trap_num, hal::TRAP_FRAME *frame);
 
 #ifdef YJKERNEL_SOURCE

@@ -8,10 +8,10 @@
 #include <kernel/hal.hh>
 #include <kernel/result.hh>
 
-static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
+static krnl::RESULT param(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const &args, long arg_idx) {
     (void)args;
-    (void)arg_index;
-    *param_out = NULL;
+    (void)arg_idx;
+    *completion_provider_out = NULL;
     return krnl::RESULT_OK;
 }
 
@@ -20,9 +20,9 @@ static void execute(ARG_LIST const &args) {
     krnl::hal::system_reboot();
 }
 
-COMMAND diagshell_reboot = {
+CMD dsh_reboot = {
     "reboot",
     "Reboots the system",
-    parameter,
+    param,
     execute,
 };

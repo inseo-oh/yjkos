@@ -13,28 +13,28 @@
 #include <toolbox/string.hh>
 #include <vector.hh>
 
-static krnl::RESULT parameter(COMPLETABLE_HEADER **param_out, ARG_LIST const &args, long arg_index) {
+static krnl::RESULT param(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const &args, long arg_idx) {
     (void)args;
-    *param_out = NULL;
-    switch (arg_index) {
+    *completion_provider_out = NULL;
+    switch (arg_idx) {
     case 0:
         static KEYWORD const help_keywords[] = {{"/?", "Shows help"}};
-        keyword_parameter(param_out, help_keywords);
+        keyword_param(completion_provider_out, help_keywords);
         break;
     }
     return krnl::RESULT_OK;
 }
 
-static krnl::RESULT change_directory(char const *path) {
+static krnl::RESULT change_dir(char const *path) {
     krnl::RESULT res;
     char *new_cwd = NULL;
     if (path == NULL || u::command::s_cwd == NULL) {
-        res = krnl::RESULT_ERR_INVALID_ARGUMENT;
+        res = krnl::RESULT_ERR_INVALID_ARG;
         goto out;
     }
 
     /* Resolve relative input against the current directory. */
-    res = u::fs::make_absolute_path(&new_cwd, path, u::command::s_cwd);
+    res = u::fs::make_abs_path(&new_cwd, path, u::command::s_cwd);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
@@ -70,15 +70,15 @@ static void execute(ARG_LIST const &args) {
         tb_printf("%s\n", krnl::strerror(krnl::RESULT_ERR_SH_INVALID_NAME_OR_ARGS));
         return;
     }
-    krnl::RESULT res = change_directory(args[0]);
+    krnl::RESULT res = change_dir(args[0]);
     if (res != krnl::RESULT_OK) {
         tb_printf("%s\n", krnl::strerror(res));
     }
 }
 
-COMMAND cmd_cd = {
+CMD cmd_cd = {
     "cd",
     "Changes the current directory.",
-    parameter,
+    param,
     execute,
 };

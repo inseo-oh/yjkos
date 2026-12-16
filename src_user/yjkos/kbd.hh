@@ -155,17 +155,15 @@ enum KEY {
     KEY_COUNT
 };
 
-/** Describes a key press or release event. */
 struct KEY_EVENT {
-    KEY key;          /**< Key associated with the event. */
-    char chr;         /**< Character produced by the key, when applicable. */
-    bool is_down : 1; /**< True when pressed; false when released. */
+    KEY key;
+    char ch;
+    bool is_down : 1;
 };
 
-krnl::RESULT add(ps2::PORT &port);
+krnl::RESULT register_kbd(ps2::PORT &port);
 krnl::RESULT ps2_byte_received(ps2::PORT &port, uint8_t byte);
-/** Retrieves the next queued key event, if one is available. */
-bool pull_event(KEY_EVENT *out);
+bool pull_event(KEY_EVENT *event_out);
 
 } /* namespace kbd */
 

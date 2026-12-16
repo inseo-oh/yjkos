@@ -11,9 +11,9 @@
 
 /* Gate descriptor (GD for short below) ****************************************/
 
-struct GATE_DESCRIPTOR {
+struct GATE_DESC {
     uint16_t offset_b15_to_b0;
-    uint16_t segment_selector;
+    uint16_t seg_selector;
     uint8_t _reserved0, flags;
     uint16_t offset_b31_to_b16;
 } __attribute__((aligned(4)));
@@ -28,11 +28,11 @@ enum {
     GD_FLAG_P = (1 << 7)              /* Present? */
 };
 
-static GATE_DESCRIPTOR make_gate_descriptor(uint32_t offset, uint8_t flags) {
-    GATE_DESCRIPTOR res;
+static GATE_DESC make_gate_desc(uint32_t offset, uint8_t flags) {
+    GATE_DESC res;
     tb::memory::set(&res, 0, sizeof(res));
     res.offset_b15_to_b0 = offset & 0xffff;
-    res.segment_selector = krnl::hal::hal_i386_gdt_kernel_cs;
+    res.seg_selector = krnl::hal::hal_i386_gdt_kernel_cs;
     res.flags = flags;
     res.offset_b31_to_b16 = (offset >> 16) & 0xffff;
     return res;
@@ -77,7 +77,7 @@ static HANDLER *KERNEL_TRAPS[32] = {
     hal_i386_isr_exception31_entry,
 };
 
-static HANDLER *KERNEL_INTERRUPT_HANDLERS[] = {
+static HANDLER *KERNEL_INT_HANDLERS[] = {
     hal_i386_isr_interrupt32_entry,
     hal_i386_isr_interrupt33_entry,
     hal_i386_isr_interrupt34_entry,
@@ -306,23 +306,23 @@ static HANDLER *KERNEL_INTERRUPT_HANDLERS[] = {
 
 /* Interrupt Descriptor Table *************************************************/
 
-struct INTERRUPT_DESCRIPTOR_TABLE {
-    GATE_DESCRIPTOR gates[256];
+struct IDT {
+    GATE_DESC gates[256];
 } __attribute__((aligned(4)));
 
-static void init_idt(INTERRUPT_DESCRIPTOR_TABLE *idt) {
+static void init_idt(IDT *idt) {
     enum {
         KERNEL_TRAP_COUNT = sizeof(KERNEL_TRAPS) / sizeof(*KERNEL_TRAPS),
-        KERNEL_INT_HANDLER_COUNT = sizeof(KERNEL_INTERRUPT_HANDLERS) / sizeof(*KERNEL_INTERRUPT_HANDLERS),
+        KERNEL_INT_HANDLER_COUNT = sizeof(KERNEL_INT_HANDLERS) / sizeof(*KERNEL_INT_HANDLERS),
         TOTAL_HANDLER_COUNT = sizeof(idt->gates) / sizeof(*idt->gates)
     };
     tb::memory::set(idt, 0, sizeof(*idt));
     for (int i = 0; i < KERNEL_TRAP_COUNT; ++i) {
-        idt->gates[i] = make_gate_descriptor((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
+        idt->gates[i] = make_gate_desc((uint32_t)KERNEL_TRAPS[i], GD_FLAG_P | GD_FLAG_TYPE_TRAP32 | GD_FLAG_DPL0);
     }
     for (int i = 0; i < KERNEL_INT_HANDLER_COUNT; ++i) {
-        idt->gates[i + KERNEL_TRAP_COUNT] = make_gate_descriptor(
-            (uint32_t)KERNEL_INTERRUPT_HANDLERS[i],
+        idt->gates[i + KERNEL_TRAP_COUNT] = make_gate_desc(
+            (uint32_t)KERNEL_INT_HANDLERS[i],
             GD_FLAG_P | GD_FLAG_TYPE_INT32 | ((i + KERNEL_TRAP_COUNT) == 0xa1 ? GD_FLAG_DPL3 : GD_FLAG_DPL0));
     }
 }
@@ -334,7 +334,7 @@ struct IDTR {
     uint32_t offset;
 } __attribute__((packed));
 
-static void lidt(INTERRUPT_DESCRIPTOR_TABLE *idt, uint16_t size) {
+static void lidt(IDT *idt, uint16_t size) {
     volatile IDTR idtr;
     idtr.offset = (uint32_t)idt;
     idtr.size = size;
@@ -343,7 +343,7 @@ static void lidt(INTERRUPT_DESCRIPTOR_TABLE *idt, uint16_t size) {
 
 /* Initialization *************************************************************/
 
-static INTERRUPT_DESCRIPTOR_TABLE s_idt __attribute__((section(".data.ro_after_early_init")));
+static IDT s_idt __attribute__((section(".data.ro_after_early_init")));
 
 void krnl::hal::i386_idt_init(void) {
     init_idt(&s_idt);

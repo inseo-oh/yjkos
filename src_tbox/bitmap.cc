@@ -18,17 +18,17 @@ static long find_first_set_bit_in_word(tb::BITMAP_WORD word, size_t start_pos) {
     if (shifted == 0) {
         return tb::bitmap_not_found;
     }
-    long index = start_pos;
+    long idx = start_pos;
     while (!(shifted & 1)) {
-        if (index == (tb::bits_per_word - 1)) {
+        if (idx == (tb::bits_per_word - 1)) {
             return tb::bitmap_not_found;
         }
         shifted >>= 1;
-        index += 1;
+        idx += 1;
     }
-    return index;
+    return idx;
 }
-static long find_last_contiguous_bit_in_word(tb::BITMAP_WORD word, size_t start_pos) {
+static long find_last_contig_bit_in_word(tb::BITMAP_WORD word, size_t start_pos) {
     if (tb::bits_per_word <= start_pos) {
         return tb::bitmap_not_found;
     }
@@ -39,12 +39,12 @@ static long find_last_contiguous_bit_in_word(tb::BITMAP_WORD word, size_t start_
     if (!(shifted & 0x1)) {
         return tb::bitmap_not_found;
     }
-    long index = start_pos;
+    long idx = start_pos;
     while (shifted & 1) {
         shifted >>= 1;
-        index += 1;
+        idx += 1;
     }
-    return index - 1;
+    return idx - 1;
 }
 static tb::BITMAP_WORD make_bitmask(size_t offset, size_t len) {
     if (len == 0) {
@@ -65,14 +65,14 @@ long tb::BITMAP::find_first_set_bit(long start_pos) const {
     }
     return tb::bitmap_not_found;
 }
-long tb::BITMAP::find_last_contiguous_bit(long start_pos) const {
+long tb::BITMAP::find_last_contig_bit(long start_pos) const {
     long start_word_idx = start_pos / tb::bits_per_word;
     long bit_offset = start_pos % tb::bits_per_word;
     if (this->words_len <= start_word_idx) {
         return tb::bitmap_not_found;
     }
     for (long word_idx = start_word_idx; word_idx < this->words_len; word_idx++) {
-        long idx = find_last_contiguous_bit_in_word(this->words[word_idx], bit_offset);
+        long idx = find_last_contig_bit_in_word(this->words[word_idx], bit_offset);
         if ((idx != (tb::bits_per_word - 1)) ||
             /*  We found 1 at MSB, and it doesn't continue on the next word */
             ((idx == (tb::bits_per_word - 1)) && ((word_idx + 1) < this->words_len) && ((this->words[word_idx + 1] & 0x1) == 0))) {
@@ -82,7 +82,7 @@ long tb::BITMAP::find_last_contiguous_bit(long start_pos) const {
     }
     return (this->words_len * tb::bits_per_word) - 1;
 }
-long tb::BITMAP::find_set_bits(long start_pos, long min_len) const {
+long tb::BITMAP::find_first_contig_set_bits(long start_pos, long min_len) const {
     long first_bit_idx = start_pos;
     long last_bit_idx;
     while (1) {
@@ -91,7 +91,7 @@ long tb::BITMAP::find_set_bits(long start_pos, long min_len) const {
             return tb::bitmap_not_found;
         }
         first_bit_idx = found;
-        last_bit_idx = this->find_last_contiguous_bit(first_bit_idx);
+        last_bit_idx = this->find_last_contig_bit(first_bit_idx);
         long found_len = last_bit_idx - first_bit_idx + 1;
         if (min_len <= found_len) {
             return first_bit_idx;

@@ -10,9 +10,7 @@
 namespace krnl {
 
 #ifdef YJKERNEL_SOURCE
-/** Expands the kernel heap using additional physical memory. */
 RESULT heap_expand(void);
-/** Displays kernel heap information. */
 void heap_show(void);
 #endif
 

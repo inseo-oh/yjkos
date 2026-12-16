@@ -39,7 +39,7 @@ krnl::RESULT krnl::PROCESS::create(krnl::PROCESS **process_out, bool is_user) {
     }
     process = new (NOTHROW) krnl::PROCESS(*addrspace, 0);
     if (process == NULL) {
-        res = krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
         goto out;
     }
     res = krnl::RESULT_OK;
@@ -62,13 +62,13 @@ krnl::PROCESS::~PROCESS() {
         delete this->addrspace;
     }
 }
-krnl::PROCESS *krnl::PROCESS::ref(void) {
+krnl::PROCESS *krnl::PROCESS::acquire_ref(void) {
     enter_critical_section();
     this->ref_count++;
     leave_critical_section();
     return this;
 }
-void krnl::PROCESS::unref(void) {
+void krnl::PROCESS::release_ref(void) {
     enter_critical_section();
     tb_assert(0 < this->ref_count);
     this->ref_count--;

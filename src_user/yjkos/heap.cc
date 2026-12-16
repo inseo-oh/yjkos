@@ -29,7 +29,7 @@ static void init(void) {
         tb_printf("heap: unable to allocate initial heap (%08lx: %s)\n", (unsigned long)res, krnl::strerror(res));
     }
     tb_assert(res == krnl::RESULT_OK);
-    s_heap.add_mem(alloc, tb_heap_size);
+    s_heap.add_region(alloc, tb_heap_size);
     s_initialized = true;
 }
 
@@ -46,7 +46,7 @@ void *tb::heap::malloc(size_t size) {
     return s_heap.alloc((long)size);
 }
 
-void tb::heap::free_alloc(void *ptr) {
+void tb::heap::free(void *ptr) {
     if (ptr != NULL) {
         s_heap.free(ptr);
     }

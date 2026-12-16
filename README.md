@@ -9,7 +9,6 @@ I do use AI chatbots for developemnt, but only as a companion (i.e. this isn't a
 Here's some example of what I use it for:
 
 - Code refactoring
-- Writing documentation comments
 - **Helping** me implement a feature
 - Difficult or error-prone tasks if I did it myself.
 - Writing commit message (sometimes)

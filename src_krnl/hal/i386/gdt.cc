@@ -14,7 +14,7 @@
 
 /* Task state segment *********************************************************/
 
-struct TASK_STATE_SEGMENT {
+struct TSS {
     uint16_t link, _reserved0;
     uint32_t esp0;
     uint16_t ss0, _reserved1;
@@ -45,16 +45,16 @@ struct TASK_STATE_SEGMENT {
     tb::BITMAP_WORD io_bitmap[(65536 + tb::bits_per_word - 1) / tb::bits_per_word];
 };
 
-static void init_tss(TASK_STATE_SEGMENT *tss, void *esp0) {
+static void init_tss(TSS *tss, void *esp0) {
     tb::memory::set(tss, 0, sizeof(*tss));
     tss->esp0 = (uint32_t)esp0;
     tss->ss0 = krnl::hal::hal_i386_gdt_kernel_ds;
-    tss->iopb = sizeof(TASK_STATE_SEGMENT);
+    tss->iopb = sizeof(TSS);
 }
 
 /* Segment descriptor (SD for short below) ************************************/
 
-struct SEGMENT_DESCRIPTOR {
+struct SEG_DESC {
     uint16_t limit_b15_to_b0, base_b15_to_b0;
     uint8_t base_b23_to_b16, access_byte, limit_b19_to_b16_and_flags, base_b31_to_b24;
 } __attribute__((aligned(4)));
@@ -83,8 +83,8 @@ enum {
     SD_FLAG_G = (1 << 3) /* Granularity flag - 0=1-byte blocks, 1=4K-byte blocks */
 };
 
-static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
-    SEGMENT_DESCRIPTOR res;
+static SEG_DESC make_seg_desc(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
+    SEG_DESC res;
     tb::memory::set(&res, 0, sizeof(res));
     res.limit_b15_to_b0 = limit & 0xffff;
     res.base_b15_to_b0 = base & 0xffff;
@@ -97,46 +97,46 @@ static SEGMENT_DESCRIPTOR make_segment_descriptor(uint32_t base, uint32_t limit,
 
 /* Global Descriptor Table ****************************************************/
 
-struct GLOBAL_DESCRIPTOR_TABLE {
-    SEGMENT_DESCRIPTOR null;
-    SEGMENT_DESCRIPTOR kernel_code;
-    SEGMENT_DESCRIPTOR kernel_data;
-    SEGMENT_DESCRIPTOR user_code;
-    SEGMENT_DESCRIPTOR user_data;
-    SEGMENT_DESCRIPTOR tss;
+struct GDT {
+    SEG_DESC null;
+    SEG_DESC kernel_code;
+    SEG_DESC kernel_data;
+    SEG_DESC user_code;
+    SEG_DESC user_data;
+    SEG_DESC tss;
 };
 
-static const size_t kernel_cs = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_code);
-static const size_t kernel_ds = offsetof(GLOBAL_DESCRIPTOR_TABLE, kernel_data);
-static const size_t user_cs = (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_code) | 3);
-static const size_t user_ds = (offsetof(GLOBAL_DESCRIPTOR_TABLE, user_data) | 3);
-static const size_t tss_selector = offsetof(GLOBAL_DESCRIPTOR_TABLE, tss);
+static const size_t kernel_cs = offsetof(GDT, kernel_code);
+static const size_t kernel_ds = offsetof(GDT, kernel_data);
+static const size_t user_cs = (offsetof(GDT, user_code) | 3);
+static const size_t user_ds = (offsetof(GDT, user_data) | 3);
+static const size_t tss_selector = offsetof(GDT, tss);
 
-static void init_gdt(GLOBAL_DESCRIPTOR_TABLE *gdt, TASK_STATE_SEGMENT *tss_base) {
+static void init_gdt(GDT *gdt, TSS *tss_base) {
     tb::memory::set(gdt, 0, sizeof(*gdt));
-    gdt->kernel_code = make_segment_descriptor(
+    gdt->kernel_code = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
-    gdt->kernel_data = make_segment_descriptor(
+    gdt->kernel_data = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_A);
-    gdt->user_code = make_segment_descriptor(
+    gdt->user_code = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
-    gdt->user_data = make_segment_descriptor(
+    gdt->user_data = make_seg_desc(
         0,
         0xfffff,
         SD_FLAG_G | SD_FLAG_DB,
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_A);
-    gdt->tss = make_segment_descriptor(
+    gdt->tss = make_seg_desc(
         (uint32_t)tss_base,
-        sizeof(TASK_STATE_SEGMENT) - 1,
+        sizeof(TSS) - 1,
         SD_FLAG_DB, /* tss size is expressed as bytes, so we don't use G flag */
         SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_TYPE_TSS32_AVL);
 }
@@ -148,7 +148,7 @@ struct GDTR {
     uint32_t offset;
 } __attribute__((packed));
 
-static void lgdt(GLOBAL_DESCRIPTOR_TABLE *gdt, uint16_t size) {
+static void lgdt(GDT *gdt, uint16_t size) {
     volatile GDTR gdtr;
     gdtr.offset = (uint32_t)gdt;
     gdtr.size = size;
@@ -164,8 +164,8 @@ extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_ds = user_ds;
 
 /* Initialization *************************************************************/
 
-static TASK_STATE_SEGMENT s_tss;
-static GLOBAL_DESCRIPTOR_TABLE s_gdt;
+static TSS s_tss;
+static GDT s_gdt;
 __attribute__((aligned(16))) static uint8_t s_esp0_initial_stack[HAL_I386_ESP0_STACK_SIZE];
 
 void krnl::hal::i386_gdt_init(void) {
@@ -176,7 +176,7 @@ void krnl::hal::i386_gdt_load(void) {
     lgdt(&s_gdt, sizeof(s_gdt));
 }
 void krnl::hal::i386_gdt_set_esp0(uint8_t *esp0_stack) {
-    tb_assert(tb::util::is_aligned((uint32_t)esp0_stack, 16));
+    tb_assert(tb::is_aligned((uint32_t)esp0_stack, 16));
     uint8_t *stack_top = &esp0_stack[HAL_I386_ESP0_STACK_SIZE];
     s_tss.esp0 = (uint32_t)stack_top;
 }

@@ -52,10 +52,10 @@ static void exit_callback(void) {
         ;
 }
 
-krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *data, bool is_user) {
+krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *init_stack_base, long init_stack_size, void (*entry)(void *), void *entry_data, bool is_user) {
     krnl::hal::THREAD *thread = new (NOTHROW) krnl::hal::THREAD;
     if (thread == NULL) {
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
     }
     if (init_stack_base == NULL) {
         /* Special case for boot thread: It already has stack */
@@ -68,7 +68,7 @@ krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *
     tb_assert(0 <= init_stack_size);
     tb_assert(init_stack_size % sizeof(uint32_t) == 0);
 
-    uint32_t *stack_top = (uint32_t *)tb::util::align_down((size_t)init_stack_base + init_stack_size, 16);
+    uint32_t *stack_top = (uint32_t *)tb::align_down((size_t)init_stack_base + init_stack_size, 16);
     uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
     /* Make sure the initial context fits in the allocated stack. */
     tb_assert((size_t)init_stack_base <= (size_t)stack_bottom);
@@ -83,7 +83,7 @@ krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *
     stack_bottom[STACK_IDX_IRET_CS] = is_user ? krnl::hal::hal_i386_gdt_user_cs : krnl::hal::hal_i386_gdt_kernel_cs;
     stack_bottom[STACK_IDX_EIP] = (uint32_t)entry;
     stack_bottom[STACK_IDX_MAIN_RET_ADDR] = (uint32_t)exit_callback;
-    stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)data;
+    stack_bottom[STACK_IDX_MAIN_ARG0] = (uint32_t)entry_data;
     thread->saved_esp = stack_bottom;
     thread->restore_with_iret = is_user;
     *thread_out = thread;

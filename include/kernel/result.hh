@@ -8,21 +8,20 @@
 
 namespace krnl {
 
-/** Result of an operation. */
 enum RESULT {
     RESULT_OK = 0,
     RESULT_ERR_TIMEOUT = 0xc000001,
     RESULT_ERR_IO = 0xc000002,
     RESULT_ERR_NON_PRESENT_PAGE = 0xc000003,
     RESULT_ERR_ACCESS_VIOLATION = 0xc000004,
-    RESULT_ERR_NOT_ENOUGH_MEMORY = 0xc000005,
+    RESULT_ERR_NOT_ENOUGH_MEM = 0xc000005,
     RESULT_ERR_INVALID_EXECUTABLE = 0xc000006,
-    RESULT_ERR_ILLEGAL_POINTER = 0xc000007,
+    RESULT_ERR_ILLEGAL_PTR = 0xc000007,
     RESULT_EOF = 0xc0000008,
-    RESULT_ERR_INVALID_ARGUMENT = 0xc000009,
-    RESULT_ERR_INVALID_SYSTEM_CALL = 0xc00000a,
+    RESULT_ERR_INVALID_ARG = 0xc000009,
+    RESULT_ERR_INVALID_SYSCALL = 0xc00000a,
     RESULT_ERR_SH_INVALID_NAME_OR_ARGS = 0xcc00001,
-    RESULT_ERR_SH_AMBIGUOUS_COMMAND = 0xcc00002
+    RESULT_ERR_SH_AMBIGUOUS_CMD = 0xcc00002
 };
 
 inline char const *strerror(RESULT result) {
@@ -37,21 +36,21 @@ inline char const *strerror(RESULT result) {
         return "The requested memory page is not present";
     case RESULT_ERR_ACCESS_VIOLATION:
         return "The requested access was denied";
-    case RESULT_ERR_NOT_ENOUGH_MEMORY:
+    case RESULT_ERR_NOT_ENOUGH_MEM:
         return "Insufficient memory is available";
     case RESULT_ERR_INVALID_EXECUTABLE:
         return "The executable image is invalid";
-    case RESULT_ERR_ILLEGAL_POINTER:
+    case RESULT_ERR_ILLEGAL_PTR:
         return "The pointer value is invalid";
     case RESULT_EOF:
         return "End of input or data was reached";
-    case RESULT_ERR_INVALID_ARGUMENT:
+    case RESULT_ERR_INVALID_ARG:
         return "An argument is invalid";
-    case RESULT_ERR_INVALID_SYSTEM_CALL:
+    case RESULT_ERR_INVALID_SYSCALL:
         return "The system call number is not supported";
     case RESULT_ERR_SH_INVALID_NAME_OR_ARGS:
         return "The command name or its operands are not recognized";
-    case RESULT_ERR_SH_AMBIGUOUS_COMMAND:
+    case RESULT_ERR_SH_AMBIGUOUS_CMD:
         return "The command name or an operand is ambiguous";
     }
     return "Unrecognized error code";

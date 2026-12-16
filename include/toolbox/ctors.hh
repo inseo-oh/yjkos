@@ -18,7 +18,6 @@ extern CONSTRUCTOR __init_array_begin__[];
 extern CONSTRUCTOR __init_array_end__[];
 }
 
-/** Runs legacy constructors in reverse order and init-array entries in link order. */
 static inline void run_constructors(void) {
     CONSTRUCTOR *ctor;
 

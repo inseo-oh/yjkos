@@ -4,14 +4,8 @@
  * See LICENSE for details.
  */
 
-/**
- * @file
- * Entry points for 32-bit x86 exceptions (vectors 0–31) and interrupts (vectors 32–255).
- * The interrupt descriptor table uses these symbols as handler addresses.
- */
 #pragma once
 
-/** @cond INTERNAL */
 extern "C" void hal_i386_isr_exception0_entry(void);
 extern "C" void hal_i386_isr_exception1_entry(void);
 extern "C" void hal_i386_isr_exception2_entry(void);
@@ -269,4 +263,3 @@ extern "C" void hal_i386_isr_interrupt252_entry(void);
 extern "C" void hal_i386_isr_interrupt253_entry(void);
 extern "C" void hal_i386_isr_interrupt254_entry(void);
 extern "C" void hal_i386_isr_interrupt255_entry(void);
-/** @endcond */

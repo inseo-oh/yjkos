@@ -28,7 +28,7 @@ struct ALLOC_RANGE {
 krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
     RESULT res = krnl::RESULT_OK;
     if (entrypoint_out == NULL || program == NULL || addrspace == NULL) {
-        return krnl::RESULT_ERR_ILLEGAL_POINTER;
+        return krnl::RESULT_ERR_ILLEGAL_PTR;
     }
     if (program_len <= 0) {
         return krnl::RESULT_ERR_INVALID_EXECUTABLE;
@@ -90,11 +90,11 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         if (p_memsz > UINTPTR_MAX - p_vaddr) {
             return krnl::RESULT_ERR_INVALID_EXECUTABLE;
         }
-        uintptr_t segment_end = p_vaddr + p_memsz;
-        if (p_vaddr < addrspace_start || segment_end > addrspace_end) {
+        uintptr_t seg_end_addr = p_vaddr + p_memsz;
+        if (p_vaddr < addrspace_start || seg_end_addr > addrspace_end) {
             return krnl::RESULT_ERR_INVALID_EXECUTABLE;
         }
-        if ((elf_getProgramHeaderFlags(&elf, i) & PF_X) != 0 && p_vaddr <= entrypoint && entrypoint < segment_end) {
+        if ((elf_getProgramHeaderFlags(&elf, i) & PF_X) != 0 && p_vaddr <= entrypoint && entrypoint < seg_end_addr) {
             entrypoint_is_executable = true;
         }
         needed_range_len++;
@@ -105,22 +105,22 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
 
     /* Allocate maximum amount of memory we might need ************************/
     ALLOC_RANGE *alloc_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
-    uintptr_t *memory_boundaries = new (NOTHROW) uintptr_t[needed_range_len * 2];
+    uintptr_t *mem_boundaries = new (NOTHROW) uintptr_t[needed_range_len * 2];
     ALLOC_RANGE *merged_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
-    krnl::VMM_OBJECT **objects = new (NOTHROW) krnl::VMM_OBJECT *[needed_range_len];
+    krnl::VMM_OBJ **objs = new (NOTHROW) krnl::VMM_OBJ *[needed_range_len];
     uint32_t *map_flags = new (NOTHROW) uint32_t[needed_range_len];
 
     if (alloc_ranges == NULL ||
-        memory_boundaries == NULL ||
+        mem_boundaries == NULL ||
         merged_ranges == NULL ||
-        objects == NULL ||
+        objs == NULL ||
         map_flags == NULL) {
         delete[] alloc_ranges;
-        delete[] memory_boundaries;
+        delete[] mem_boundaries;
         delete[] merged_ranges;
-        delete[] objects;
+        delete[] objs;
         delete[] map_flags;
-        return krnl::RESULT_ERR_NOT_ENOUGH_MEMORY;
+        return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
     }
 
     /* Collect PT_LOAD segments ***********************************************/
@@ -135,10 +135,10 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             continue;
         }
         tb_assert(p_filesz <= p_memsz);
-        uintptr_t start_addr = p_vaddr;
-        uintptr_t end_addr = p_vaddr + p_memsz;
-        uintptr_t start_page = start_addr / krnl::hal::mmu_page_size;
-        uintptr_t end_page = (end_addr / krnl::hal::mmu_page_size) + (end_addr % krnl::hal::mmu_page_size != 0);
+        uintptr_t seg_start_addr = p_vaddr;
+        uintptr_t seg_end_addr = p_vaddr + p_memsz;
+        uintptr_t start_page = seg_start_addr / krnl::hal::mmu_page_size;
+        uintptr_t end_page = (seg_end_addr / krnl::hal::mmu_page_size) + (seg_end_addr % krnl::hal::mmu_page_size != 0);
         krnl::VMM_MAP_FLAGS flags = krnl::VMM_MAP_FLAG_NONE;
         if (p_flags & PF_W) {
             flags |= krnl::VMM_MAP_FLAG_WRITE;
@@ -151,34 +151,34 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
 
     /* Collect memory boundaries **********************************************/
     for (long i = 0; i < needed_range_len; i++) {
-        memory_boundaries[i * 2] = alloc_ranges[i].start_page;
-        memory_boundaries[i * 2 + 1] = alloc_ranges[i].end_page;
+        mem_boundaries[i * 2] = alloc_ranges[i].start_page;
+        mem_boundaries[i * 2 + 1] = alloc_ranges[i].end_page;
     }
     /* Sort by addresses */
-    long memory_boundaries_len = needed_range_len * 2;
-    for (long i = 1; i < memory_boundaries_len; i++) {
-        uintptr_t value = memory_boundaries[i];
+    long mem_boundaries_len = needed_range_len * 2;
+    for (long i = 1; i < mem_boundaries_len; i++) {
+        uintptr_t value = mem_boundaries[i];
         long j = i;
-        while (0 < j && value < memory_boundaries[j - 1]) {
-            memory_boundaries[j] = memory_boundaries[j - 1];
+        while (0 < j && value < mem_boundaries[j - 1]) {
+            mem_boundaries[j] = mem_boundaries[j - 1];
             j--;
         }
-        memory_boundaries[j] = value;
+        mem_boundaries[j] = value;
     }
     /* Deduplicate list */
     long unique_count = 0;
-    for (long i = 0; i < memory_boundaries_len; i++) {
-        if (unique_count == 0 || memory_boundaries[i] != memory_boundaries[unique_count - 1]) {
-            memory_boundaries[unique_count++] = memory_boundaries[i];
+    for (long i = 0; i < mem_boundaries_len; i++) {
+        if (unique_count == 0 || mem_boundaries[i] != mem_boundaries[unique_count - 1]) {
+            mem_boundaries[unique_count++] = mem_boundaries[i];
         }
     }
-    memory_boundaries_len = unique_count;
+    mem_boundaries_len = unique_count;
 
     /* Merge regions **********************************************************/
     long merged_ranges_len = 0;
-    for (long i = 0; i < memory_boundaries_len - 1; i++) {
-        uintptr_t start = memory_boundaries[i];
-        uintptr_t end = memory_boundaries[i + 1];
+    for (long i = 0; i < mem_boundaries_len - 1; i++) {
+        uintptr_t start = mem_boundaries[i];
+        uintptr_t end = mem_boundaries[i + 1];
 
         krnl::VMM_MAP_FLAGS flags = krnl::VMM_MAP_FLAG_NONE;
         bool covered = false;
@@ -209,18 +209,18 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
     /* Allocate VM objects *****************************************************/
     for (long i = 0; i < merged_ranges_len; i++) {
         ALLOC_RANGE const *entry = &merged_ranges[i];
-        uintptr_t address = entry->start_page * krnl::hal::mmu_page_size;
+        uintptr_t addr = entry->start_page * krnl::hal::mmu_page_size;
         long alloc_size = (entry->end_page - entry->start_page) * krnl::hal::mmu_page_size;
         res = addrspace->alloc_at(
-            &objects[i],
-            (void *)address,
+            &objs[i],
+            (void *)addr,
             alloc_size,
             entry->flags | krnl::VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
         );
         map_flags[i] = entry->flags;
         if (res != krnl::RESULT_OK) {
             for (long j = 0; j < i; j++) {
-                objects[j]->release();
+                objs[j]->release();
             }
             goto out;
         }
@@ -246,9 +246,9 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         }
         /* Protect pages as needed */
         for (long i = 0; i < merged_ranges_len; i++) {
-            krnl::VMM_OBJECT *object = objects[i];
+            krnl::VMM_OBJ *obj = objs[i];
             krnl::VMM_MAP_FLAGS flags = static_cast<krnl::VMM_MAP_FLAGS>(map_flags[i]);
-            krnl::hal::mmu_remap(object->base, object->size / krnl::hal::mmu_page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
+            krnl::hal::mmu_remap(obj->virt_base, obj->size_bytes / krnl::hal::mmu_page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }
         if (old_addrspace != NULL) {
             krnl::vmm::switch_to_user_addrspace(*old_addrspace);
@@ -261,9 +261,9 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
 out:
     /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
     delete[] alloc_ranges;
-    delete[] memory_boundaries;
+    delete[] mem_boundaries;
     delete[] merged_ranges;
-    delete[] objects;
+    delete[] objs;
     delete[] map_flags;
     return res;
 }

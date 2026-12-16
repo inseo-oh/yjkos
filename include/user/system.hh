@@ -11,7 +11,6 @@ namespace u {
 
 namespace system {
 
-/** @return Userspace page size in bytes. */
 uint64_t page_size(void);
 
 } // namespace system

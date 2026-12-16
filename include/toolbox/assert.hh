@@ -13,10 +13,6 @@ namespace assert {
 
 void fail(char const *expr, char const *file, int line);
 
-/**
- * Stops execution if `expr` evaluates to false.
- * @param expr Expression to test.
- */
 #define tb_assert(expr) \
     ((expr) ? (void)0 : tb::assert::fail(#expr, __FILE__, __LINE__))
 

@@ -25,8 +25,8 @@ extern "C" const unsigned char _binary_yjkos_sys_start[];
 extern "C" const unsigned char _binary_yjkos_sys_end[];
 
 /* for tb_printf */
-void _putchar(char character) {
-    krnl::hal::console_write(character);
+void _putchar(char ch) {
+    krnl::hal::console_write(ch);
 }
 
 void krnl::kmain(void) {
@@ -55,7 +55,7 @@ void krnl::kmain(void) {
     res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     if (res != krnl::RESULT_OK) {
         msg("Unable to load init program: (error %08lx: %s)", (long)res, krnl::strerror(res));
-        user_proc->unref();
+        user_proc->release_ref();
         krnl::halt_cpu();
     }
     msg("> Creating init thread...");
@@ -66,26 +66,26 @@ void krnl::kmain(void) {
         krnl::halt_cpu();
     }
     msg("> Launching init...");
-    krnl::sched::queue(user_thrd);
-    user_proc->unref();
+    krnl::sched::enqueue_thread(user_thrd);
+    user_proc->release_ref();
     user_proc = NULL;
 
     tb_printf("\n\n");
     krnl::dsh::run();
 }
 
-/* ticktime *******************************************************************/
-static volatile uint64_t s_ticktime;
+/* uptime *********************************************************************/
+static volatile uint64_t s_uptime_ms;
 
-uint64_t krnl::load_ticktime(void) {
+uint64_t krnl::get_uptime_ms(void) {
     enter_critical_section();
-    uint64_t res = s_ticktime;
+    uint64_t res = s_uptime_ms;
     leave_critical_section();
     return res;
 }
-void krnl::increment_ticktime(void) {
+void krnl::increment_uptime_ms(void) {
     enter_critical_section();
-    s_ticktime++;
+    s_uptime_ms++;
     leave_critical_section();
 }
 

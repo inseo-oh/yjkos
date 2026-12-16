@@ -16,43 +16,43 @@ struct __attribute__((packed)) BPB {
     uint16_t bytes_per_sector;
     uint8_t sectors_per_cluster;
     uint16_t reserved_sectors;
-    uint8_t num_of_fats;
-    uint16_t root_dir_entries;
-    uint16_t total_sectors;
-    uint8_t media_descriptor;
+    uint8_t fat_count;
+    uint16_t root_ent_count;
+    uint16_t total_sectors16;
+    uint8_t media_desc;
     uint16_t sectors_per_fat;
     uint16_t sectors_per_track;
-    uint16_t num_of_heads;
+    uint16_t head_count;
     uint32_t hidden_sectors;
-    uint32_t large_sectors;
+    uint32_t total_sectors32;
 };
 
 struct __attribute__((packed)) FAT_DIRENT {
     char file_name[11];
-    uint8_t attributes;
+    uint8_t attrs;
     uint8_t reserved0;
     uint8_t creation_time_tenths;
     uint16_t creation_time;
     uint16_t creation_date;
     uint16_t last_accessed_date;
-    uint16_t reserved1; /* NOTE: cluster_number_high on FAT32 */
+    uint16_t reserved1; /* NOTE: cluster_num_hi on FAT32 */
     uint16_t last_modified_time;
     uint16_t last_modified_date;
-    uint16_t cluster_number; /* NOTE: cluster_number_low on FAT32 */
-    uint32_t size_in_bytes;
+    uint16_t cluster_num; /* NOTE: cluster_num_lo on FAT32 */
+    uint32_t size_bytes;
 };
 
 BPB boot_bpb;
 FAT_DIRENT boot_root_dir[16];
 uint8_t boot_fat[4608]; /* FIXME: This is hard-coded for 1.44MB floppy */
 
-static const uint16_t RM_DATA_SEGMENT = 0x0050;
-static const uint32_t KERNEL_PHYSICAL_MIN = 0x10000;
+static const uint16_t RM_DATA_SEG = 0x0050;
+static const uint32_t KERNEL_PHYS_MIN = 0x10000;
 static const uint32_t DISK_SECTOR_SIZE = 512;
 
 static bool read_sector(uint8_t drive, uint32_t lba, void *buf) {
     uint32_t spt = boot_bpb.sectors_per_track;
-    uint32_t heads = boot_bpb.num_of_heads;
+    uint32_t heads = boot_bpb.head_count;
 
     /* Convert LBA to CHS */
     uint32_t cylinder = lba / (spt * heads);
@@ -76,22 +76,22 @@ static bool read_sector(uint8_t drive, uint32_t lba, void *buf) {
     return !failed;
 }
 
-static void memcpy_seg(uint16_t dest_segment, uint16_t dest_offset, uint16_t src_segment, uint16_t src_offset, uint32_t size) {
-    uint32_t dest_index = dest_offset;
-    uint32_t src_index = src_offset;
+static void memcpy_seg(uint16_t dest_seg, uint16_t dest_offset, uint16_t src_seg, uint16_t src_offset, uint32_t size) {
+    uint32_t dest_idx = dest_offset;
+    uint32_t src_idx = src_offset;
     while (size != 0) {
         uint32_t chunk = size;
-        uint32_t dest_available = 0x10000U - dest_index;
-        uint32_t src_available = 0x10000U - src_index;
-        if (chunk > dest_available) {
-            chunk = dest_available;
+        uint32_t dest_avail = 0x10000U - dest_idx;
+        uint32_t src_avail = 0x10000U - src_idx;
+        if (chunk > dest_avail) {
+            chunk = dest_avail;
         }
-        if (chunk > src_available) {
-            chunk = src_available;
+        if (chunk > src_avail) {
+            chunk = src_avail;
         }
         uint32_t copied = chunk;
-        uint32_t src_ptr = src_index;
-        uint32_t dest_ptr = dest_index;
+        uint32_t src_ptr = src_idx;
+        uint32_t dest_ptr = dest_idx;
 
         __asm__ volatile(
             "pushw %%es\n"
@@ -105,64 +105,64 @@ static void memcpy_seg(uint16_t dest_segment, uint16_t dest_offset, uint16_t src
             "popw %%fs\n"
             "popw %%es"
             : "+S"(src_ptr), "+D"(dest_ptr), "+c"(chunk)
-            : "r"(dest_segment), "r"(src_segment)
+            : "r"(dest_seg), "r"(src_seg)
             : "eax", "memory", "cc");
 
         size -= copied;
-        src_index += copied;
-        dest_index += copied;
-        if (src_index == 0x10000) {
-            src_index = 0;
-            src_segment += 0x1000;
+        src_idx += copied;
+        dest_idx += copied;
+        if (src_idx == 0x10000) {
+            src_idx = 0;
+            src_seg += 0x1000;
         }
-        if (dest_index == 0x10000) {
-            dest_index = 0;
-            dest_segment += 0x1000;
+        if (dest_idx == 0x10000) {
+            dest_idx = 0;
+            dest_seg += 0x1000;
         }
     }
 }
-static void pmemcpy_out(uint32_t dest, const void *src, uint16_t size) {
-    memcpy_seg((uint16_t)(dest >> 4), (uint16_t)(dest & 0xf), RM_DATA_SEGMENT, (uint16_t)(uintptr_t)src, size);
+static void copy_buf_to_phys(uint32_t dest, const void *src, uint16_t size) {
+    memcpy_seg((uint16_t)(dest >> 4), (uint16_t)(dest & 0xf), RM_DATA_SEG, (uint16_t)(uintptr_t)src, size);
 }
-static void pmemcpy_in(void *dest, uint32_t src, uint32_t size) {
-    uint32_t src_segment = src >> 4;
+static void copy_phys_to_buf(void *dest, uint32_t src, uint32_t size) {
+    uint32_t src_seg = src >> 4;
     uint32_t src_offset = src & 0xf;
-    if (src_segment > 0xffff) {
-        src_segment = 0xffff;
+    if (src_seg > 0xffff) {
+        src_seg = 0xffff;
         src_offset = src - 0xffff0;
     }
-    memcpy_seg(RM_DATA_SEGMENT, (uint16_t)(uintptr_t)dest, (uint16_t)src_segment, (uint16_t)src_offset, size);
+    memcpy_seg(RM_DATA_SEG, (uint16_t)(uintptr_t)dest, (uint16_t)src_seg, (uint16_t)src_offset, size);
 }
-static void pmemcpy(uint32_t dest, uint32_t src, uint32_t size) {
-    uint32_t dest_segment = dest >> 4;
+static void copy_phys_to_phys(uint32_t dest, uint32_t src, uint32_t size) {
+    uint32_t dest_seg = dest >> 4;
     uint32_t dest_offset = dest & 0xf;
-    uint32_t src_segment = src >> 4;
+    uint32_t src_seg = src >> 4;
     uint32_t src_offset = src & 0xf;
-    if (dest_segment > 0xffff) {
-        dest_segment = 0xffff;
+    if (dest_seg > 0xffff) {
+        dest_seg = 0xffff;
         dest_offset = dest - 0xffff0;
     }
-    if (src_segment > 0xffff) {
-        src_segment = 0xffff;
+    if (src_seg > 0xffff) {
+        src_seg = 0xffff;
         src_offset = src - 0xffff0;
     }
-    memcpy_seg((uint16_t)dest_segment, (uint16_t)dest_offset, (uint16_t)src_segment, (uint16_t)src_offset, size);
+    memcpy_seg((uint16_t)dest_seg, (uint16_t)dest_offset, (uint16_t)src_seg, (uint16_t)src_offset, size);
 }
-static void pmemset_zero(uint32_t dest, uint32_t size) {
-    uint32_t dest_segment = dest >> 4;
-    uint32_t dest_index = dest & 0xf;
-    if (dest_segment > 0xffff) {
-        dest_segment = 0xffff;
-        dest_index = dest - 0xffff0;
+static void zero_phys_mem(uint32_t dest, uint32_t size) {
+    uint32_t dest_seg = dest >> 4;
+    uint32_t dest_idx = dest & 0xf;
+    if (dest_seg > 0xffff) {
+        dest_seg = 0xffff;
+        dest_idx = dest - 0xffff0;
     }
     while (size != 0) {
         uint32_t chunk = size;
-        uint32_t available = 0x10000U - dest_index;
-        if (chunk > available) {
-            chunk = available;
+        uint32_t avail = 0x10000U - dest_idx;
+        if (chunk > avail) {
+            chunk = avail;
         }
         uint32_t cleared = chunk;
-        uint32_t dest_ptr = dest_index;
+        uint32_t dest_ptr = dest_idx;
         __asm__ volatile(
             "pushw %%es\n"
             "movw %w2, %%ax\n"
@@ -172,20 +172,20 @@ static void pmemset_zero(uint32_t dest, uint32_t size) {
             "rep stosb %%al, %%es:(%%edi)\n"
             "popw %%es"
             : "+D"(dest_ptr), "+c"(chunk)
-            : "r"((uint16_t)dest_segment)
+            : "r"((uint16_t)dest_seg)
             : "eax", "memory", "cc");
         size -= cleared;
-        dest_index += cleared;
-        if (dest_index == 0x10000) {
-            dest_index = 0;
-            dest_segment += 0x1000;
+        dest_idx += cleared;
+        if (dest_idx == 0x10000) {
+            dest_idx = 0;
+            dest_seg += 0x1000;
         }
     }
 }
 
-static bool load_kernel_elf(uint32_t program_size, uint32_t kernel_file_physical, uint32_t conventional_memory_top, uint32_t *entrypoint) {
+static bool load_kernel_elf(uint32_t program_size, uint32_t kernel_file_phys, uint32_t conventional_mem_top, uint32_t *entrypoint) {
     Elf32_Ehdr header;
-    pmemcpy_in(&header, kernel_file_physical, sizeof(header));
+    copy_phys_to_buf(&header, kernel_file_phys, sizeof(header));
     if (header.e_ident[EI_MAG0] != ELFMAG0 ||
         header.e_ident[EI_MAG1] != ELFMAG1 ||
         header.e_ident[EI_MAG2] != ELFMAG2 ||
@@ -204,19 +204,19 @@ static bool load_kernel_elf(uint32_t program_size, uint32_t kernel_file_physical
 
     for (uint32_t i = 0; i < header.e_phnum; ++i) {
         Elf32_Phdr ph;
-        uint32_t ph_addr = kernel_file_physical + header.e_phoff + i * header.e_phentsize;
-        pmemcpy_in(&ph, ph_addr, sizeof(ph));
+        uint32_t ph_addr = kernel_file_phys + header.e_phoff + i * header.e_phentsize;
+        copy_phys_to_buf(&ph, ph_addr, sizeof(ph));
         if (ph.p_type != PT_LOAD) {
             continue;
         }
         if (ph.p_filesz > ph.p_memsz || ph.p_offset > program_size ||
-            ph.p_filesz > program_size - ph.p_offset || ph.p_paddr > conventional_memory_top ||
-            ph.p_memsz > conventional_memory_top - ph.p_paddr || ph.p_paddr < KERNEL_PHYSICAL_MIN ||
-            ph.p_paddr + ph.p_memsz > kernel_file_physical) {
+            ph.p_filesz > program_size - ph.p_offset || ph.p_paddr > conventional_mem_top ||
+            ph.p_memsz > conventional_mem_top - ph.p_paddr || ph.p_paddr < KERNEL_PHYS_MIN ||
+            ph.p_paddr + ph.p_memsz > kernel_file_phys) {
             return false;
         }
-        pmemcpy(ph.p_paddr, kernel_file_physical + ph.p_offset, ph.p_filesz);
-        pmemset_zero(ph.p_paddr + ph.p_filesz, ph.p_memsz - ph.p_filesz);
+        copy_phys_to_phys(ph.p_paddr, kernel_file_phys + ph.p_offset, ph.p_filesz);
+        zero_phys_mem(ph.p_paddr + ph.p_filesz, ph.p_memsz - ph.p_filesz);
     }
 
     *entrypoint = header.e_entry;
@@ -233,12 +233,12 @@ static bool bytes_equal(uint8_t const *left, uint8_t const *right, size_t size) 
     return true;
 }
 
-static uint32_t detect_conventional_memory_top(void) {
-    uint16_t memory_size_kb = 0;
-    __asm__ volatile("int $0x12" : "+a"(memory_size_kb)::"cc", "memory");
-    return (uint32_t)memory_size_kb * 1024;
+static uint32_t detect_conventional_mem_top(void) {
+    uint16_t mem_size_kb = 0;
+    __asm__ volatile("int $0x12" : "+a"(mem_size_kb)::"cc", "memory");
+    return (uint32_t)mem_size_kb * 1024;
 }
-static uint32_t detect_extended_memory_size(uint32_t *size_kb) {
+static uint32_t detect_extended_mem_size(uint32_t *size_kb) {
     uint16_t ax = 0x8800;
     uint8_t failed;
 
@@ -296,7 +296,7 @@ static bool a20_is_enabled(void) {
     return enabled != 0;
 }
 
-static void send_kbc_command(int cmd) {
+static void send_kbc_cmd(int cmd) {
     while ((io_in8(0x64) & 0x2) != 0) {
     }
     io_out8(0x64, cmd);
@@ -327,13 +327,13 @@ static void enable_a20(void) {
     __asm__ volatile("pushf\n cli" ::: "memory");
     while (!a20_is_enabled()) {
         /* Enable the keyboard controller output port's A20 bit. */
-        send_kbc_command(0xad); /* Disable keyboard interface */
+        send_kbc_cmd(0xad); /* Disable keyboard interface */
         kbc_discard_pending_data();
-        send_kbc_command(0xd0); /* Read output port */
+        send_kbc_cmd(0xd0); /* Read output port */
         unsigned old = kbc_recv_data();
-        send_kbc_command(0xd1); /* Write output port */
+        send_kbc_cmd(0xd1); /* Write output port */
         kbc_send_data(old | 0x02);
-        send_kbc_command(0xae); /* Enable keyboard interface */
+        send_kbc_cmd(0xae); /* Enable keyboard interface */
     }
     __asm__ volatile("popf" ::: "cc", "memory");
     print(" \r[DONE]\n");
@@ -384,31 +384,31 @@ extern "C" void boot1_main(void) {
     print("[ OK ]\n");
 
     print("[....] Detect conventional memory...");
-    uint32_t conventional_memory_top = detect_conventional_memory_top();
+    uint32_t conventional_mem_top = detect_conventional_mem_top();
     print(" \r[ OK ]\n");
 
     /* On FAT12, root directory is placed right after the FAT */
-    uint32_t root_dir_lba = (boot_bpb.num_of_fats * boot_bpb.sectors_per_fat) + boot_bpb.reserved_sectors;
-    uint32_t root_dir_sectors = (boot_bpb.root_dir_entries * 32 + boot_bpb.bytes_per_sector - 1) / boot_bpb.bytes_per_sector;
+    uint32_t root_dir_lba = (boot_bpb.fat_count * boot_bpb.sectors_per_fat) + boot_bpb.reserved_sectors;
+    uint32_t root_dir_sectors = (boot_bpb.root_ent_count * 32 + boot_bpb.bytes_per_sector - 1) / boot_bpb.bytes_per_sector;
     uint32_t data_lba = root_dir_lba + root_dir_sectors;
-    uint32_t cluster = kernel_file_ent->cluster_number;
+    uint32_t cluster = kernel_file_ent->cluster_num;
     print("[....] Reading kernel...");
-    if (kernel_file_ent->size_in_bytes > UINT32_MAX - (DISK_SECTOR_SIZE - 1)) {
+    if (kernel_file_ent->size_bytes > UINT32_MAX - (DISK_SECTOR_SIZE - 1)) {
         print("[FAIL]\nKernel file is too large\n");
         while (1) {
         }
     }
-    uint32_t staging_size = (kernel_file_ent->size_in_bytes + DISK_SECTOR_SIZE - 1) & ~(DISK_SECTOR_SIZE - 1);
-    if (staging_size > conventional_memory_top || conventional_memory_top - staging_size < KERNEL_PHYSICAL_MIN) {
+    uint32_t staging_size = (kernel_file_ent->size_bytes + DISK_SECTOR_SIZE - 1) & ~(DISK_SECTOR_SIZE - 1);
+    if (staging_size > conventional_mem_top || conventional_mem_top - staging_size < KERNEL_PHYS_MIN) {
         print("[FAIL]\nKernel does not fit in conventional memory\n");
         while (1) {
         }
     }
-    uint32_t kernel_file_physical = conventional_memory_top - staging_size;
-    uint32_t dest = kernel_file_physical;
+    uint32_t kernel_file_phys = conventional_mem_top - staging_size;
+    uint32_t dest = kernel_file_phys;
     while (1) {
         static uint8_t s_sector_buf[DISK_SECTOR_SIZE];
-        if (dest > conventional_memory_top || conventional_memory_top - dest < sizeof(s_sector_buf)) {
+        if (dest > conventional_mem_top || conventional_mem_top - dest < sizeof(s_sector_buf)) {
             print(" \r[FAIL]\nKernel staging overlaps reserved low memory\n");
             while (1) {
             }
@@ -422,7 +422,7 @@ extern "C" void boot1_main(void) {
             while (1) {
             }
         }
-        pmemcpy_out(dest, s_sector_buf, DISK_SECTOR_SIZE);
+        copy_buf_to_phys(dest, s_sector_buf, DISK_SECTOR_SIZE);
         dest += DISK_SECTOR_SIZE;
         print_loading_indicator();
 
@@ -445,7 +445,7 @@ extern "C" void boot1_main(void) {
     /* Detect memory size *****************************************************/
     print("[....] Detect extended memory...");
     uint32_t mem_size;
-    if (!detect_extended_memory_size(&mem_size)) {
+    if (!detect_extended_mem_size(&mem_size)) {
         print(" \r[FAIL]\n");
         mem_size = 0;
     } else {
@@ -458,7 +458,7 @@ extern "C" void boot1_main(void) {
     /* Load the kernel before leaving real mode. */
     print("[....] Load ELF image...");
     uint32_t entrypoint;
-    if (!load_kernel_elf(kernel_file_ent->size_in_bytes, kernel_file_physical, conventional_memory_top, &entrypoint)) {
+    if (!load_kernel_elf(kernel_file_ent->size_bytes, kernel_file_phys, conventional_mem_top, &entrypoint)) {
         print(" \r[FAIL]\n");
         while (1) {
         }
@@ -471,7 +471,7 @@ extern "C" void boot1_main(void) {
 
     /* Jump to 32-bit code ****************************************************/
     print("Enter 32-bit mode...\n");
-    enter_pm(entrypoint, mem_size, conventional_memory_top);
+    enter_pm(entrypoint, mem_size, conventional_mem_top);
     while (1) {
     }
 }
