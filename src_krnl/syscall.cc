@@ -4,6 +4,7 @@
 #include "hal/i386/internal.hh"
 #include "hal/i386/sections.hh"
 #include <kernel/core.hh>
+#include <kernel/elfload.hh>
 #include <kernel/hal.hh>
 #include <kernel/mem/pmm.hh>
 #include <kernel/mem/vmm.hh>
@@ -12,12 +13,15 @@
 #include <kernel/result.hh>
 #include <kernel/syscall.hh>
 #include <kernel/tasks/process.hh>
+#include <kernel/tasks/sched.hh>
 #include <kernel/tasks/thread.hh>
 #include <kernel/traps.hh>
 #include <limits.h>
+#include <new.hh>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
+#include <toolbox/memory.hh>
 
 static bool is_valid_vmm_alloc_args(uint32_t size, krnl::PHYS_PTR phys_base, uint32_t flags) {
     uint32_t valid_flags = krnl::VMM_MAP_FLAG_WRITE | krnl::VMM_MAP_FLAG_USER;
@@ -251,6 +255,45 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
             res = krnl::RESULT_ERR_INVALID_ARG;
         } else {
             krnl::hal::i386_pic_unmask_irq(irq_num);
+        }
+        krnl::hal::syscall_prepare_return(frame, res);
+        break;
+    }
+    //==========================================================================
+    // krnl::syscall::LOAD_PROGRAM(program, program_len)
+    //==========================================================================
+    case krnl::syscall::LOAD_PROGRAM: {
+        krnl::RESULT res;
+        krnl::PROCESS *user_proc = NULL;
+        krnl::THREAD *user_thrd = NULL;
+        void *entrypoint = NULL;
+        long prog_len = input.args[1];
+        uint8_t *prog = new (NOTHROW) uint8_t[prog_len];
+        if (prog == NULL) {
+            res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
+            goto out;
+        }
+        tb::memory::copy(prog, (void const *)input.args[0], prog_len);
+        res = krnl::PROCESS::create(&user_proc, true);
+        if (res != krnl::RESULT_OK) {
+            goto out;
+        }
+        res = krnl::elfload(&entrypoint, prog, prog_len, user_proc->addrspace);
+        delete[] prog;
+        prog = NULL;
+        if (res != krnl::RESULT_OK) {
+            goto out;
+        }
+        res = krnl::THREAD::create(&user_thrd, *user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
+        if (res != krnl::RESULT_OK) {
+            goto out;
+        }
+        krnl::sched::enqueue_thread(user_thrd);
+        res = krnl::RESULT_OK;
+    out:
+        delete[] prog;
+        if (user_proc != NULL) {
+            user_proc->release_ref();
         }
         krnl::hal::syscall_prepare_return(frame, res);
         break;

@@ -13,6 +13,7 @@ namespace syscall {
 
 void console_write_chars(uint32_t packed_chars, uint32_t count);
 uint32_t get_uptime_ms(void);
+krnl::RESULT load_program(void const *program, size_t program_len);
 uint32_t pic_poll_irq(uint32_t irq_mask);
 krnl::RESULT pic_unmask_irq(uint32_t irq_num);
 krnl::RESULT vmm_alloc_obj(void **obj_base_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags);

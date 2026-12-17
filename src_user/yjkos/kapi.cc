@@ -41,6 +41,9 @@ static uint32_t syscall0(uint32_t syscall_num) {
 uint32_t u::syscall::get_uptime_ms(void) {
     return syscall0(krnl::syscall::GET_UPTIME_MS);
 }
+krnl::RESULT u::syscall::load_program(void const *program, size_t program_len) {
+    return static_cast<krnl::RESULT>(syscall2(krnl::syscall::LOAD_PROGRAM, (uintptr_t)program, program_len));
+}
 uint32_t u::syscall::pic_poll_irq(uint32_t irq_mask) {
     return syscall1(krnl::syscall::PIC_POLL_IRQ, irq_mask);
 }

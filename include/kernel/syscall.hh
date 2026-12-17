@@ -24,7 +24,8 @@ enum {
     IO_IN32 = 0x0b,
     GET_UPTIME_MS = 0x0c,
     PIC_POLL_IRQ = 0x0d,
-    PIC_UNMASK_IRQ = 0x0e
+    PIC_UNMASK_IRQ = 0x0e,
+    LOAD_PROGRAM = 0x0f
 };
 
 struct INPUT {
