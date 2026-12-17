@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef USER_YJKOS_FS_H__
 #define USER_YJKOS_FS_H__
 #include <kernel/result.hh>

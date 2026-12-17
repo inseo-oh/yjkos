@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "ps2.hh"
 #include "kbd.hh"
 #include <kernel/result.hh>
@@ -19,10 +16,10 @@ enum {
     PS2_TIMEOUT_MS = 200,
 
     DATA_PORT = 0x60,
-    STATUS_PORT = 0x64 /* Read only */,
-    CMD_PORT = 0x64 /* Write only */,
+    STATUS_PORT = 0x64, // Read only
+    CMD_PORT = 0x64,    // Write only
 
-    /* PS/2 controller commands */
+    // PS/2 controller commands
     CMD_READ_CTRL_CONFIG = 0x20,
     CMD_WRITE_CTRL_CONFIG = 0x60,
     CMD_DISABLE_PORT1 = 0xa7,
@@ -37,7 +34,7 @@ enum {
     IRQ_PORT0 = 1,
     IRQ_PORT1 = 12,
 
-    /* PS/2 controller configuration */
+    // PS/2 controller configuration
     CONFIG_FLAG_PORT0_INT = 1U << 0,
     CONFIG_FLAG_PORT1_INT = 1U << 1,
     CONFIG_FLAG_SYS = 1U << 2,
@@ -45,7 +42,7 @@ enum {
     CONFIG_FLAG_PORT1_CLK_OFF = 1U << 5,
     CONFIG_FLAG_PORT0_TRANS = 1U << 6,
 
-    /* PS/2 controller status */
+    // PS/2 controller status
     STATUS_FLAG_OUTBUF_FULL = 1U << 0,
     STATUS_FLAG_INBUF_FULL = 1U << 1,
     STATUS_FLAG_SYS = 1U << 2,
@@ -63,11 +60,11 @@ bool u::ps2::PORT::is_byte_available(void) {
     }
     bool from_port1 = (status & STATUS_FLAG_PORT1_DATA) != 0;
     if (status & (STATUS_TIMEOUT_ERR | STATUS_PARITY_ERR)) {
-        u::syscall::io_in8(DATA_PORT); /* Drain the bad byte. */
+        u::syscall::io_in8(DATA_PORT); // Drain the bad byte.
         return false;
     }
     if (from_port1 != (this->port_num == 1)) {
-        /* Leave the byte for the other port to receive. */
+        // Leave the byte for the other port to receive.
         return false;
     }
     return true;
@@ -82,11 +79,11 @@ static krnl::RESULT wait_for_recv(void) {
             continue;
         }
         if (status & (STATUS_TIMEOUT_ERR | STATUS_PARITY_ERR)) {
-            u::syscall::io_in8(DATA_PORT); /* Drain the bad byte. */
+            u::syscall::io_in8(DATA_PORT); // Drain the bad byte.
             return krnl::RESULT_ERR_IO;
         }
         if (status & STATUS_FLAG_PORT1_DATA) {
-            u::syscall::io_in8(DATA_PORT); /* Discard device data while awaiting a controller response. */
+            u::syscall::io_in8(DATA_PORT); // Discard device data while awaiting a controller response.
             continue;
         }
         timeout = false;
@@ -188,10 +185,8 @@ static krnl::RESULT discovered_port(size_t port_idx) {
         }
         goto out;
     }
-    /*
-     * We can't undo register_port as of writing this code, so no further
-     * errors are allowed.
-     */
+    // We can't undo register_port as of writing this code, so no further
+    // errors are allowed.
     res = krnl::RESULT_OK;
     goto out;
 out:
@@ -350,36 +345,36 @@ static void init_ctrl(void) {
     bool port_ok[] = {true, true};
     int port_count;
 
-    /* https://wiki.osdev.org/%228042%22_PS/2_Controller#Initialising_the_PS/2_Controller */
+    // https://wiki.osdev.org/%228042%22_PS/2_Controller#Initialising_the_PS/2_Controller
 
-    /* Disable PS/2 devices ***************************************************/
+    // Disable PS/2 devices ================================================*===
     res = disable_all();
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    /* Empty the output buffer ************************************************/
+    // Empty the output buffer =================================================
     empty_output_buf();
 
-    /* Reconfigure controller (Only configure port 0) *************************/
+    // Reconfigure controller (Only configure port 0) ==========================
     uint8_t ctrl_config;
     res = init_port0_config();
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
 
-    /* Run self-test **********************************************************/
+    // Run self-test ===========================================================
     res = ctrl_self_test();
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
 
-    /* Self-test may have resetted the controller, so we reconfigure Port 0 again. */
+    // Self-test may have resetted the controller, so we reconfigure Port 0 again.
     res = init_port0_config();
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
 
-    /* Check if it's dual-port controller. ************************************/
+    // Check if it's dual-port controller. =====================================
     port_count = 2;
     res = init_port1_config();
     if (res != krnl::RESULT_OK) {
@@ -388,7 +383,7 @@ static void init_ctrl(void) {
     }
     tb_printf("ps2: detected as %d-port controller\n", port_count);
 
-    /* Test each port *********************************************************/
+    // Test each port ==========================================================
     any_ok = false;
     for (int i = 0; i < port_count; i++) {
         res = port_self_test(i);
@@ -404,7 +399,7 @@ static void init_ctrl(void) {
         goto fail;
     }
 
-    /* Enable interrupts ******************************************************/
+    // Enable interrupts =======================================================
     res = read_ctrl_config(&ctrl_config);
     if (res != krnl::RESULT_OK) {
         goto fail;
@@ -420,7 +415,7 @@ static void init_ctrl(void) {
         goto fail;
     }
 
-    /* Register ports *********************************************************/
+    // Register ports ==========================================================
     for (int i = 0; i < port_count; i++) {
         if (!port_ok[i]) {
             continue;
@@ -435,7 +430,7 @@ fail:
     tb_printf("ps2: error %08x occured. aborting controller initialization\n", res);
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 enum {
     PS2_CMD_IDENTIFY = 0xf2,
@@ -543,7 +538,7 @@ out: {
 }
 static krnl::RESULT reset_device(u::ps2::PORT &port) {
     krnl::RESULT res;
-    /* Send reset command *****************************************************/
+    // Send reset command ======================================================
     bool reset_ack = false;
     bool reset_aa = false;
     bool bad_resp = false;
@@ -551,7 +546,7 @@ static krnl::RESULT reset_device(u::ps2::PORT &port) {
     if (res != krnl::RESULT_OK) {
         goto fail_bad_ret;
     }
-    /* After successful reset, we should receive 0xfa, 0xaa response **********/
+    // After successful reset, we should receive 0xfa, 0xaa response ===========
     for (size_t i = 0; i < 2; i++) {
         uint8_t byte;
         res = wait_for_port_byte(&byte, port, PS2_TIMEOUT_MS);
@@ -590,12 +585,12 @@ out:
 }
 static krnl::RESULT init_device(u::ps2::PORT *port) {
     PS2_DEVICE_TYPE type;
-    /* Send reset command *****************************************************/
+    // Send reset command ======================================================
     krnl::RESULT res = reset_device(*port);
     if (res != krnl::RESULT_OK) {
         goto fail_bad_ret;
     }
-    /* Some devices also send its ID when it resets. We throw that away here. */
+    // Some devices also send its ID when it resets. We throw that away here.
     while (1) {
         uint8_t byte;
         res = wait_for_port_byte(&byte, *port, PS2_TIMEOUT_MS);
@@ -605,7 +600,7 @@ static krnl::RESULT init_device(u::ps2::PORT *port) {
             return res;
         }
     }
-    /* Identify device ********************************************************/
+    // Identify device =========================================================
     type = DEVICE_TYPE_KBD;
     {
         res = identify_device(&type, *port);
@@ -640,7 +635,7 @@ void received_byte_from_port(u::ps2::PORT *port, uint8_t byte) {
     u::kbd::ps2_byte_received(*port, byte);
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 static tb::VECTOR<u::ps2::PORT> s_ports;
 

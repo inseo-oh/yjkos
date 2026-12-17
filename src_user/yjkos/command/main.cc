@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "../kbd.hh"
 #include "../ps2.hh"
 #include "cmds.hh"
@@ -25,7 +23,7 @@ static CMD const *s_cmds[] = {
 
 char *u::command::s_cwd;
 
-/******************************************************************************/
+//==========================================================================*===
 
 struct KEYWORD_PARAM {
     COMPLETION_PROVIDER completion_provider;
@@ -60,7 +58,7 @@ krnl::RESULT make_keyword_param(COMPLETION_PROVIDER **completion_provider_out, K
     return krnl::RESULT_OK;
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 struct CMD_NAME_COMPLETION {
     COMPLETION_PROVIDER completion_provider;
@@ -91,7 +89,7 @@ static CMD_NAME_COMPLETION make_cmd_name_completion(CMD const **cmds, long cmds_
     return cmd_name_ctx;
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 struct TOKEN {
     char const *text_start;
@@ -208,7 +206,7 @@ static bool contains_only_spaces(const char *str) {
     return true;
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 static char *s_cmd_buf;
 
@@ -287,7 +285,7 @@ static krnl::RESULT collect_completion_suggestions(tb::VECTOR<SUGGESTION> *sugge
         goto out;
     }
     if (tokens.len() < 2) {
-        /* Return command suggestions */
+        // Return command suggestions
         CMD_NAME_COMPLETION cmd_name_ctx = cmd_name_completion();
         res = candidates_for_token(suggestions_out, &tokens[0], &cmd_name_ctx.completion_provider, &cmd_name_ctx);
         goto out;
@@ -309,7 +307,7 @@ static krnl::RESULT collect_completion_suggestions(tb::VECTOR<SUGGESTION> *sugge
         tb_assert(cmd != NULL);
         delete[] cmd_suggestion.value;
     }
-    /* Autocomplete command except the last component */
+    // Autocomplete command except the last component
     param_idx = 0;
     while (param_idx + 1 < tokens.len() - 1) {
         COMPLETION_PROVIDER *completion_provider;
@@ -428,7 +426,7 @@ static krnl::RESULT prompt(void) {
                     if (res != krnl::RESULT_OK) {
                         goto tab_compl_done;
                     }
-                    /* NOTE: Last token would end at the end of string, so no need for TOKEN::len */
+                    // NOTE: Last token would end at the end of string, so no need for TOKEN::len
                     char const *last_comp = tokens[tokens.len() - 1].text_start;
                     size_t last_comp_len = tb::string::strlen(last_comp);
                     size_t suggestion_len = tb::string::strlen(suggestions[0].value);

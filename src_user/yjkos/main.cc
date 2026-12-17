@@ -1,10 +1,8 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-#include "command/command.hh"
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "cmd_parser.hh"
+#include "command/command.hh"
 #include "disk.hh"
 #include "disk_ata.hh"
 #include "ps2.hh"

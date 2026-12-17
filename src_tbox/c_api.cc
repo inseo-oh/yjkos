@@ -1,14 +1,12 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <stddef.h>
 #include <toolbox/c_api.h>
 #include <toolbox/memory.hh>
 #include <toolbox/string.hh>
 
-/* C compatibility for the vendored libelf implementation. */
+// C compatibility for the vendored libelf implementation.
 extern "C" void tb_memcpy(void *dest, const void *src, size_t n) {
     tb::memory::copy(dest, src, n);
 }

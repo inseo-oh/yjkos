@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef INCLUDE_KERNEL_ELFLOAD_HH__
 #define INCLUDE_KERNEL_ELFLOAD_HH__
 #include <kernel/mem/vmm.hh>
@@ -10,7 +8,7 @@
 namespace krnl {
 
 #ifdef YJKERNEL_SOURCE
-RESULT elfload(void **entrypoint_out, void const *program, long program_len, VMM_ADDRSPACE *addrspace);
+RESULT elfload(void **entrypoint_out, void const *program, long program_len, vmm::ADDRSPACE *addrspace);
 #endif
 
 } // namespace krnl

@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include "sections.hh"
 #include <kernel/hal.hh>
@@ -59,7 +57,7 @@ static void write_pte(int pde_idx, int pte_idx, uint32_t value) {
     *pte_base(pde_idx, pte_idx) = value;
 }
 
-/******************************************************************************/
+//==============================================================================
 
 static void *kernel_space_base(void) {
     return make_virt_addr(HAL_I386_MMU_KERNEL_PDE_START, 0, 0);
@@ -92,7 +90,7 @@ static inline void assert_page_range_does_not_overflow(uint32_t range_start_addr
 
 static krnl::RESULT create_page_table(int pde_idx) {
     krnl::RESULT result;
-    krnl::ALLOCATED_PAGE_INFO pt_alloc(0, 0);
+    krnl::pmm::ALLOCATED_PAGE_INFO pt_alloc(0, 0);
     result = krnl::pmm::alloc(&pt_alloc, 1);
     if (result != krnl::RESULT_OK) {
         return result;
@@ -101,7 +99,7 @@ static krnl::RESULT create_page_table(int pde_idx) {
     for (int i = 0; i < HAL_I386_MMU_ENTRY_COUNT; i++) {
         write_pte(pde_idx, i, 0);
     }
-    /* Flush TLB just to be safe */
+    // Flush TLB just to be safe
     krnl::hal::cpu_flush_tlb();
     return krnl::RESULT_OK;
 }
@@ -111,7 +109,7 @@ static void map_single_page(void *virt_ptr, krnl::PHYS_PTR phys_ptr, krnl::VMM_M
     uint32_t old_pte = read_pte(pde_idx, pte_idx);
     bool should_flush = false;
     if (old_pte & HAL_I386_MMU_PTE_FLAG_P) {
-        /* See if we need to invalidate old TLB *******************************/
+        // See if we need to invalidate old TLB ================================
         if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & krnl::VMM_MAP_FLAG_WRITE)) {
             should_flush = true;
         }
@@ -123,7 +121,7 @@ static void map_single_page(void *virt_ptr, krnl::PHYS_PTR phys_ptr, krnl::VMM_M
             should_flush = true;
         }
     }
-    /* Map the page ***********************************************************/
+    // Map the page ============================================================
     uint32_t new_pte = phys_ptr.phys_addr | HAL_I386_MMU_PTE_FLAG_P;
     if (flags & krnl::VMM_MAP_FLAG_WRITE) {
         new_pte |= HAL_I386_MMU_PTE_FLAG_RW;
@@ -155,14 +153,14 @@ static void remap_single_page(void *virt_ptr, krnl::VMM_MAP_FLAGS flags) {
     uint32_t old_pte = read_pte(pde_idx, pte_idx);
     bool should_flush = false;
     tb_assert(old_pte & HAL_I386_MMU_PTE_FLAG_P);
-    /* See if we need to invalidate old TLB ***********************************/
+    // See if we need to invalidate old TLB ====================================
     if ((old_pte & HAL_I386_MMU_PTE_FLAG_RW) && !(flags & krnl::VMM_MAP_FLAG_WRITE)) {
         should_flush = true;
     }
     if ((old_pte & HAL_I386_MMU_PTE_FLAG_US) && !(flags & krnl::VMM_MAP_FLAG_USER)) {
         should_flush = true;
     }
-    /* Update the table *******************************************************/
+    // Update the table ========================================================
     uint32_t old_phys_page_addr = old_pte & ~0xfff;
     uint32_t new_pte = old_phys_page_addr | HAL_I386_MMU_PTE_FLAG_P;
     if (flags & krnl::VMM_MAP_FLAG_WRITE) {
@@ -231,14 +229,14 @@ krnl::RESULT krnl::hal::mmu_map(void *virt_base, krnl::PHYS_PTR phys_base, long 
         if (pde & HAL_I386_MMU_PDE_FLAG_P) {
             continue;
         }
-        /* Create a page table for this directory entry. */
+        // Create a page table for this directory entry.
         res = create_page_table(pde_idx);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
         pt_created = true;
     }
-    /* Map pages **************************************************************/
+    // Map pages ===============================================================
     for (long i = 0; i < page_count; i++) {
         void *virt_ptr = (void *)((uint32_t)virt_base + (i * HAL_I386_MMU_PAGE_SIZE));
         krnl::PHYS_PTR phys_ptr = ((uint32_t)phys_base.phys_addr + (i * HAL_I386_MMU_PAGE_SIZE));
@@ -247,7 +245,7 @@ krnl::RESULT krnl::hal::mmu_map(void *virt_base, krnl::PHYS_PTR phys_base, long 
     res = krnl::RESULT_OK;
 out:
     if (pt_created) {
-        /* TODO: Remove unused PD entries */
+        // TODO: Remove unused PD entries
     }
     return res;
 }
@@ -300,14 +298,14 @@ void krnl::hal::mmu_scratch_map(krnl::PHYS_PTR phys_base) {
     tb_assert(tb::is_aligned(phys_base.phys_addr, HAL_I386_MMU_PAGE_SIZE));
     uint32_t old_pte = read_pte(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE);
     bool should_flush = false;
-    /* See if we need to invalidate old TLB ***********************************/
+    // See if we need to invalidate old TLB ====================================
     if (old_pte & HAL_I386_MMU_PTE_FLAG_RW) {
         should_flush = true;
     }
     if ((old_pte & ~0xfff) != phys_base.phys_addr) {
         should_flush = true;
     }
-    /* Update the table *******************************************************/
+    // Update the table ========================================================
     uint32_t new_pte = phys_base.phys_addr | HAL_I386_MMU_PTE_FLAG_P | HAL_I386_MMU_PTE_FLAG_RW;
     write_pte(HAL_I386_MMU_SCRATCH_PDE, HAL_I386_MMU_SCRATCH_PTE, new_pte);
     if (should_flush) {
@@ -318,9 +316,9 @@ void krnl::hal::mmu_scratch_map(krnl::PHYS_PTR phys_base) {
 extern int hal_i386_stack_bottom_trap;
 
 void krnl::hal::i386_mmu_init(void) {
-    /* Setup "stack bottom trap", which basically forces system to triple-fault immediately when kernel runs out of stack memory. */
+    // Setup "stack bottom trap", which basically forces system to triple-fault immediately when kernel runs out of stack memory.
     krnl::hal::mmu_unmap(&hal_i386_stack_bottom_trap, 1);
-    /* Unmap the part of the kernel VM region covered by bootstrap page tables. */
+    // Unmap the part of the kernel VM region covered by bootstrap page tables.
     uintptr_t kernel_vm_start = (uintptr_t)krnl::hal::mmu_kernel_vm_start();
     uintptr_t kernel_vm_end = (uintptr_t)krnl::hal::mmu_kernel_vm_end();
     uintptr_t bootstrap_vm_end =
@@ -333,10 +331,10 @@ void krnl::hal::i386_mmu_init(void) {
     }
 }
 
-/******************************************************************************/
+//==============================================================================
 
 struct krnl::hal::ADDRSPACE {
-    krnl::ALLOCATED_PAGE_INFO pd_alloc;
+    krnl::pmm::ALLOCATED_PAGE_INFO pd_alloc;
     bool is_user;
 
     ADDRSPACE() : pd_alloc(krnl::PHYS_PTR(0), 0), is_user(false) {}
@@ -355,7 +353,7 @@ krnl::hal::ADDRSPACE::~ADDRSPACE() {
         for (int pde_idx = 0; pde_idx < HAL_I386_MMU_KERNEL_PDE_START; pde_idx++) {
             uint32_t pde = pde_list[pde_idx];
             if (pde & HAL_I386_MMU_PDE_FLAG_P) {
-                krnl::ALLOCATED_PAGE_INFO pt_alloc(krnl::PHYS_PTR(pde & ~0xfffu), 1);
+                krnl::pmm::ALLOCATED_PAGE_INFO pt_alloc(krnl::PHYS_PTR(pde & ~0xfffu), 1);
                 pt_alloc.release();
             }
         }

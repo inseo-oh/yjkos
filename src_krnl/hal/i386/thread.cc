@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include <kernel/hal.hh>
 #include <kernel/result.hh>
@@ -19,30 +17,28 @@ struct krnl::hal::THREAD {
     bool restore_with_iret;
 };
 
-/*
- * This stack layout is specifically designed to allow sharing most of code
- * between normal(RET) and usermode enter(IRET) variant.
- *
- * NOTE 1) IRET_ values are ignored on normal RET variant.
- * NOTE 2) IRET expects in this order: EIP, CS, EFLAGS, ESP, SS.
- *         But since we can't do RET with that layout, we swap EIP and IRET_SS
- *         before starting IRET.
- */
+// This stack layout is specifically designed to allow sharing most of code
+// between normal(RET) and usermode enter(IRET) variant.
+//
+// NOTE 1) IRET_ values are ignored on normal RET variant.
+// NOTE 2) IRET expects in this order: EIP, CS, EFLAGS, ESP, SS.
+//         But since we can't do RET with that layout, we swap EIP and IRET_SS
+//         before starting IRET.
 enum {
-    STACK_IDX_EDI,           /* +00                            BOTTOM */
-    STACK_IDX_ESI,           /* +04                                   */
-    STACK_IDX_EBX,           /* +08                                   */
-    STACK_IDX_EBP,           /* +12                                   */
-    STACK_IDX_IRET_SS,       /* +16 <-- IRET pop start                */
-    STACK_IDX_IRET_CS,       /* +28                                   */
-    STACK_IDX_EFLAGS,        /* +24                                   */
-    STACK_IDX_IRET_ESP,      /* +20                                   */
-    STACK_IDX_EIP,           /* +32 <-- Where RET pops / IRET pop end */
-    STACK_IDX_MAIN_RET_ADDR, /* +36                                   */
-    STACK_IDX_MAIN_ARG0,     /* +40                                   */
-    STACK_IDX_PAD0,          /* +44                                   */
-    STACK_IDX_PAD1,          /* +48                                   */
-    STACK_IDX_PAD2,          /* +52                                   */
+    STACK_IDX_EDI,           // +00                            BOTTOM
+    STACK_IDX_ESI,           // +04
+    STACK_IDX_EBX,           // +08
+    STACK_IDX_EBP,           // +12
+    STACK_IDX_IRET_SS,       // +16 <-- IRET pop start
+    STACK_IDX_IRET_CS,       // +28
+    STACK_IDX_EFLAGS,        // +24
+    STACK_IDX_IRET_ESP,      // +20
+    STACK_IDX_EIP,           // +32 <-- Where RET pops / IRET pop end
+    STACK_IDX_MAIN_RET_ADDR, // +36
+    STACK_IDX_MAIN_ARG0,     // +40
+    STACK_IDX_PAD0,          // +44
+    STACK_IDX_PAD1,          // +48
+    STACK_IDX_PAD2,          // +52
     STACK_ITEM_COUNT
 };
 static const size_t stack_min_size = (STACK_ITEM_COUNT * sizeof(uint32_t));
@@ -58,19 +54,19 @@ krnl::RESULT krnl::hal::thread_create(krnl::hal::THREAD **thread_out, uint32_t *
         return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
     }
     if (init_stack_base == NULL) {
-        /* Special case for boot thread: It already has stack */
+        // Special case for boot thread: It already has stack
         tb_assert(init_stack_size == 0);
         *thread_out = thread;
         return krnl::RESULT_OK;
     }
-    /* Now we initialize the stack ********************************************/
+    // Now we initialize the stack =============================================
     tb_assert(init_stack_base != NULL);
     tb_assert(0 <= init_stack_size);
     tb_assert(init_stack_size % sizeof(uint32_t) == 0);
 
     uint32_t *stack_top = (uint32_t *)tb::align_down((size_t)init_stack_base + init_stack_size, 16);
     uint32_t *stack_bottom = stack_top - STACK_ITEM_COUNT;
-    /* Make sure the initial context fits in the allocated stack. */
+    // Make sure the initial context fits in the allocated stack.
     tb_assert((size_t)init_stack_base <= (size_t)stack_bottom);
 
     stack_bottom[STACK_IDX_EDI] = 0;

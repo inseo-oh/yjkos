@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "boot1.hh"
 #include <stdint.h>
 
@@ -10,30 +8,30 @@
 #define YJKERNEL_BOOT1_SERIAL_H__
 
 enum {
-    REG_DATA = 0 /* When LCR.DLAB=0 */,
-    REG_IER = 1 /* When LCR.DLAB=0 */,
-    REG_DLL = 0 /* When LCR.DLAB=1 */,
-    REG_DLH = 1 /* When LCR.DLAB=1 */,
+    REG_DATA = 0, // When LCR.DLAB=0
+    REG_IER = 1,  // When LCR.DLAB=0
+    REG_DLL = 0,  // When LCR.DLAB=1
+    REG_DLH = 1,  // When LCR.DLAB=1
     REG_IIR = 2,
     REG_LCR = 3,
     REG_MCR = 4,
     REG_LSR = 5,
     REG_MSR = 6,
 
-    /* IER (Interrupt enable) *****************************************************/
+    // IER (Interrupt enable) ======================================================
     IER_FLAG_RX_AVAIL = (1 << 0),
     IER_FLAG_TX_EMPTY = (1 << 1),
     IER_FLAG_RX_STATUS = (1 << 2),
     IER_FLAG_MODEM_STATUS = (1 << 3),
 
-    /* IIR (Interrupt identification) *********************************************/
+    // IIR (Interrupt identification) ==============================================
     IIR_FLAG_NO_INT_PENDING = (1 << 0),
     IIR_FLAG_MODEM_STATUS = (0 << 1),
     IIR_FLAG_TX_EMPTY = (1 << 1),
     IIR_FLAG_RX_AVAIL = (2 << 1),
     IIR_FLAG_RX_STATUS = (3 << 1),
 
-    /* LSR (Line status) **********************************************************/
+    // LSR (Line status) ===========================================================
     LSR_FLAG_DATA_READY = (1 << 0),
     LSR_FLAG_OVERRUN_ERR = (1 << 1),
     LSR_FLAG_PARITY_ERR = (1 << 2),
@@ -42,7 +40,7 @@ enum {
     LSR_FLAG_TX_HOLDING_REG_EMPTY = (1 << 5),
     LSR_FLAG_TX_SHIFT_REG_EMPTY = (1 << 6),
 
-    /* MSR (Modem status) *********************************************************/
+    // MSR (Modem status) ==========================================================
     MSR_FLAG_CTS_DELTA = (1 << 0),
     MSR_FLAG_DSR_DELTA = (1 << 1),
     MSR_FLAG_RI_TRAILING_EDGE = (1 << 2),
@@ -52,29 +50,27 @@ enum {
     MSR_FLAG_RI = (1 << 6),
     MSR_FLAG_DCD = (1 << 7),
 
-    /* LCR (Line control) *********************************************************/
+    // LCR (Line control) ==========================================================
     LCR_FLAG_WORD_LEN_FIVE = 0,
     LCR_FLAG_WORD_LEN_SIX = (1 << 0),
     LCR_FLAG_WORD_LEN_SEVEN = (2 << 0),
     LCR_FLAG_WORD_LEN_EIGHT = (3 << 0),
 
-    /* When enabled: 5-bit -> 1.5 stop-bit, otherwise -> 2 stop-bit ***************/
+    // When enabled: 5-bit -> 1.5 stop-bit, otherwise -> 2 stop-bit ============*===
     LCR_FLAG_MULTI_STOP_BITS = (1 << 2),
     LCR_FLAG_PARITY_ENABLE = (1 << 3),
     LCR_FLAG_PARITY_ODD = (0 << 4),
     LCR_FLAG_PARITY_EVEN = (1 << 4),
 
-    /* Even parity . Parity is always 1, Odd parity . Parity is always 0 **********/
+    // Even parity . Parity is always 1, Odd parity . Parity is always 0 ===========
     LCR_FLAG_STICKY_PARITY = (1 << 5),
 
-    /*
-     * Enter break condition by pulling Tx low
-     * (Receiving UART will see this as long stream of zeros)
-     */
+    // Enter break condition by pulling Tx low
+    // (Receiving UART will see this as long stream of zeros)
     LCR_FLAG_SET_BREAK = (1 << 6),
-    LCR_FLAG_DLAB = (1 << 7) /* Divisor Latch Access Bit */,
+    LCR_FLAG_DLAB = (1 << 7), // Divisor Latch Access Bit
 
-    /* MCR (Modem control) ********************************************************/
+    // MCR (Modem control) =========================================================
     MCR_FLAG_DTR = (1 << 0),
     MCR_FLAG_RTS = (1 << 1),
     MCR_FLAG_OUT1 = (1 << 2),

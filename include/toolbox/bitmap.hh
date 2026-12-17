@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef YJKOS_TOOLBOX_BITMAP_HH__
 #define YJKOS_TOOLBOX_BITMAP_HH__
 #include <toolbox/base.hh>
@@ -22,21 +20,13 @@ struct BITMAP {
     }
 
     long find_first_set_bit(long start_pos) const;
-
     long find_last_contig_bit(long start_pos) const;
-
     long find_first_contig_set_bits(long start_pos, long min_len) const;
-
     bool are_bits_set(long offset, long len) const;
-
     void set_bits(long offset, long len);
-
     void clear_bits(long offset, long len);
-
     void set_bit(long offset);
-
     void clear_bit(long offset);
-
     bool is_bit_set(long offset) const;
 };
 

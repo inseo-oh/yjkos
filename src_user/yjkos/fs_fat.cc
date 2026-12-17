@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "fs_fat.hh"
 #include "disk.hh"
 #include "fs.hh"
@@ -16,7 +14,7 @@
 #include <toolbox/memory.hh>
 #include <vector.hh>
 
-/* https://wiki.osdev.org/FAT#BPB_(BIOS_Parameter_Block) */
+// https://wiki.osdev.org/FAT#BPB_(BIOS_Parameter_Block)
 struct BPB {
     uint8_t jump_bytes[3];
     uint8_t oem_id[8];
@@ -27,25 +25,25 @@ struct BPB {
     uint16_t root_ent_count;
     uint16_t total_sectors16;
     uint8_t media_desc;
-    uint16_t sectors_per_fat;   /* FAT12/FAT16 only */
-    uint16_t sectors_per_track; /* Don't use if possible */
-    uint16_t head_count;        /* Don't use if possible */
+    uint16_t sectors_per_fat;   // FAT12/FAT16 only
+    uint16_t sectors_per_track; // Don't use if possible
+    uint16_t head_count;        // Don't use if possible
     uint32_t hidden_sectors;
     uint32_t total_sectors32;
 } __attribute__((packed));
 
-/******************************************************************************/
+//==========================================================================*===
 
-/* https://wiki.osdev.org/FAT#FAT_12_and_FAT_16 */
+// https://wiki.osdev.org/FAT#FAT_12_and_FAT_16
 struct EBPB_FAT16 {
-    uint8_t drive_num; /* Don't use if possible */
+    uint8_t drive_num; // Don't use if possible
     uint8_t reserved;
-    uint8_t signature; /* Must be 0x28 or 0x29 */
+    uint8_t signature; // Must be 0x28 or 0x29
     uint32_t volume_serial;
     uint8_t volume_label[11];
     uint8_t system_id_str[8];
     uint8_t boot_code[448];
-    uint16_t boot_signature; /* 0xAA55 */
+    uint16_t boot_signature; // 0xAA55
 } __attribute__((packed));
 
 struct FAT16_HEADER {
@@ -53,7 +51,7 @@ struct FAT16_HEADER {
     EBPB_FAT16 ebpb;
 } __attribute__((packed));
 
-/******************************************************************************/
+//==========================================================================*===
 
 struct FAT16_DIRENT {
     char file_name[11];
@@ -63,7 +61,7 @@ struct FAT16_DIRENT {
     uint16_t creation_time;
     uint16_t creation_date;
     uint16_t last_accessed_date;
-    uint16_t cluster_num_hi; /* FAT32 only */
+    uint16_t cluster_num_hi; // FAT32 only
     uint16_t last_modified_time;
     uint16_t last_modified_date;
     uint16_t cluster_num_lo;
@@ -238,7 +236,7 @@ static krnl::RESULT next_cluster(long *cluster_out, FAT_FS &fs, long cluster) {
     }
     uint16_t next_cluster_value = fs.fat_sector_buf[fat_offset / sizeof(uint16_t)];
     if (next_cluster_value == 0xfff7 || next_cluster_value == 0 || next_cluster_value == 1 || (0xfff0 <= next_cluster_value && next_cluster_value <= 0xfff6) || (next_cluster_value < 0xfff0 && !is_valid_cluster(fs, next_cluster_value))) {
-        /* Bad, free, reserved, or out-of-range next cluster. */
+        // Bad, free, reserved, or out-of-range next cluster.
         return krnl::RESULT_ERR_IO;
     } else if (0xfff8 <= next_cluster_value) {
         *cluster_out = 0;
@@ -247,7 +245,7 @@ static krnl::RESULT next_cluster(long *cluster_out, FAT_FS &fs, long cluster) {
     }
     return krnl::RESULT_OK;
 }
-/* Next cluster number is written back through `cluster_in_out`, or 0 if none found. */
+// Next cluster number is written back through `cluster_in_out`, or 0 if none found.
 static krnl::RESULT read_cluster_and_advance(FAT_FS &fs, void *buf, long *cluster_in_out) {
     if (buf == NULL || cluster_in_out == NULL || !is_valid_cluster(fs, *cluster_in_out)) {
         return krnl::RESULT_ERR_IO;
@@ -270,7 +268,7 @@ static krnl::RESULT read_cluster_and_advance(FAT_FS &fs, void *buf, long *cluste
 static krnl::RESULT read_dir(FAT_FS &fs, tb::VECTOR<FAT16_DIRENT> *dirents_out, FAT16_DIRENT const &dirent) {
     krnl::RESULT res;
     tb::VECTOR<FAT16_DIRENT> entries;
-    long cluster = dirent.cluster_num_lo; /* TODO: Also read cluster_num_hi in FAT32 */
+    long cluster = dirent.cluster_num_lo; // TODO: Also read cluster_num_hi in FAT32
     long dirents_per_cluster = bytes_per_cluster(fs) / sizeof(FAT16_DIRENT);
     FAT16_DIRENT *dirent_buf = NULL;
     tb::BITMAP visited_clusters = {NULL, 0};
@@ -335,11 +333,11 @@ static krnl::RESULT locate_dirent(FAT16_DIRENT *dirent_out, FAT_FS &fs, tb::VECT
             }
         }
         if (!found) {
-            /* File not found */
+            // File not found
             return krnl::RESULT_ERR_IO;
         }
         if (i != path_items.len() - 1) {
-            /* Load next directory */
+            // Load next directory
             res = read_dir(fs, &current_dirents, dirent);
             if (res != krnl::RESULT_OK) {
                 return res;

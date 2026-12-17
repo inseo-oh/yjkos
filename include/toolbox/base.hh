@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef YJKOS_TOOLBOX_BASE_HH__
 #define YJKOS_TOOLBOX_BASE_HH__
 #include <printf-4.2.1/printf.h>

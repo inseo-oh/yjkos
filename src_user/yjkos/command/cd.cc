@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "../fs.hh"
 #include "cmds.hh"
 #include "command.hh"
@@ -33,13 +31,13 @@ static krnl::RESULT change_dir(char const *path) {
         goto out;
     }
 
-    /* Resolve relative input against the current directory. */
+    // Resolve relative input against the current directory.
     res = u::fs::make_abs_path(&new_cwd, path, u::command::s_cwd);
     if (res != krnl::RESULT_OK) {
         goto out;
     }
 
-    /* Change the shell directory only after confirming the target is a directory. */
+    // Change the shell directory only after confirming the target is a directory.
     {
         tb::VECTOR<u::fs::DIRENT *> entries;
         res = u::fs::read_dir(&entries, new_cwd);

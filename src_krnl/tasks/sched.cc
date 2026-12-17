@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
@@ -18,22 +16,20 @@
 #include <toolbox/memory.hh>
 #include <vector.hh>
 
-/*
- * Each queue has associated priority, and when selecting the next thread we
- * start from lowest priority, but every time a queue is selected, its remaining
- * selections are decreased.
- * (Initial selection count is 1 for lowest priority, 2 for next lowest,
- * and so on...)
- *
- * When a queue has no remaining selections, it is no longer selected, thus lower
- * priority queues are selected less than higher priority ones.
- */
+// Each queue has associated priority, and when selecting the next thread we
+// start from lowest priority, but every time a queue is selected, its remaining
+// selections are decreased.
+// (Initial selection count is 1 for lowest priority, 2 for next lowest,
+// and so on...)
+//
+// When a queue has no remaining selections, it is no longer selected, thus lower
+// priority queues are selected less than higher priority ones.
 
 struct PRIORITY_THREAD_QUEUE {
-    /* Lower value -> Higher priority (similar to UNIX niceness) */
+    // Lower value -> Higher priority (similar to UNIX niceness)
     long priority;
     long remaining_queue_selections;
-    tb::VECTOR<krnl::THREAD *> threads; /* Non-owning reference */
+    tb::VECTOR<krnl::THREAD *> threads; // Non-owning reference
 
     explicit PRIORITY_THREAD_QUEUE(long priority) : priority(priority), remaining_queue_selections(0), threads() {}
 
@@ -61,17 +57,17 @@ struct PRIORITY_THREAD_QUEUE {
     }
 };
 
-/******************************************************************************/
+//==========================================================================*===
 
 enum { KERNEL_PROCESS_PRIORITY = 20 };
 
 static tb::VECTOR<PRIORITY_THREAD_QUEUE *> s_queues;
-static PRIORITY_THREAD_QUEUE *s_current_queue; /* Non-owning reference */
+static PRIORITY_THREAD_QUEUE *s_current_queue; // Non-owning reference
 static krnl::THREAD *s_running_thread;
-static tb::VECTOR<krnl::THREAD *> s_mutex_wait_threads; /* Non-owning reference */
+static tb::VECTOR<krnl::THREAD *> s_mutex_wait_threads; // Non-owning reference
 static krnl::PROCESS *s_kernel_process;
 
-/* If insert_after is NULL, queue will be inserted at front. */
+// If insert_after is NULL, queue will be inserted at front.
 static krnl::RESULT alloc_queue(PRIORITY_THREAD_QUEUE **queue_out, PRIORITY_THREAD_QUEUE *insert_after, long priority) {
     krnl::RESULT res;
     enter_critical_section();
@@ -127,17 +123,17 @@ static krnl::RESULT get_queue(PRIORITY_THREAD_QUEUE **queue_out, long priority) 
             if (i + 1 < s_queues.len()) {
                 next_queue = s_queues[i + 1];
             }
-            /* Found the queue */
+            // Found the queue
             if (queue->priority == priority) {
                 result_queue = queue;
                 break;
             }
-            /* No more queue */
+            // No more queue
             if (next_queue == NULL) {
                 insert_after = queue;
                 break;
             }
-            /* Given priority is between current and next queue's priority. */
+            // Given priority is between current and next queue's priority.
             if ((queue->priority < priority) &&
                 (priority < next_queue->priority)) {
                 insert_after = queue;
@@ -156,10 +152,8 @@ static krnl::RESULT get_queue(PRIORITY_THREAD_QUEUE **queue_out, long priority) 
     return res;
 }
 static void reset_queues(void) {
-    /*
-     * We have to reset the scheduler either because we are scheduling for
-     * the first time, or every queue ran out of selections.
-     */
+    // We have to reset the scheduler either because we are scheduling for
+    // the first time, or every queue ran out of selections.
     enter_critical_section();
     long selection_count = s_queues.len();
     for (long i = 0; i < s_queues.len(); i++) {
@@ -184,7 +178,7 @@ static long find_next_queue_idx(long start_idx) {
     leave_critical_section();
     return next_queue_idx;
 }
-/* Returns NULL if there is no queue to switch to */
+// Returns NULL if there is no queue to switch to
 static PRIORITY_THREAD_QUEUE *pick_next_queue(void) {
     enter_critical_section();
     long current_queue_idx = -1;
@@ -230,7 +224,7 @@ static krnl::THREAD *pick_next_task_from_mutex_wait_list(void) {
                 thread->waiting_mutex->unlock();
             }
             thread->waiting_mutex = NULL;
-            /* Since the list was mutated inside loop, we must get out of here */
+            // Since the list was mutated inside loop, we must get out of here
             break;
         }
     }
@@ -305,13 +299,12 @@ void krnl::sched::schedule(void) {
     if (next_thread == NULL) {
         goto out;
     }
-    /*
-     * Note that it is safe to call krnl::sched::schedule() before calling
-     * sched_initbootthread(), as long as it's called before creating
-     * any other threads.
-     * If there are no other threads to switch, we will never reach here,
-     * so it doesn't trip below assert.
-     */
+    // Note that it is safe to call krnl::sched::schedule() before calling
+    // sched_initbootthread(), as long as it's called before creating
+    // any other threads.
+    // If there are no other threads to switch, we will never reach here,
+    // so it doesn't trip below assert.
+
     tb_assert(s_running_thread != NULL);
     krnl::sched::enqueue_thread(s_running_thread);
     old_thread = s_running_thread;
@@ -324,10 +317,8 @@ out:
 }
 void krnl::sched::init_initial_process(void) {
     tb_assert(s_running_thread == NULL);
-    /*
-     * Init values for thread is not used, as those are only used for fresh new
-     * threads, and boot thread is what we are running now.
-     */
+    // Init values for thread is not used, as those are only used for fresh new
+    // threads, and boot thread is what we are running now.
     krnl::RESULT res = krnl::PROCESS::create(&s_kernel_process, false);
     tb_assert(res == krnl::RESULT_OK);
     res = krnl::THREAD::create(&s_running_thread, *s_kernel_process, 0, NULL, NULL);
@@ -343,7 +334,7 @@ static void show_process(krnl::PROCESS *process, tb::VECTOR<krnl::THREAD *> cons
         (long)(uintptr_t)process->priority,
         (long)(uintptr_t)process->get_ref_count(),
         process->addrspace->is_user ? "USER" : "KERNEL");
-    /* Show threads of this process */
+    // Show threads of this process
     for (long i = 0; i < threads.len(); i++) {
         krnl::THREAD *thread = threads[i];
         if (thread->process != process) {
@@ -384,7 +375,7 @@ void krnl::sched::show(void) {
         tb_printf(
             "+ Queue %08lx [Opportunities %ld, Priority %ld, %ld Thread(s)]\n",
             (long)(uintptr_t)queue, queue->remaining_queue_selections, queue->priority, queue->threads.len());
-        /* Show processes using list of threads */
+        // Show processes using list of threads
         for (long i = 0; i < queue->threads.len(); i++) {
             krnl::PROCESS *process = queue->threads[i]->process;
             bool found_same = false;

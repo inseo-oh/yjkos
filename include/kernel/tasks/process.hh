@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef INCLUDE_KERNEL_TASKS_PROCESS_HH__
 #define INCLUDE_KERNEL_TASKS_PROCESS_HH__
 #include <kernel/mem/vmm.hh>
@@ -10,10 +8,10 @@
 namespace krnl {
 
 struct PROCESS {
-    krnl::VMM_ADDRSPACE *addrspace;
+    krnl::vmm::ADDRSPACE *addrspace;
     long priority;
 
-    PROCESS(krnl::VMM_ADDRSPACE &addrspace, long priority)
+    PROCESS(krnl::vmm::ADDRSPACE &addrspace, long priority)
         : addrspace(&addrspace), priority(priority), ref_count(1) {}
 
     static krnl::RESULT create(PROCESS **process_out, bool is_user);

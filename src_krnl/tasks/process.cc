@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
@@ -23,10 +21,10 @@ static inline void *user_mode_addr_end() {
 krnl::RESULT krnl::PROCESS::create(krnl::PROCESS **process_out, bool is_user) {
     krnl::RESULT res;
 
-    krnl::VMM_ADDRSPACE *addrspace = NULL;
+    krnl::vmm::ADDRSPACE *addrspace = NULL;
     krnl::PROCESS *process = NULL;
     if (is_user) {
-        res = krnl::VMM_ADDRSPACE::create(
+        res = krnl::vmm::ADDRSPACE::create(
             &addrspace,
             user_mode_addr_start(),
             (long)((uintptr_t)user_mode_addr_end() - (uintptr_t)user_mode_addr_start()),

@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef USER_YJKOS_H__
 #define USER_YJKOS_H__
 #include <kernel/result.hh>
@@ -17,12 +14,12 @@ struct PORT;
 
 namespace kbd {
 
-/* Lock key flags */
+// Lock key flags
 static const unsigned FLAG_LOCK_CAPS = 1u << 0;
 static const unsigned FLAG_LOCK_NUM = 1u << 1;
 static const unsigned FLAG_LOCK_SCROLL = 1u << 2;
 
-/* Modifier key flags */
+// Modifier key flags
 static const unsigned FLAG_MOD_LSHIFT = 1u << 8;
 static const unsigned FLAG_MOD_RSHIFT = 1u << 9;
 static const unsigned FLAG_MOD_LCTRL = 1u << 10;
@@ -165,8 +162,8 @@ krnl::RESULT register_kbd(ps2::PORT &port);
 krnl::RESULT ps2_byte_received(ps2::PORT &port, uint8_t byte);
 bool pull_event(KEY_EVENT *event_out);
 
-} /* namespace kbd */
+} // namespace kbd
 
-} /* namespace u */
+} // namespace u
 
 #endif

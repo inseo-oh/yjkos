@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/hal.hh>
 #include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
@@ -15,16 +13,14 @@
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 
-/*
- * Those init_ parameters are only valid for initial setup.
- * This of course applies to any new thread, but the boot thread is exception: It's thread for already running code.
- */
+// Those init_ parameters are only valid for initial setup.
+// This of course applies to any new thread, but the boot thread is exception: It's thread for already running code.
 krnl::RESULT krnl::THREAD::create(THREAD **thread_out, krnl::PROCESS &process, long init_stack_size, void (*entry_func)(void *), void *entry_data) {
     krnl::RESULT res;
-    krnl::VMM_ADDRSPACE *addrspace = process.addrspace;
+    krnl::vmm::ADDRSPACE *addrspace = process.addrspace;
     bool is_user = addrspace->is_user;
     tb_assert(!is_user || (is_user && 0 < init_stack_size));
-    krnl::VMM_OBJ *stack_obj = NULL;
+    krnl::vmm::OBJ *stack_obj = NULL;
     THREAD *thread = NULL;
     void *stack_base = NULL;
     krnl::hal::THREAD *hal_thread = NULL;

@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "cmds.hh"
 #include "toolbox/base.hh"
 #include "toolbox/string.hh"
@@ -33,11 +31,11 @@ static void execute(ARG_LIST const &args) {
     }
 
     const uint16_t KBC_DATA = 0x60;
-    const uint16_t KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
+    const uint16_t KBC_CTRL = 0x64; // Control register(OUT) / Status port(IN)
 
     const unsigned KBC_OUTPUT_BUF_FULL = 1 << 0;
     const unsigned KBC_INPUT_BUF_FULL = 1 << 1;
-    const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
+    const unsigned KBC_RESET_SYSTEM = 0xfe; // Reset command
 
     while (1) {
         if (u::syscall::io_in8(KBC_CTRL) & KBC_OUTPUT_BUF_FULL) {

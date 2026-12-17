@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include "sections.hh"
 #include <kernel/core.hh>
@@ -22,16 +20,16 @@ static krnl::MSG msg("i386");
 
 enum { SERIAL_BAUD_RATE = 115200 };
 
-/* Global state ***************************************************************/
+// Global state ============================================================*===
 
 static krnl::hal::SERIAL s_serial;
 
-/* Initialization *************************************************************/
+// Initialization ==============================================================
 
 extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_t conventional_mem_size) {
     tb::run_constructors();
     s_serial.init(SERIAL_BAUD_RATE);
-    tb_printf("\033[?7h"); /* Enable line-wrapping (Either QEMU or GRUB seems to disable this)*/
+    tb_printf("\033[?7h"); // Enable line-wrapping (Either QEMU or GRUB seems to disable this)
     msg("Initializing MMU...");
     krnl::hal::i386_mmu_init();
     msg("Initializing GDT...");
@@ -83,7 +81,7 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
     krnl::kmain();
 }
 
-/* hal_console ****************************************************************/
+// hal_console =================================================================
 
 void krnl::hal::console_write(int chr) {
     s_serial.write_byte(chr);
@@ -92,7 +90,7 @@ int krnl::hal::console_read(void) {
     return s_serial.read_byte();
 }
 
-/* hal_io *********************************************************************/
+// hal_io ======================================================================
 
 void krnl::hal::io_out8(krnl::hal::PORT_ADDR port, uint8_t value) {
     __asm__ volatile("outb %%al, %%dx" ::"d"(port), "a"(value));
@@ -122,18 +120,18 @@ void krnl::hal::io_in16_rep(krnl::hal::PORT_ADDR port, void *buf, size_t len) {
     __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
 }
 
-/* krnl::hal::system_reboot *****************************************************************/
+// krnl::hal::system_reboot ==================================================================
 
-/* https://wiki.osdev.org/Reboot */
+// https://wiki.osdev.org/Reboot
 void krnl::hal::system_reboot(void) {
-    /* First we try 8042 KBC reset ********************************************/
+    // First we try 8042 KBC reset =============================================
 
     const krnl::hal::PORT_ADDR KBC_DATA = 0x60;
-    const krnl::hal::PORT_ADDR KBC_CTRL = 0x64; /* Control register(OUT) / Status port(IN) */
+    const krnl::hal::PORT_ADDR KBC_CTRL = 0x64; // Control register(OUT) / Status port(IN)
 
     const unsigned KBC_OUTPUT_BUF_FULL = 1 << 0;
     const unsigned KBC_INPUT_BUF_FULL = 1 << 1;
-    const unsigned KBC_RESET_SYSTEM = 0xfe; /* Reset command */
+    const unsigned KBC_RESET_SYSTEM = 0xfe; // Reset command
 
     krnl::hal::cpu_cli();
     while (1) {
@@ -146,11 +144,11 @@ void krnl::hal::system_reboot(void) {
     }
     krnl::hal::io_out8(KBC_CTRL, KBC_RESET_SYSTEM);
 
-    /* Halt CPU if it didn't work *********************************************/
+    // Halt CPU if it didn't work ==============================================
     krnl::halt_cpu();
 }
 
-/* hal_syscall ****************************************************************/
+// hal_syscall =================================================================
 
 uint32_t krnl::hal::SYSCALL_TRAP_NUM = 0xa1;
 
@@ -165,7 +163,7 @@ void krnl::hal::syscall_prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_
     frame_out->eax = result;
 }
 
-/* Misc ***********************************************************************/
+// Misc ====================================================================*===
 
 void krnl::hal::cpu_cli(void) {
     __asm__ volatile("cli");

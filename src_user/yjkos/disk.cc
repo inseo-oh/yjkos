@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "disk.hh"
 #include <kernel/result.hh>
 #include <new.hh>
@@ -98,7 +96,7 @@ static void mbr_entry_at(struct MBR_PARTITION_ENTRY *entry_out, uint8_t const *e
     entry_out->sector_count = *((uint32_t *)&entry_bytes[0xc]);
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 static tb::VECTOR<u::disk::DISK *> s_disks;
 
@@ -157,10 +155,10 @@ static bool parse_mbr(u::disk::DISK *disk, uint8_t const *first_block, size_t bl
     enum {
         MBR_BLOCK_SIZE = 512
     };
-    /* TODO: support block sizes other than 512. */
+    // TODO: support block sizes other than 512.
     tb_assert(MBR_BLOCK_SIZE == block_size);
     if ((first_block[510] != 0x55) || (first_block[511] != 0xaa)) {
-        /* No valid MBR */
+        // No valid MBR
         return false;
     }
     struct MBR_PARTITION_ENTRY mbrentries[4];
@@ -210,7 +208,7 @@ void u::disk::discover_partitions(void) {
             first_block = NULL;
         } while (0);
 
-        /* Try to read MBR from it ********************************************/
+        // Try to read MBR from it =============================================
         if ((first_block != NULL) && parse_mbr(disk, first_block, disk->block_size)) {
             disk->printf("MBR loaded\n");
         } else {

@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <elf.h>
 #include <kernel/elfload.hh>
 #include <kernel/hal.hh>
@@ -25,7 +23,7 @@ struct ALLOC_RANGE {
     krnl::VMM_MAP_FLAGS flags;
 };
 
-krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::VMM_ADDRSPACE *addrspace) {
+krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long program_len, krnl::vmm::ADDRSPACE *addrspace) {
     RESULT res = krnl::RESULT_OK;
     if (entrypoint_out == NULL || program == NULL || addrspace == NULL) {
         return krnl::RESULT_ERR_ILLEGAL_PTR;
@@ -103,11 +101,11 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         return krnl::RESULT_ERR_INVALID_EXECUTABLE;
     }
 
-    /* Allocate maximum amount of memory we might need ************************/
+    // Allocate maximum amount of memory we might need =========================
     ALLOC_RANGE *alloc_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
     uintptr_t *mem_boundaries = new (NOTHROW) uintptr_t[needed_range_len * 2];
     ALLOC_RANGE *merged_ranges = new (NOTHROW) ALLOC_RANGE[needed_range_len];
-    krnl::VMM_OBJ **objs = new (NOTHROW) krnl::VMM_OBJ *[needed_range_len];
+    krnl::vmm::OBJ **objs = new (NOTHROW) krnl::vmm::OBJ *[needed_range_len];
     uint32_t *map_flags = new (NOTHROW) uint32_t[needed_range_len];
 
     if (alloc_ranges == NULL ||
@@ -123,7 +121,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         return krnl::RESULT_ERR_NOT_ENOUGH_MEM;
     }
 
-    /* Collect PT_LOAD segments ***********************************************/
+    // Collect PT_LOAD segments ============================================*===
     long dest_idx = 0;
     for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
         uint32_t p_type = elf_getProgramHeaderType(&elf, i);
@@ -149,12 +147,12 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         dest_idx++;
     }
 
-    /* Collect memory boundaries **********************************************/
+    // Collect memory boundaries ===============================================
     for (long i = 0; i < needed_range_len; i++) {
         mem_boundaries[i * 2] = alloc_ranges[i].start_page;
         mem_boundaries[i * 2 + 1] = alloc_ranges[i].end_page;
     }
-    /* Sort by addresses */
+    // Sort by addresses
     long mem_boundaries_len = needed_range_len * 2;
     for (long i = 1; i < mem_boundaries_len; i++) {
         uintptr_t value = mem_boundaries[i];
@@ -165,7 +163,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         }
         mem_boundaries[j] = value;
     }
-    /* Deduplicate list */
+    // Deduplicate list
     long unique_count = 0;
     for (long i = 0; i < mem_boundaries_len; i++) {
         if (unique_count == 0 || mem_boundaries[i] != mem_boundaries[unique_count - 1]) {
@@ -174,7 +172,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
     }
     mem_boundaries_len = unique_count;
 
-    /* Merge regions **********************************************************/
+    // Merge regions ===========================================================
     long merged_ranges_len = 0;
     for (long i = 0; i < mem_boundaries_len - 1; i++) {
         uintptr_t start = mem_boundaries[i];
@@ -206,7 +204,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         merged_ranges_len++;
     }
 
-    /* Allocate VM objects *****************************************************/
+    // Allocate VM objects ======================================================
     for (long i = 0; i < merged_ranges_len; i++) {
         ALLOC_RANGE const *entry = &merged_ranges[i];
         uintptr_t addr = entry->start_page * krnl::hal::mmu_page_size;
@@ -215,7 +213,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             &objs[i],
             (void *)addr,
             alloc_size,
-            entry->flags | krnl::VMM_MAP_FLAG_WRITE /* Temporaily force-enable writes(For loading the program) */
+            entry->flags | krnl::VMM_MAP_FLAG_WRITE // Temporaily force-enable writes(For loading the program)
         );
         map_flags[i] = entry->flags;
         if (res != krnl::RESULT_OK) {
@@ -226,10 +224,10 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
         }
     }
 
-    /* Now we finally load program ********************************************/
+    // Now we finally load program =============================================
     {
         enter_critical_section();
-        krnl::VMM_ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
+        krnl::vmm::ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
         krnl::vmm::switch_to_user_addrspace(*addrspace);
         for (size_t i = 0; i < elf_getNumProgramHeaders(&elf); i++) {
             uint32_t p_type = elf_getProgramHeaderType(&elf, i);
@@ -244,9 +242,9 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
             dest += len;
             tb_memset((void *)dest, 0, elf_getProgramHeaderMemorySize(&elf, i) - len);
         }
-        /* Protect pages as needed */
+        // Protect pages as needed
         for (long i = 0; i < merged_ranges_len; i++) {
-            krnl::VMM_OBJ *obj = objs[i];
+            krnl::vmm::OBJ *obj = objs[i];
             krnl::VMM_MAP_FLAGS flags = static_cast<krnl::VMM_MAP_FLAGS>(map_flags[i]);
             krnl::hal::mmu_remap(obj->virt_base, obj->size_bytes / krnl::hal::mmu_page_size, flags | (addrspace->is_user ? krnl::VMM_MAP_FLAG_USER : krnl::VMM_MAP_FLAG_NONE));
         }
@@ -259,7 +257,7 @@ krnl::RESULT krnl::elfload(void **entrypoint_out, void const *program, long prog
     *entrypoint_out = (void *)entrypoint;
     res = krnl::RESULT_OK;
 out:
-    /* TODO: Store some of these somewhere, and perform shrink-to-fit to save memory */
+    // TODO: Store some of these somewhere, and perform shrink-to-fit to save memory
     delete[] alloc_ranges;
     delete[] mem_boundaries;
     delete[] merged_ranges;

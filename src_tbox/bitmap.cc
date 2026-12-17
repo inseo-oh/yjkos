@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
@@ -74,7 +72,7 @@ long tb::BITMAP::find_last_contig_bit(long start_pos) const {
     for (long word_idx = start_word_idx; word_idx < this->words_len; word_idx++) {
         long idx = find_last_contig_bit_in_word(this->words[word_idx], bit_offset);
         if ((idx != (tb::bits_per_word - 1)) ||
-            /*  We found 1 at MSB, and it doesn't continue on the next word */
+            //  We found 1 at MSB, and it doesn't continue on the next word
             ((idx == (tb::bits_per_word - 1)) && ((word_idx + 1) < this->words_len) && ((this->words[word_idx + 1] & 0x1) == 0))) {
             return (word_idx * tb::bits_per_word) + idx;
         }

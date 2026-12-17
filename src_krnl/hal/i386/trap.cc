@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
@@ -30,7 +28,7 @@ void krnl::hal::trap_dump_frame(krnl::hal::TRAP_FRAME const &frame) {
         (unsigned long)frame.fs, (unsigned long)frame.gs);
 }
 
-/* Generic exception handler **************************************************/
+// Generic exception handler ===================================================
 
 static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     msg(
@@ -40,12 +38,12 @@ static void default_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     krnl::halt_cpu();
 }
 
-/* Page fault handler *********************************************************/
+// Page fault handler ==========================================================
 
 enum {
-    PF_FLAG_P = (1 << 0) /* Present */,
-    PF_FLAG_W = (1 << 1) /* Write */,
-    PF_FLAG_U = (1 << 2) /* User */
+    PF_FLAG_P = (1 << 0), // Present
+    PF_FLAG_W = (1 << 1), // Write
+    PF_FLAG_U = (1 << 2)  // User
 };
 
 static void page_fault_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
@@ -59,7 +57,7 @@ static void page_fault_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         *frame);
 }
 
-/* Initialization *************************************************************/
+// Initialization ==============================================================
 
 void krnl::hal::i386_trap_init(void) {
     for (int i = 0; i < 32; i++) {

@@ -1,20 +1,18 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <stddef.h>
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
 
-/* https://pubs.opengroup.org/onlinepubs/9799919799/functions/memset.html */
+// https://pubs.opengroup.org/onlinepubs/9799919799/functions/memset.html
 void tb::memory::set(void *dest, int byte_value, size_t n) {
     char *next = (char *)dest;
     for (size_t i = 0; i < n; i++) {
         *(next++) = (char)byte_value;
     }
 }
-/* https://pubs.opengroup.org/onlinepubs/9799919799/functions/memcpy.html */
+// https://pubs.opengroup.org/onlinepubs/9799919799/functions/memcpy.html
 void tb::memory::copy(void *TB_RESTRICT dest, const void *TB_RESTRICT src, size_t n) {
 #ifdef YJKERNEL_ARCH_I386
     int dummy[3];

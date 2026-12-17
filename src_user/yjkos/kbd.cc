@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "kbd.hh"
 #include "new.hh"
 #include "ps2.hh"
@@ -48,10 +46,10 @@ struct KBD_CMD {
     bool no_retry : 1, async : 1;
 };
 
-/* Print Screen key related flags */
+// Print Screen key related flags
 #define FLAG_FAKELSHIFT_DOWN (1U << 0)
 #define FLAG_FAKENUMPADMUL_DOWN (1U << 1)
-/* Pause key related flags */
+// Pause key related flags
 #define FLAG_FAKELCTRL_DOWN (1U << 2)
 #define FLAG_FAKENUMLOCK_DOWN (1U << 3)
 
@@ -75,7 +73,7 @@ static void cmd_finished(u::kbd::KBD_STATE *kbd_state, KBD_CMD_STATE final_state
             return;
         }
 
-        /* Start the next queued command. */
+        // Start the next queued command.
         cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
         cmd->state = KBD_CMD_STATE_WAITING_RESP;
         krnl::RESULT res = kbd_state->port->send_byte(cmd->cmd_byte);
@@ -209,7 +207,7 @@ static SCANCODE_MAPPING const KEYMAP_E0[] = {
     {0x5a, u::kbd::KEY_NUMPAD_ENTER},
 };
 
-/* TODO: Multimedia keys */
+// TODO: Multimedia keys
 
 #undef KEY_NORMAL
 #undef KEY_WITH_SHIFTED
@@ -218,7 +216,7 @@ static SCANCODE_MAPPING const KEYMAP_E0[] = {
 static void report_bad_scancode(u::kbd::KBD_STATE *kbd_state) {
     static char const *MSG_HEADER = "bad scancode sequence";
     tb_assert(kbd_state);
-    /* TODO: Find better ways to print than below mess */
+    // TODO: Find better ways to print than below mess
     switch (kbd_state->next_scancode_byte_idx) {
     case 1:
         tb_printf("%s %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0]);
@@ -425,7 +423,7 @@ static void e1_ext1_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
         kbd_state->special_key_seq_flags |= FLAG_FAKENUMLOCK_DOWN;
         break;
     default:
-        /* Unknown key */
+        // Unknown key
         break;
     }
 }
@@ -440,7 +438,7 @@ static void e1_release1_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
         kbd_state->special_key_seq_flags &= ~FLAG_FAKENUMLOCK_DOWN;
         break;
     default:
-        /* Unknown key */
+        // Unknown key
         break;
     }
 }
@@ -504,16 +502,15 @@ static void scancode_first_byte_received(u::kbd::KBD_STATE *kbd_state, uint8_t b
     }
 }
 
-/*
- * If the command sends back additional response bytes, set `resp_data_out` non-NULL
- * value where the result will be stored.
- */
+// If the command sends back additional response bytes, set `resp_data_out` non-NULL
+// value where the result will be stored.
+
 static krnl::RESULT request_cmd(uint8_t *resp_data_out, u::kbd::KBD_STATE *kbd_state, uint8_t cmd_byte, bool no_retry, bool async) {
     krnl::RESULT res;
     bool is_queue_empty;
 
     tb_assert(kbd_state);
-    /* async mode cannot be used to receive values */
+    // async mode cannot be used to receive values
     tb_assert(!async || (async && !resp_data_out));
     KBD_CMD *cmd = new (NOTHROW) KBD_CMD;
     if (cmd == NULL) {
@@ -627,7 +624,7 @@ out:
     return res;
 }
 
-/******************************************************************************/
+//==========================================================================*===
 
 static tb::VECTOR<u::kbd::KBD_STATE *> s_kbds;
 
@@ -690,7 +687,7 @@ krnl::RESULT u::kbd::register_kbd(u::ps2::PORT &port) {
             tb_printf("kbd: WARNING: couldn't set scancode set to 2.\n");
         }
     }
-    /* We can't undo kbd_register as of writing this code, so no further errors are allowed. */
+    // We can't undo kbd_register as of writing this code, so no further errors are allowed.
     goto out;
 fail:
     if (is_registered) {
@@ -772,7 +769,7 @@ out:
 
 static tb::QUEUE<u::kbd::KEY_EVENT> s_event_queue;
 static uint16_t s_kbd_mod_and_lock_flags;
-/* TODO: Use bitmap instead? */
+// TODO: Use bitmap instead?
 static bool s_keysdown[u::kbd::KEY_COUNT];
 
 enum {
@@ -787,7 +784,7 @@ struct KEYMAP_ENTRY {
     uint8_t modifier_flags;
 };
 
-/* KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well. */
+// KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well.
 #define KEY_NOCHAR() \
     { u::kbd::KEY_INVALID, 0, 0, 0 }
 #define KEY_CHAR(_ch) \
@@ -800,111 +797,111 @@ struct KEYMAP_ENTRY {
     { (_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK }
 
 static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
-    KEY_NOCHAR(),                                      /* KEY_INVALID */
-    KEY_NOCHAR(),                                      /* KEY_ESCAPE */
-    KEY_NOCHAR(),                                      /* KEY_F1 */
-    KEY_NOCHAR(),                                      /* KEY_F2 */
-    KEY_NOCHAR(),                                      /* KEY_F3 */
-    KEY_NOCHAR(),                                      /* KEY_F4 */
-    KEY_NOCHAR(),                                      /* KEY_F5 */
-    KEY_NOCHAR(),                                      /* KEY_F6 */
-    KEY_NOCHAR(),                                      /* KEY_F7 */
-    KEY_NOCHAR(),                                      /* KEY_F8 */
-    KEY_NOCHAR(),                                      /* KEY_F9 */
-    KEY_NOCHAR(),                                      /* KEY_F10 */
-    KEY_NOCHAR(),                                      /* KEY_F11 */
-    KEY_NOCHAR(),                                      /* KEY_F12 */
-    KEY_NOCHAR(),                                      /* KEY_PRINT_SCREEN */
-    KEY_NOCHAR(),                                      /* KEY_SCROLL_LOCK */
-    KEY_NOCHAR(),                                      /* KEY_PAUSE */
-    KEY_CHAR_WITH_SHIFT('`', '~'),                     /* KEY_BACK_TICK */
-    KEY_CHAR_WITH_SHIFT('1', '!'),                     /* KEY_1 */
-    KEY_CHAR_WITH_SHIFT('2', '@'),                     /* KEY_2 */
-    KEY_CHAR_WITH_SHIFT('3', '#'),                     /* KEY_3 */
-    KEY_CHAR_WITH_SHIFT('4', '$'),                     /* KEY_4 */
-    KEY_CHAR_WITH_SHIFT('5', '%'),                     /* KEY_5 */
-    KEY_CHAR_WITH_SHIFT('6', '^'),                     /* KEY_6 */
-    KEY_CHAR_WITH_SHIFT('7', '&'),                     /* KEY_7 */
-    KEY_CHAR_WITH_SHIFT('8', '*'),                     /* KEY_8 */
-    KEY_CHAR_WITH_SHIFT('9', '('),                     /* KEY_9 */
-    KEY_CHAR_WITH_SHIFT('0', ')'),                     /* KEY_0 */
-    KEY_CHAR_WITH_SHIFT('-', '_'),                     /* KEY_MINUS */
-    KEY_CHAR_WITH_SHIFT('=', '+'),                     /* KEY_EQUALS */
-    KEY_CHAR('\b'),                                    /* KEY_BACKSPACE */
-    KEY_CHAR('\t'),                                    /* KEY_TAB */
-    KEY_CHAR_WITH_CAPSLOCK('q', 'Q'),                  /* KEY_Q */
-    KEY_CHAR_WITH_CAPSLOCK('w', 'W'),                  /* KEY_W */
-    KEY_CHAR_WITH_CAPSLOCK('e', 'E'),                  /* KEY_E */
-    KEY_CHAR_WITH_CAPSLOCK('r', 'R'),                  /* KEY_R */
-    KEY_CHAR_WITH_CAPSLOCK('t', 'T'),                  /* KEY_T */
-    KEY_CHAR_WITH_CAPSLOCK('y', 'Y'),                  /* KEY_Y */
-    KEY_CHAR_WITH_CAPSLOCK('u', 'U'),                  /* KEY_U */
-    KEY_CHAR_WITH_CAPSLOCK('i', 'I'),                  /* KEY_I */
-    KEY_CHAR_WITH_CAPSLOCK('o', 'O'),                  /* KEY_O */
-    KEY_CHAR_WITH_CAPSLOCK('p', 'P'),                  /* KEY_P */
-    KEY_CHAR_WITH_SHIFT('[', '{'),                     /* KEY_OPEN_BRACKET */
-    KEY_CHAR_WITH_SHIFT(']', '}'),                     /* KEY_CLOSE_BRACKET */
-    KEY_CHAR_WITH_SHIFT('\\', '|'),                    /* KEY_BASKSLASH */
-    KEY_NOCHAR(),                                      /* KEY_CAPS_LOCK */
-    KEY_CHAR_WITH_CAPSLOCK('a', 'A'),                  /* KEY_A */
-    KEY_CHAR_WITH_CAPSLOCK('s', 'S'),                  /* KEY_S */
-    KEY_CHAR_WITH_CAPSLOCK('d', 'D'),                  /* KEY_D */
-    KEY_CHAR_WITH_CAPSLOCK('f', 'F'),                  /* KEY_F */
-    KEY_CHAR_WITH_CAPSLOCK('g', 'G'),                  /* KEY_G */
-    KEY_CHAR_WITH_CAPSLOCK('h', 'H'),                  /* KEY_H */
-    KEY_CHAR_WITH_CAPSLOCK('j', 'J'),                  /* KEY_J */
-    KEY_CHAR_WITH_CAPSLOCK('k', 'K'),                  /* KEY_K */
-    KEY_CHAR_WITH_CAPSLOCK('l', 'L'),                  /* KEY_L */
-    KEY_CHAR_WITH_SHIFT(';', ':'),                     /* KEY_SEMICOLON */
-    KEY_CHAR_WITH_SHIFT('\'', '"'),                    /* KEY_QUOTE */
-    KEY_CHAR('\n'),                                    /* KEY_ENTER */
-    KEY_NOCHAR(),                                      /* KEY_LSHIFT */
-    KEY_CHAR_WITH_CAPSLOCK('z', 'Z'),                  /* KEY_Z */
-    KEY_CHAR_WITH_CAPSLOCK('x', 'X'),                  /* KEY_X */
-    KEY_CHAR_WITH_CAPSLOCK('c', 'C'),                  /* KEY_C */
-    KEY_CHAR_WITH_CAPSLOCK('v', 'V'),                  /* KEY_V */
-    KEY_CHAR_WITH_CAPSLOCK('b', 'B'),                  /* KEY_B */
-    KEY_CHAR_WITH_CAPSLOCK('n', 'N'),                  /* KEY_N */
-    KEY_CHAR_WITH_CAPSLOCK('m', 'M'),                  /* KEY_M */
-    KEY_CHAR_WITH_SHIFT(',', '<'),                     /* KEY_COMMA */
-    KEY_CHAR_WITH_SHIFT('.', '>'),                     /* KEY_DOT */
-    KEY_CHAR_WITH_SHIFT('/', '?'),                     /* KEY_SLASH */
-    KEY_NOCHAR(),                                      /* KEY_RSHIFT */
-    KEY_NOCHAR(),                                      /* KEY_LCTRL */
-    KEY_NOCHAR(),                                      /* KEY_LSUPER */
-    KEY_NOCHAR(),                                      /* KEY_LALT */
-    KEY_CHAR(' '),                                     /* KEY_SPACE */
-    KEY_NOCHAR(),                                      /* KEY_RALT */
-    KEY_NOCHAR(),                                      /* KEY_RSUPER */
-    KEY_NOCHAR(),                                      /* KEY_MENU */
-    KEY_NOCHAR(),                                      /* KEY_RCTRL */
-    KEY_NOCHAR(),                                      /* KEY_INSERT */
-    KEY_NOCHAR(),                                      /* KEY_DELETE */
-    KEY_NOCHAR(),                                      /* KEY_HOME */
-    KEY_NOCHAR(),                                      /* KEY_END */
-    KEY_NOCHAR(),                                      /* KEY_PAGE_UP */
-    KEY_NOCHAR(),                                      /* KEY_PAGE_DOWN */
-    KEY_NOCHAR(),                                      /* KEY_UP */
-    KEY_NOCHAR(),                                      /* KEY_DOWN */
-    KEY_NOCHAR(),                                      /* KEY_LEFT */
-    KEY_NOCHAR(),                                      /* KEY_RIGHT */
-    KEY_NOCHAR(),                                      /* KEY_NUM_LOCK */
-    KEY_CHAR('/'),                                     /* KEY_NUMPAD_DIV */
-    KEY_CHAR('*'),                                     /* KEY_NUMPAD_MUL */
-    KEY_CHAR('-'),                                     /* KEY_NUMPAD_SUB */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_HOME, '7'),      /* KEY_NUMPAD_7 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_UP, '8'),        /* KEY_NUMPAD_8 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_PAGE_UP, '9'),   /* KEY_NUMPAD_9 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_LEFT, '4'),      /* KEY_NUMPAD_4 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_INVALID, '5'),   /* KEY_NUMPAD_5 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_RIGHT, '6'),     /* KEY_NUMPAD_6 */
-    KEY_CHAR('+'),                                     /* KEY_NUMPAD_ADD */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_END, '1'),       /* KEY_NUMPAD_1 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_DOWN, '2'),      /* KEY_NUMPAD_2 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_PAGE_DOWN, '3'), /* KEY_NUMPAD_3 */
-    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_INSERT, '0'),    /* KEY_NUMPAD_0 */
-    KEY_CHAR('.'),                                     /* KEY_NUMPAD_POINT */
-    KEY_CHAR('\n'),                                    /* KEY_NUMPAD_ENTER */
+    KEY_NOCHAR(),                                      // KEY_INVALID
+    KEY_NOCHAR(),                                      // KEY_ESCAPE
+    KEY_NOCHAR(),                                      // KEY_F1
+    KEY_NOCHAR(),                                      // KEY_F2
+    KEY_NOCHAR(),                                      // KEY_F3
+    KEY_NOCHAR(),                                      // KEY_F4
+    KEY_NOCHAR(),                                      // KEY_F5
+    KEY_NOCHAR(),                                      // KEY_F6
+    KEY_NOCHAR(),                                      // KEY_F7
+    KEY_NOCHAR(),                                      // KEY_F8
+    KEY_NOCHAR(),                                      // KEY_F9
+    KEY_NOCHAR(),                                      // KEY_F10
+    KEY_NOCHAR(),                                      // KEY_F11
+    KEY_NOCHAR(),                                      // KEY_F12
+    KEY_NOCHAR(),                                      // KEY_PRINT_SCREEN
+    KEY_NOCHAR(),                                      // KEY_SCROLL_LOCK
+    KEY_NOCHAR(),                                      // KEY_PAUSE
+    KEY_CHAR_WITH_SHIFT('`', '~'),                     // KEY_BACK_TICK
+    KEY_CHAR_WITH_SHIFT('1', '!'),                     // KEY_1
+    KEY_CHAR_WITH_SHIFT('2', '@'),                     // KEY_2
+    KEY_CHAR_WITH_SHIFT('3', '#'),                     // KEY_3
+    KEY_CHAR_WITH_SHIFT('4', '$'),                     // KEY_4
+    KEY_CHAR_WITH_SHIFT('5', '%'),                     // KEY_5
+    KEY_CHAR_WITH_SHIFT('6', '^'),                     // KEY_6
+    KEY_CHAR_WITH_SHIFT('7', '&'),                     // KEY_7
+    KEY_CHAR_WITH_SHIFT('8', '*'),                     // KEY_8
+    KEY_CHAR_WITH_SHIFT('9', '('),                     // KEY_9
+    KEY_CHAR_WITH_SHIFT('0', ')'),                     // KEY_0
+    KEY_CHAR_WITH_SHIFT('-', '_'),                     // KEY_MINUS
+    KEY_CHAR_WITH_SHIFT('=', '+'),                     // KEY_EQUALS
+    KEY_CHAR('\b'),                                    // KEY_BACKSPACE
+    KEY_CHAR('\t'),                                    // KEY_TAB
+    KEY_CHAR_WITH_CAPSLOCK('q', 'Q'),                  // KEY_Q
+    KEY_CHAR_WITH_CAPSLOCK('w', 'W'),                  // KEY_W
+    KEY_CHAR_WITH_CAPSLOCK('e', 'E'),                  // KEY_E
+    KEY_CHAR_WITH_CAPSLOCK('r', 'R'),                  // KEY_R
+    KEY_CHAR_WITH_CAPSLOCK('t', 'T'),                  // KEY_T
+    KEY_CHAR_WITH_CAPSLOCK('y', 'Y'),                  // KEY_Y
+    KEY_CHAR_WITH_CAPSLOCK('u', 'U'),                  // KEY_U
+    KEY_CHAR_WITH_CAPSLOCK('i', 'I'),                  // KEY_I
+    KEY_CHAR_WITH_CAPSLOCK('o', 'O'),                  // KEY_O
+    KEY_CHAR_WITH_CAPSLOCK('p', 'P'),                  // KEY_P
+    KEY_CHAR_WITH_SHIFT('[', '{'),                     // KEY_OPEN_BRACKET
+    KEY_CHAR_WITH_SHIFT(']', '}'),                     // KEY_CLOSE_BRACKET
+    KEY_CHAR_WITH_SHIFT('\\', '|'),                    // KEY_BASKSLASH
+    KEY_NOCHAR(),                                      // KEY_CAPS_LOCK
+    KEY_CHAR_WITH_CAPSLOCK('a', 'A'),                  // KEY_A
+    KEY_CHAR_WITH_CAPSLOCK('s', 'S'),                  // KEY_S
+    KEY_CHAR_WITH_CAPSLOCK('d', 'D'),                  // KEY_D
+    KEY_CHAR_WITH_CAPSLOCK('f', 'F'),                  // KEY_F
+    KEY_CHAR_WITH_CAPSLOCK('g', 'G'),                  // KEY_G
+    KEY_CHAR_WITH_CAPSLOCK('h', 'H'),                  // KEY_H
+    KEY_CHAR_WITH_CAPSLOCK('j', 'J'),                  // KEY_J
+    KEY_CHAR_WITH_CAPSLOCK('k', 'K'),                  // KEY_K
+    KEY_CHAR_WITH_CAPSLOCK('l', 'L'),                  // KEY_L
+    KEY_CHAR_WITH_SHIFT(';', ':'),                     // KEY_SEMICOLON
+    KEY_CHAR_WITH_SHIFT('\'', '"'),                    // KEY_QUOTE
+    KEY_CHAR('\n'),                                    // KEY_ENTER
+    KEY_NOCHAR(),                                      // KEY_LSHIFT
+    KEY_CHAR_WITH_CAPSLOCK('z', 'Z'),                  // KEY_Z
+    KEY_CHAR_WITH_CAPSLOCK('x', 'X'),                  // KEY_X
+    KEY_CHAR_WITH_CAPSLOCK('c', 'C'),                  // KEY_C
+    KEY_CHAR_WITH_CAPSLOCK('v', 'V'),                  // KEY_V
+    KEY_CHAR_WITH_CAPSLOCK('b', 'B'),                  // KEY_B
+    KEY_CHAR_WITH_CAPSLOCK('n', 'N'),                  // KEY_N
+    KEY_CHAR_WITH_CAPSLOCK('m', 'M'),                  // KEY_M
+    KEY_CHAR_WITH_SHIFT(',', '<'),                     // KEY_COMMA
+    KEY_CHAR_WITH_SHIFT('.', '>'),                     // KEY_DOT
+    KEY_CHAR_WITH_SHIFT('/', '?'),                     // KEY_SLASH
+    KEY_NOCHAR(),                                      // KEY_RSHIFT
+    KEY_NOCHAR(),                                      // KEY_LCTRL
+    KEY_NOCHAR(),                                      // KEY_LSUPER
+    KEY_NOCHAR(),                                      // KEY_LALT
+    KEY_CHAR(' '),                                     // KEY_SPACE
+    KEY_NOCHAR(),                                      // KEY_RALT
+    KEY_NOCHAR(),                                      // KEY_RSUPER
+    KEY_NOCHAR(),                                      // KEY_MENU
+    KEY_NOCHAR(),                                      // KEY_RCTRL
+    KEY_NOCHAR(),                                      // KEY_INSERT
+    KEY_NOCHAR(),                                      // KEY_DELETE
+    KEY_NOCHAR(),                                      // KEY_HOME
+    KEY_NOCHAR(),                                      // KEY_END
+    KEY_NOCHAR(),                                      // KEY_PAGE_UP
+    KEY_NOCHAR(),                                      // KEY_PAGE_DOWN
+    KEY_NOCHAR(),                                      // KEY_UP
+    KEY_NOCHAR(),                                      // KEY_DOWN
+    KEY_NOCHAR(),                                      // KEY_LEFT
+    KEY_NOCHAR(),                                      // KEY_RIGHT
+    KEY_NOCHAR(),                                      // KEY_NUM_LOCK
+    KEY_CHAR('/'),                                     // KEY_NUMPAD_DIV
+    KEY_CHAR('*'),                                     // KEY_NUMPAD_MUL
+    KEY_CHAR('-'),                                     // KEY_NUMPAD_SUB
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_HOME, '7'),      // KEY_NUMPAD_7
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_UP, '8'),        // KEY_NUMPAD_8
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_PAGE_UP, '9'),   // KEY_NUMPAD_9
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_LEFT, '4'),      // KEY_NUMPAD_4
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_INVALID, '5'),   // KEY_NUMPAD_5
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_RIGHT, '6'),     // KEY_NUMPAD_6
+    KEY_CHAR('+'),                                     // KEY_NUMPAD_ADD
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_END, '1'),       // KEY_NUMPAD_1
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_DOWN, '2'),      // KEY_NUMPAD_2
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_PAGE_DOWN, '3'), // KEY_NUMPAD_3
+    KEY_CHAR_WITH_NUMLOCK(u::kbd::KEY_INSERT, '0'),    // KEY_NUMPAD_0
+    KEY_CHAR('.'),                                     // KEY_NUMPAD_POINT
+    KEY_CHAR('\n'),                                    // KEY_NUMPAD_ENTER
 };
 
 #undef KEY_NOCHAR
@@ -953,7 +950,7 @@ bool u::kbd::pull_event(u::kbd::KEY_EVENT *event_out) {
 static void kbd_key_pressed(u::kbd::KEY key) {
     struct KEYMAP_ENTRY const *entry = &KEYMAP[key];
     switch (key) {
-    /* Modifier key except for lock keys, like Shift and Alt. */
+    // Modifier key except for lock keys, like Shift and Alt.
     case u::kbd::KEY_LSHIFT:
         s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_LSHIFT;
         break;
@@ -978,7 +975,7 @@ static void kbd_key_pressed(u::kbd::KEY key) {
     case u::kbd::KEY_RSUPER:
         s_kbd_mod_and_lock_flags |= u::kbd::FLAG_MOD_RSUPER;
         break;
-    /* Lock keys(Capslock, Numlock...) */
+    // Lock keys(Capslock, Numlock...)
     case u::kbd::KEY_CAPS_LOCK:
         s_kbd_mod_and_lock_flags ^= u::kbd::FLAG_LOCK_CAPS;
         update_leds();
@@ -1018,7 +1015,7 @@ static void kbd_key_pressed(u::kbd::KEY key) {
 static void kbd_key_released(u::kbd::KEY key) {
     struct KEYMAP_ENTRY const *entry = &KEYMAP[key];
     switch (key) {
-    /* Modifier key except for lock keys, like Shift and Alt. */
+    // Modifier key except for lock keys, like Shift and Alt.
     case u::kbd::KEY_LSHIFT:
         s_kbd_mod_and_lock_flags &= ~u::kbd::FLAG_MOD_LSHIFT;
         break;

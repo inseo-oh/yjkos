@@ -60,7 +60,7 @@ krnl::RESULT krnl::heap_expand(void) {
     if (max_heap_size < tb_heap_size) {
         tb_heap_size = max_heap_size;
     }
-    krnl::VMM_OBJ *obj;
+    krnl::vmm::OBJ *obj;
     krnl::RESULT res = krnl::vmm::kernel_addrspace()->alloc(&obj, tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {
         msg("Kernel heap VMM reservation failed: %08lX\n", (unsigned long)res);

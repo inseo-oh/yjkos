@@ -1,15 +1,13 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "asm/intr_ent.hh"
 #include "internal.hh"
 #include <stdint.h>
 #include <toolbox/base.hh>
 #include <toolbox/memory.hh>
 
-/* Gate descriptor (GD for short below) ****************************************/
+// Gate descriptor (GD for short below) =========================================
 
 struct GATE_DESC {
     uint16_t offset_b15_to_b0;
@@ -19,13 +17,13 @@ struct GATE_DESC {
 } __attribute__((aligned(4)));
 
 enum {
-    GD_FLAG_TYPE_INT32 = (0xe << 0),  /* Type = Interrupt(32-bit) */
-    GD_FLAG_TYPE_TRAP32 = (0xf << 0), /* Type = Trap(32-bit) */
-    GD_FLAG_DPL0 = (0 << 5),          /* DPL=0 */
-    GD_FLAG_DPL1 = (1 << 5),          /* DPL=1 */
-    GD_FLAG_DPL2 = (2 << 5),          /* DPL=2 */
-    GD_FLAG_DPL3 = (3 << 5),          /* DPL=3 */
-    GD_FLAG_P = (1 << 7)              /* Present? */
+    GD_FLAG_TYPE_INT32 = (0xe << 0),  // Type = Interrupt(32-bit)
+    GD_FLAG_TYPE_TRAP32 = (0xf << 0), // Type = Trap(32-bit)
+    GD_FLAG_DPL0 = (0 << 5),          // DPL=0
+    GD_FLAG_DPL1 = (1 << 5),          // DPL=1
+    GD_FLAG_DPL2 = (2 << 5),          // DPL=2
+    GD_FLAG_DPL3 = (3 << 5),          // DPL=3
+    GD_FLAG_P = (1 << 7)              // Present?
 };
 
 static GATE_DESC make_gate_desc(uint32_t offset, uint8_t flags) {
@@ -38,7 +36,7 @@ static GATE_DESC make_gate_desc(uint32_t offset, uint8_t flags) {
     return res;
 }
 
-/* Handlers *******************************************************************/
+// Handlers ================================================================*===
 
 typedef void(HANDLER)(void);
 
@@ -304,7 +302,7 @@ static HANDLER *KERNEL_INT_HANDLERS[] = {
     hal_i386_isr_interrupt255_entry,
 };
 
-/* Interrupt Descriptor Table *************************************************/
+// Interrupt Descriptor Table ==================================================
 
 struct IDT {
     GATE_DESC gates[256];
@@ -327,7 +325,7 @@ static void init_idt(IDT *idt) {
     }
 }
 
-/* IDTR ***********************************************************************/
+// IDTR ====================================================================*===
 
 struct IDTR {
     uint16_t size;
@@ -341,7 +339,7 @@ static void lidt(IDT *idt, uint16_t size) {
     __asm__ volatile("lidt (%0)" ::"r"(&idtr));
 }
 
-/* Initialization *************************************************************/
+// Initialization ==============================================================
 
 static IDT s_idt __attribute__((section(".data.ro_after_early_init")));
 

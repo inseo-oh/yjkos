@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/mem/vmm.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
@@ -132,7 +130,7 @@ static void scroll(void) {
             dest_offset += 1;
         }
     }
-    /* Clear last line */
+    // Clear last line
     set_cursor_pos(0, SCREEN_HEIGHT - 1);
     clear_line();
 }
@@ -214,7 +212,7 @@ void u::term::write(char const *str) {
     }
 }
 
-/* for tb_printf */
+// for tb_printf
 void _putchar(char ch) {
     s_packed_console_chars |= (uint32_t)(uint8_t)ch << (s_packed_console_char_count * 8);
     s_packed_console_char_count++;

@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef COMMANDS_CMDS_HH__
 #define COMMANDS_CMDS_HH__
 #include <kernel/result.hh>
@@ -22,9 +19,7 @@ struct ARG_LIST {
     ~ARG_LIST();
 
     krnl::RESULT append_owned(char *value);
-
     char *operator[](long idx) const;
-
     long len() const;
 
 private:
@@ -40,10 +35,7 @@ struct CMD {
     char const *name;
     char const *help;
 
-    // clang-format off
     krnl::RESULT (*param)(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const &args, long arg_idx);
-    // clang-format on
-
     void (*execute)(ARG_LIST const &args);
 };
 

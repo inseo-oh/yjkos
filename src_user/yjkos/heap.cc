@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/mem/vmm.hh>
 #include <kernel/result.hh>
 #include <limits.h>
@@ -22,7 +19,7 @@ static void init(void) {
     tb_assert(!s_initialized);
     s_heap.page_size = u::system::page_size();
     s_heap.block_size = 64;
-    long tb_heap_size = 1024 * 1024 * 4; /* TODO: Get from kernel */
+    long tb_heap_size = 1024 * 1024 * 4; // TODO: Get from kernel
     void *alloc;
     krnl::RESULT res = u::syscall::vmm_alloc(&alloc, tb_heap_size, krnl::VMM_MAP_FLAG_WRITE);
     if (res != krnl::RESULT_OK) {

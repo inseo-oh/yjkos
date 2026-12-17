@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "cmd_parser.hh"
 #include "command/cmds.hh"
 #include <kernel/result.hh>
@@ -83,7 +81,7 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **param_out, char const **f
     }
     if (*next_fmt_char == '[') {
         next_fmt_char++;
-        /* Optional argument */
+        // Optional argument
         char const *optional_end = next_fmt_char;
         long optional_depth = 1;
         while (optional_end < fmt_end && optional_depth > 0) {
@@ -127,7 +125,7 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **param_out, char const **f
         args.move_to(&arg->parsed_inner_args);
         *param_out = arg;
     } else if (*next_fmt_char == '/') {
-        /* Switch argument */
+        // Switch argument
         next_fmt_char++;
         if (next_fmt_char >= fmt_end || !('A' <= *next_fmt_char && *next_fmt_char <= 'Z')) {
             res = krnl::RESULT_ERR_INVALID_ARG;
@@ -165,7 +163,7 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **param_out, char const **f
         }
         *param_out = arg;
     } else {
-        /* Value argument */
+        // Value argument
         char const *start_pos = next_fmt_char;
         char const *end_pos = NULL;
         while (('a' <= *next_fmt_char && *next_fmt_char <= 'z') ||
@@ -198,7 +196,7 @@ static krnl::RESULT parse_param(u::cmd_parser::PARAM **param_out, char const **f
     *fmt_cursor = next_fmt_char;
     res = krnl::RESULT_OK;
 out:
-    /* TODO: Clean up arguments on failure */
+    // TODO: Clean up arguments on failure
     return res;
 }
 krnl::RESULT u::cmd_parser::parse_fmt(u::cmd_parser::PARAM_LIST *params_out, char const *help_str) {
@@ -206,7 +204,7 @@ krnl::RESULT u::cmd_parser::parse_fmt(u::cmd_parser::PARAM_LIST *params_out, cha
     u::cmd_parser::PARAM_LIST args;
     char const *next_fmt_char = help_str;
     while (*next_fmt_char != 0) {
-        /* Skip empty lines. Each non-empty line describes one argument. */
+        // Skip empty lines. Each non-empty line describes one argument.
         while (*next_fmt_char == '\r' || *next_fmt_char == '\n') {
             next_fmt_char++;
         }
@@ -264,11 +262,11 @@ out:
 static krnl::RESULT parse_nested_args(char const **inner_arg, u::cmd_parser::PARAM_LIST &params) {
     krnl::RESULT res;
     char const *inner_arg_in = *inner_arg;
-    /* NOTE: Everything is positional in inner args */
+    // NOTE: Everything is positional in inner args
     for (long i = 0; i < params.len(); i++) {
         switch (params[i]->param_type()) {
         case u::cmd_parser::PARAM_TYPE_SWITCH: {
-            /* doesn't seem useful, but whatever... */
+            // doesn't seem useful, but whatever...
             SWITCH_PARAM *switch_param = static_cast<SWITCH_PARAM *>(params[i]);
             if (inner_arg_in[0] == 0) {
                 res = krnl::RESULT_ERR_INVALID_ARG;
@@ -342,7 +340,7 @@ out:
     return res;
 }
 krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::PARAM_LIST &params) {
-    /* Handle switch arguments */
+    // Handle switch arguments
     for (long i = 0; i < raw_args.len(); i++) {
         if (raw_args[i][0] != '/') {
             continue;
@@ -375,7 +373,7 @@ krnl::RESULT u::cmd_parser::parse_args(ARG_LIST const &raw_args, u::cmd_parser::
             return krnl::RESULT_ERR_INVALID_ARG;
         }
     }
-    /* Handle positional arguments */
+    // Handle positional arguments
     long param_idx = 0;
     for (long i = 0; i < raw_args.len(); i++) {
         if (raw_args[i][0] == '/') {

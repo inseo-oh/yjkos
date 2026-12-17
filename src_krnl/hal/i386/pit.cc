@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include <kernel/core.hh>
 #include <kernel/hal.hh>
@@ -15,10 +13,10 @@ enum {
 
     PIT_FREQ = 1193182,
 
-    PIT_MODE_FLAG_SELECT_CH0 = (0 << 6) /* Channel select (Bit 7:6) */,
-    PIT_MODE_FLAG_ACCESS_LSB_MSB = (3 << 4) /* Access mode (Bit 5:4) */,
-    PIT_MODE_FLAG_OP_RATEGEN = (2 << 1) /* Operation mode (Bit 3:1) */,
-    PIT_MODE_FLAG_BINMODE = (0 << 1) /* Binary/BCD mode (Bit 0) */,
+    PIT_MODE_FLAG_SELECT_CH0 = (0 << 6),     // Channel select (Bit 7:6)
+    PIT_MODE_FLAG_ACCESS_LSB_MSB = (3 << 4), // Access mode (Bit 5:4)
+    PIT_MODE_FLAG_OP_RATEGEN = (2 << 1),     // Operation mode (Bit 3:1)
+    PIT_MODE_FLAG_BINMODE = (0 << 1),        // Binary/BCD mode (Bit 0)
 
     PIT_IRQ = 0,
     TICK_MS = 1

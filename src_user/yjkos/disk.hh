@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef USER_YJKOS_DISK_H__
 #define USER_YJKOS_DISK_H__
 #include <kernel/result.hh>
@@ -37,9 +34,7 @@ struct PARTITION {
 
 krnl::RESULT register_disk(u::disk::DISK *disk);
 void discover_partitions(void);
-
 size_t partition_count(void);
-
 krnl::RESULT get_partition(char drive_letter, PARTITION **partition_out);
 
 } // namespace disk

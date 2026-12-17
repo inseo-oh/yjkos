@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
 #define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
 #include <kernel/diagsh.hh>
@@ -23,9 +20,7 @@ struct ARG_LIST {
     ~ARG_LIST();
 
     krnl::RESULT append_owned(char *value);
-
     char *operator[](long idx) const;
-
     long len() const;
 
 private:

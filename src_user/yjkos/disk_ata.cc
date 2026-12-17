@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "disk_ata.hh"
 #include "disk.hh"
 #include <kernel/phys.hh>
@@ -17,7 +15,7 @@
 #include <toolbox/string.hh>
 #include <user/syscall.hh>
 
-/* ACS-3 6.2 Status field */
+// ACS-3 6.2 Status field
 #define ATA_STATUSFLAG_ERR (1U << 0)
 #define ATA_STATUSFLAG_DRQ (1U << 3)
 #define ATA_STATUSFLAG_DF (1U << 5)
@@ -25,13 +23,13 @@
 #define ATA_STATUSFLAG_BSY (1U << 7)
 
 enum ATA_CMD {
-    ATA_CMD_FLUSH_CACHE = 0xe7,     /* ACS-3 7.10 */
-    ATA_CMD_IDENTIFY_DEVICE = 0xec, /* ACS-3 7.12 */
-    ATA_CMD_READ_SECTORS = 0x20,    /* ACS-3 7.28 */
-    ATA_CMD_WRITE_SECTORS = 0x30    /* ACS-3 7.67 */
+    ATA_CMD_FLUSH_CACHE = 0xe7,     // ACS-3 7.10
+    ATA_CMD_IDENTIFY_DEVICE = 0xec, // ACS-3 7.12
+    ATA_CMD_READ_SECTORS = 0x20,    // ACS-3 7.28
+    ATA_CMD_WRITE_SECTORS = 0x30    // ACS-3 7.67
 };
 
-/* Maximum sector count for a 28-bit transfer command. */
+// Maximum sector count for a 28-bit transfer command.
 #define ATA_MAX_SECTORS_PER_TRANSFER 256
 #define ATA_SECTOR_SIZE 512
 
@@ -44,7 +42,7 @@ struct ATA_CHANNEL;
 struct ATA_CHANNEL {
     uint16_t io_iobase;
     uint16_t ctrl_iobase;
-    int8_t last_selected_drive; /* -1: No device was selected before */
+    int8_t last_selected_drive; // -1: No device was selected before
     bool bus_lock_flag;
     bool irq_received;
 };
@@ -62,15 +60,15 @@ struct ATA_DISK : public u::disk::DISK {
 
 enum IOREG {
     IOREG_DATA,
-    IOREG_ERROR = 1,    /* read */
-    IOREG_FEATURES = 1, /* write */
+    IOREG_ERROR = 1,    // read
+    IOREG_FEATURES = 1, // write
     IOREG_SECTORCOUNT = 2,
     IOREG_LBA_LO = 3,
     IOREG_LBA_MID = 4,
     IOREG_LBA_HI = 5,
     IOREG_DRIVE_AND_HEAD = 6,
-    IOREG_STATUS = 7, /* read */
-    IOREG_CMD = 7     /* write */
+    IOREG_STATUS = 7, // read
+    IOREG_CMD = 7     // write
 };
 
 #define DRIVE_AND_HEAD_FLAG_DRV (1U << 4)
@@ -96,8 +94,8 @@ static void io_in16_rep(ATA_CHANNEL *self, IOREG reg, void *buf, size_t len) {
 }
 
 enum CTRLREG {
-    CTRLREG_ALT_STATUS = 0, /* read */
-    CTRLREG_DEV_CTRL = 0    /* write */
+    CTRLREG_ALT_STATUS = 0, // read
+    CTRLREG_DEV_CTRL = 0    // write
 };
 
 #define DEV_CTRL_FLAG_NIEN (1U << 1)
@@ -187,10 +185,8 @@ static void set_lba_regs(ATA_CHANNEL *self, uint32_t lba) {
 }
 static void set_drive_head_reg(ATA_CHANNEL *self, uint8_t reg_val) {
     uint8_t drive_head_reg_val = io_in8(self, IOREG_DRIVE_AND_HEAD);
-    /*
-     * Note that we preserve lower 3-bit, which contains upper 4-bit of LBA.
-     * (ACS-3 calls these bits as "reserved", and maybe this is the reason?)
-     */
+    // Note that we preserve lower 3-bit, which contains upper 4-bit of LBA.
+    // (ACS-3 calls these bits as "reserved", and maybe this is the reason?)
     drive_head_reg_val = (reg_val & ~0x0fU) | (drive_head_reg_val & 0x0fU);
     io_out8(self, IOREG_DRIVE_AND_HEAD, drive_head_reg_val);
 }
@@ -241,11 +237,11 @@ static krnl::RESULT init_ctrl(uint16_t io_base, uint16_t ctrl_base, uint8_t irq,
         result = krnl::RESULT_ERR_IO;
         goto fail;
     }
-    /* Prepare to receive IRQs ************************************************/
+    // Prepare to receive IRQs =================================================
     s_ata_channels[channel_idx] = channel;
     u::syscall::pic_unmask_irq(irq);
     reset_bus(channel);
-    /* Some systems seem to fire IRQ after reset. *****************************/
+    // Some systems seem to fire IRQ after reset. ==============================
     for (uint8_t i = 0; i < 255; i++) {
         if (channel->irq_received) {
             channel->irq_received = false;
@@ -318,7 +314,7 @@ void u::disk_ata::check_and_handle_irqs(void) {
         handle_irq(s_ata_channels[1]);
     }
 }
-/******************************************************************************/
+//==========================================================================*===
 
 #define ATA_TIMEOUT_MS 5000
 #define MAX_RETRIES 3
@@ -444,7 +440,7 @@ static krnl::RESULT identify_device(IDENTIFY_RESULT *identify_result_out, ATA_DI
     issue_cmd(disk->channel, ATA_CMD_IDENTIFY_DEVICE);
     uint8_t disk_status = read_status(disk->channel);
     if (disk_status == 0) {
-        /* Disk is not there */
+        // Disk is not there
         res = krnl::RESULT_ERR_IO;
         goto out;
     }
@@ -453,16 +449,15 @@ static krnl::RESULT identify_device(IDENTIFY_RESULT *identify_result_out, ATA_DI
         goto out;
     }
 
-    /*
-     * Wait for DRQ. waitdrqset() isn't used, because we also check LBA outputs
-     * while waiting.
-     */
+    // Wait for DRQ. wait_drq_set() isn't used, because we also check LBA outputs
+    // while waiting.
+
     start_ms = u::syscall::get_uptime_ms();
     ok = false;
     while ((u::syscall::get_uptime_ms() - start_ms) < ATA_TIMEOUT_MS) {
         uint32_t lba = read_lba_from_regs(disk->channel);
         if ((lba & 0xffff00U) != 0) {
-            /* Not an ATA device */
+            // Not an ATA device
             res = krnl::RESULT_ERR_IO;
             goto out;
         }

@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 
 #ifndef QUEUE_H__
 #define QUEUE_H__
@@ -44,6 +42,6 @@ private:
     QUEUE &operator=(QUEUE const &);
 };
 
-} /* namespace tb */
+} // namespace tb
 
 #endif

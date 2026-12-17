@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <stdalign.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -39,8 +37,8 @@ struct heap {
     long page_size;
     long block_size;
     long free_block_count;
-    tb::LIST heap_pool_list; /* POOL_HEADER items */
-    tb::LIST alloc_list;     /* ALLOC_HEADER items */
+    tb::LIST heap_pool_list; // POOL_HEADER items
+    tb::LIST alloc_list;     // ALLOC_HEADER items
 };
 
 static long actual_alloc_size(long size) {
@@ -114,7 +112,7 @@ out:
     tb_assert(block_count <= self->free_block_count);
     self->free_block_count -= block_count;
     tb::memory::set(alloc->data, 0x90, size);
-    /* Setup poison values ***************************************************/
+    // Setup poison values ================================================*===
     uint8_t *poison_dest = &((uint8_t *)alloc->data)[size];
     for (size_t i = 0; i < sizeof(POISON_VALUES); i++) {
         poison_dest[i] = POISON_VALUES[i];
@@ -133,24 +131,24 @@ void tb::HEAP::add_region(void *region_base, long region_size_bytes) {
     long bitmap_size = 0;
     long pool_block_count = 0;
 
-    /* We have to make sure that total size doesn't exceed size of that buffer. */
+    // We have to make sure that total size doesn't exceed size of that buffer.
     while (region_size_bytes < (page_count * this->page_size)) {
         page_count--;
     }
 
-    /* Now we calculate the actual size ***************************************/
+    // Now we calculate the actual size ====================================*===
     long total_block_count = tb::size_to_blocks(page_count * this->page_size, this->block_size);
 
     words_len = tb::BITMAP::needed_word_count(total_block_count);
     bitmap_size = words_len * sizeof(uint32_t);
-    /* Don't forget to align! *************************************************/
+    // Don't forget to align! ==================================================
     bitmap_size += (TB_ALIGNOF(tb::MAX_ALIGN) - (bitmap_size % TB_ALIGNOF(tb::MAX_ALIGN)));
 
     long total_size = total_block_count * this->block_size;
     long max_pool_size = total_size - bitmap_size - sizeof(POOL_HEADER);
     pool_block_count = max_pool_size / this->block_size;
 
-    /* Initialize the pool.****************************************************/
+    // Initialize the pool.=====================================================
     char *pool_start = ((char *)pool->data) + bitmap_size;
     tb_assert(((uintptr_t)pool_start % TB_ALIGNOF(tb::MAX_ALIGN)) == 0);
     pool->page_count = page_count;

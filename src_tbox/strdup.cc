@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <new.hh>
 #include <stddef.h>
 #include <toolbox/assert.hh>
@@ -10,7 +8,7 @@
 #include <toolbox/memory.hh>
 #include <toolbox/string.hh>
 
-/* https://pubs.opengroup.org/onlinepubs/9799919799/functions/strdup.html */
+// https://pubs.opengroup.org/onlinepubs/9799919799/functions/strdup.html
 char *tb::string::strdup(char const *s) {
     char *mem;
     size_t size = tb::string::strlen(s) + 1;
@@ -26,9 +24,7 @@ char *tb::string::strdup(char const *s) {
     return mem;
 oom:
 #ifndef YJKERNEL_SOURCE
-    /*
-     * We don't have global errno in kernel, so errno setup can only be done in userspace libc.
-     */
+    // We don't have global errno in kernel, so errno setup can only be done in userspace libc.
     tb_assert(!"TODO: Set errno value");
 #endif
     return NULL;

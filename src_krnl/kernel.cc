@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/core.hh>
 #include <kernel/diagsh.hh>
 #include <kernel/elfload.hh>
@@ -24,7 +22,7 @@ static krnl::MSG msg("kernel");
 extern "C" const unsigned char _binary_yjkos_sys_start[];
 extern "C" const unsigned char _binary_yjkos_sys_end[];
 
-/* for tb_printf */
+// for tb_printf
 void _putchar(char ch) {
     krnl::hal::console_write(ch);
 }
@@ -74,7 +72,7 @@ void krnl::kmain(void) {
     krnl::dsh::run();
 }
 
-/* uptime *********************************************************************/
+// uptime ======================================================================
 static volatile uint64_t s_uptime_ms;
 
 uint64_t krnl::get_uptime_ms(void) {
@@ -89,7 +87,7 @@ void krnl::increment_uptime_ms(void) {
     leave_critical_section();
 }
 
-/* krnl::halt_cpu() **********************************************************************/
+// krnl::halt_cpu() =======================================================================
 void krnl::halt_cpu(void) {
     krnl::hal::cpu_cli();
     while (1) {
@@ -97,7 +95,7 @@ void krnl::halt_cpu(void) {
     }
 }
 
-/* krnl::panic() ********************************************************************/
+// krnl::panic() =====================================================================
 
 void krnl::panic(char const *m) {
     krnl::hal::cpu_cli();

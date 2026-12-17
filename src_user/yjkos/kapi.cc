@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include <kernel/mem/vmm.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
@@ -50,17 +48,17 @@ krnl::RESULT u::syscall::pic_unmask_irq(uint32_t irq_num) {
     return static_cast<krnl::RESULT>(syscall1(krnl::syscall::PIC_UNMASK_IRQ, irq_num));
 }
 
-/*******************************************************************************
- * Printing
- ******************************************************************************/
+//==============================================================================
+// Printing
+// =============================================================================
 
 void u::syscall::console_write_chars(uint32_t packed_chars, uint32_t count) {
     syscall2(krnl::syscall::WRITE_CHARS, packed_chars, count);
 }
 
-/*******************************************************************************
- * VM control
- ******************************************************************************/
+//==============================================================================
+// VM control
+//==============================================================================
 
 krnl::RESULT u::syscall::vmm_alloc_obj(void **obj_base_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     uint32_t result = syscall3(krnl::syscall::VMM_ALLOC_OBJ, phys_base.phys_addr, size, flags);
@@ -82,10 +80,10 @@ void u::syscall::vmm_free(void *obj_base) {
     syscall1(krnl::syscall::VMM_FREE, (uintptr_t)obj_base);
 }
 krnl::RESULT u::syscall::vmm_alloc_at(void **obj_base_out, void *virt_base, long size, krnl::VMM_MAP_FLAGS flags) {
-    return u::syscall::vmm_alloc_obj_at(obj_base_out, virt_base, krnl::VMM_OBJ_NO_PHYS, size, flags);
+    return u::syscall::vmm_alloc_obj_at(obj_base_out, virt_base, krnl::vmm::OBJ_NO_PHYS, size, flags);
 }
 krnl::RESULT u::syscall::vmm_alloc(void **obj_base_out, long size, krnl::VMM_MAP_FLAGS flags) {
-    return u::syscall::vmm_alloc_obj(obj_base_out, krnl::VMM_OBJ_NO_PHYS, size, flags);
+    return u::syscall::vmm_alloc_obj(obj_base_out, krnl::vmm::OBJ_NO_PHYS, size, flags);
 }
 krnl::RESULT u::syscall::vmm_map(void **obj_base_out, krnl::PHYS_PTR phys_base, long size, krnl::VMM_MAP_FLAGS flags) {
     return u::syscall::vmm_alloc_obj(obj_base_out, phys_base, size, flags);
@@ -116,9 +114,9 @@ void *u::syscall::vmm_map_unaligned_at(void **obj_base_out, void *virt_base, krn
     return (void *)((uintptr_t)(*obj_base_out) + offset);
 }
 
-/*******************************************************************************
- * I/O ports
- ******************************************************************************/
+//==============================================================================
+// I/O ports
+//==============================================================================
 
 void u::syscall::io_out8(uint16_t port, uint8_t value) {
     syscall2(krnl::syscall::IO_OUT8, port, value);

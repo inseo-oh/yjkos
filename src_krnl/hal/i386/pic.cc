@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #include "internal.hh"
 #include <kernel/hal.hh>
 #include <kernel/result.hh>
@@ -64,10 +62,8 @@ static bool check_spurious_irq(int irq) {
     if (irq == 15) {
         if (!is_real) {
             tb_printf("pic: spurious IRQ %d received", irq);
-            /*
-             * If spurious IRQ occured on the slave PIC, master PIC has no idea that it is spurious at all.
-             * So we must send EOI to the master.
-             */
+            // If spurious IRQ occured on the slave PIC, master PIC has no idea that it is spurious at all.
+            // So we must send EOI to the master.
             krnl::hal::i386_pic_send_eoi(SLAVEPIN_ON_MASTER);
         }
         return !is_real;
@@ -120,24 +116,24 @@ uint32_t krnl::hal::pic_poll_irq(uint32_t irq_mask) {
 }
 
 void krnl::hal::i386_pic_init(void) {
-    /* ICW1 *******************************************************************/
+    // ICW1 ================================================================*===
     krnl::hal::io_out8(CMD_PORT_MASTER, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
     krnl::hal::io_out8(CMD_PORT_SLAVE, PIC_ICW1_FLAG_INIT | PIC_ICW1_FLAG_ICW4);
-    /* ICW2 *******************************************************************/
+    // ICW2 ================================================================*===
     krnl::hal::io_out8(DATA_PORT_MASTER, PIC_VECTOR_BASE);
     krnl::hal::io_out8(DATA_PORT_SLAVE, PIC_VECTOR_BASE + IRQS_PER_PIC);
-    /* ICW3 *******************************************************************/
+    // ICW3 ================================================================*===
     krnl::hal::io_out8(DATA_PORT_MASTER, 1 << SLAVEPIN_ON_MASTER);
     krnl::hal::io_out8(DATA_PORT_SLAVE, SLAVEPIN_ON_MASTER);
-    /* ICW4 *******************************************************************/
+    // ICW4 ================================================================*===
     krnl::hal::io_out8(DATA_PORT_MASTER, PIC_ICW4_FLAG_8086_MODE);
     krnl::hal::io_out8(DATA_PORT_SLAVE, PIC_ICW4_FLAG_8086_MODE);
-    /* Setup handlers *********************************************************/
+    // Setup handlers ==========================================================
     for (int i = 0; i < 8; i++) {
         krnl::traps_register_handler(PIC_VECTOR_BASE + i, irq_trap_handler);
         krnl::traps_register_handler(PIC_VECTOR_BASE + IRQS_PER_PIC + i, irq_trap_handler);
     }
-    /* Disable IRQs except for IRQ2(which is connected to slave PIC) **********/
+    // Disable IRQs except for IRQ2(which is connected to slave PIC) ===========
     set_irq_mask(~(1 << 2));
 }
 

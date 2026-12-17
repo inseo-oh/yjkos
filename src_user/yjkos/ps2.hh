@@ -1,9 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
-
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 #ifndef USER_YJKOS_PS2_H__
 #define USER_YJKOS_PS2_H__
 #include <kernel/result.hh>
@@ -23,7 +20,6 @@ struct PORT {
     uint8_t port_num;
 
     bool is_byte_available(void);
-
     krnl::RESULT send_byte(uint8_t byte);
 };
 
@@ -35,8 +31,8 @@ enum {
 void init(void);
 void check_and_handle_irqs(void);
 
-} /* namespace ps2 */
+} // namespace ps2
 
-} /* namespace u */
+} // namespace u
 
 #endif

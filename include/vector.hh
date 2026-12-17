@@ -1,8 +1,6 @@
-/*
- * Copyright (c) 2026, Oh Inseo
- * SPDX-License-Identifier: BSD-2-Clause
- * See LICENSE for details.
- */
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
 
 #ifndef VECTOR_H__
 #define VECTOR_H__
@@ -11,7 +9,6 @@
 #include <stddef.h>
 
 namespace tb {
-
 
 namespace detail {
 
@@ -34,7 +31,7 @@ private:
     VECTOR &operator=(VECTOR const &);
 };
 
-} /* namespace detail */
+} // namespace detail
 
 template <typename T>
 struct VECTOR {
@@ -105,6 +102,6 @@ private:
     VECTOR &operator=(VECTOR const &);
 };
 
-} /* namespace tb */
+} // namespace tb
 
 #endif
