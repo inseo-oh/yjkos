@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_RESULT_HH__
-#define INCLUDE_KERNEL_RESULT_HH__
+#pragma once
 
 namespace krnl {
 
@@ -55,5 +54,3 @@ inline char const *strerror(RESULT result) {
 }
 
 } // namespace krnl
-
-#endif

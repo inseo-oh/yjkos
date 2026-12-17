@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKERNEL_HAL_INTERNAL_HH__
-#define YJKERNEL_HAL_INTERNAL_HH__
+#pragma once
 
 #define HAL_I386_MMU_COMMON_FLAG_P (1U << 0)
 #define HAL_I386_MMU_COMMON_FLAG_RW (1U << 1)
@@ -137,5 +136,4 @@ void i386_cpu_load_cr3(uint32_t cr3);
 
 } // namespace krnl
 
-#endif
 #endif

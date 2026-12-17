@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_MEM_VMMFLAG_HH__
-#define INCLUDE_KERNEL_MEM_VMMFLAG_HH__
+#pragma once
 
 namespace krnl {
 
@@ -20,5 +19,3 @@ static inline VMM_MAP_FLAGS operator|=(VMM_MAP_FLAGS &a, VMM_MAP_FLAGS b) {
 }
 
 } // namespace krnl
-
-#endif

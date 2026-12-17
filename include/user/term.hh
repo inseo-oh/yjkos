@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_USER_TERM_HH__
-#define INCLUDE_USER_TERM_HH__
+#pragma once
 
 namespace u {
 
@@ -15,4 +14,3 @@ void flush(void);
 } // namespace term
 
 } // namespace u
-#endif

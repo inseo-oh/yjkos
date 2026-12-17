@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_MEM_HH__
-#define INCLUDE_KERNEL_MEM_HH__
+#pragma once
 #include <kernel/hal.hh>
 #include <kernel/mem/vmmflag.hh>
 #include <kernel/phys.hh>
@@ -92,5 +91,3 @@ void show(void);
 } // namespace vmm
 
 } // namespace krnl
-
-#endif

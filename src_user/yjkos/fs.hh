@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef USER_YJKOS_FS_H__
-#define USER_YJKOS_FS_H__
+#pragma once
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -147,5 +146,3 @@ krnl::RESULT make_abs_path(char **abs_path_out, char const *path, char const *ba
 } // namespace fs
 
 } // namespace u
-
-#endif

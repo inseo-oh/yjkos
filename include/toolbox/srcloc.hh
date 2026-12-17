@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_SRCLOC_HH__
-#define YJKOS_TOOLBOX_SRCLOC_HH__
+#pragma once
 
 namespace tb {
 
@@ -13,5 +12,3 @@ struct SRC_LOC {
 };
 
 } // namespace tb
-
-#endif

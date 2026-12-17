@@ -788,15 +788,15 @@ struct KEYMAP_ENTRY {
 
 // KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well.
 #define KEY_NOCHAR() \
-    {u::kbd::KEY_INVALID, 0, 0, 0}
+    { u::kbd::KEY_INVALID, 0, 0, 0 }
 #define KEY_CHAR(_ch) \
-    {u::kbd::KEY_INVALID, (_ch), (_ch), 0}
+    { u::kbd::KEY_INVALID, (_ch), (_ch), 0 }
 #define KEY_CHAR_WITH_SHIFT(_ch, _shifted_ch) \
-    {u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT}
+    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT }
 #define KEY_CHAR_WITH_CAPSLOCK(_ch, _shifted_ch) \
-    {u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK}
+    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK }
 #define KEY_CHAR_WITH_NUMLOCK(_key_when_numlock_off, _ch) \
-    {(_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK}
+    { (_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK }
 
 static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
     KEY_NOCHAR(),                                      // KEY_INVALID

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef COMMANDS_COMMAND_HH__
-#define COMMANDS_COMMAND_HH__
+#pragma once
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <vector.hh>
@@ -18,5 +17,3 @@ void run();
 } // namespace command
 
 } // namespace u
-
-#endif

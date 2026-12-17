@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_BITMAP_HH__
-#define YJKOS_TOOLBOX_BITMAP_HH__
+#pragma once
 #include <toolbox/base.hh>
 #include <toolbox/util.hh>
 
@@ -33,5 +32,3 @@ struct BITMAP {
 static const long bitmap_not_found = -1;
 
 } // namespace tb
-
-#endif

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_TASKS_MUTEX_HH__
-#define INCLUDE_KERNEL_TASKS_MUTEX_HH__
+#pragma once
 #include <stdbool.h>
 #include <toolbox/srcloc.hh>
 #include <toolbox/util.hh>
@@ -26,5 +25,3 @@ struct MUTEX {
 #define mutex_try_lock(self) ((self)->try_lock(tb_src_loc()))
 
 #define mutex_lock(self) ((self)->lock(tb_src_loc()))
-
-#endif

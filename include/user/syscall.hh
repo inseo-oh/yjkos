@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_USER_SYSCALL_HH__
-#define INCLUDE_USER_SYSCALL_HH__
+#pragma once
 #include <kernel/mem/vmm.hh>
 #include <kernel/syscall.hh>
 #include <stddef.h>
@@ -37,4 +36,3 @@ uint32_t io_in32(uint16_t port);
 } // namespace syscall
 
 } // namespace u
-#endif

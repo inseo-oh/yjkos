@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef COMMANDS_CMDS_HH__
-#define COMMANDS_CMDS_HH__
+#pragma once
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <vector.hh>
@@ -53,5 +52,3 @@ static inline krnl::RESULT keyword_param(COMPLETION_PROVIDER **completion_provid
 extern CMD cmd_reboot;
 extern CMD cmd_dir;
 extern CMD cmd_cd;
-
-#endif

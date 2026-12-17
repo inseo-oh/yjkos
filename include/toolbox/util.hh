@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_UTIL_HH__
-#define YJKOS_TOOLBOX_UTIL_HH__
+#pragma once
 #include <toolbox/base.hh>
 #include <toolbox/srcloc.hh>
 
@@ -29,5 +28,3 @@ static inline SRC_LOC src_loc(char const *file_name, char const *func_name, int 
 } // namespace tb
 
 #define tb_src_loc() tb::src_loc(__FILE__, __func__, __LINE__)
-
-#endif

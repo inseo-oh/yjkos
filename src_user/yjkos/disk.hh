@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef USER_YJKOS_DISK_H__
-#define USER_YJKOS_DISK_H__
+#pragma once
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <stdint.h>
@@ -40,5 +39,3 @@ krnl::RESULT get_partition(char drive_letter, PARTITION **partition_out);
 } // namespace disk
 
 } // namespace u
-
-#endif

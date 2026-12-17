@@ -1,11 +1,10 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
+#pragma once
+
 #include "boot1.hh"
 #include <stdint.h>
-
-#ifndef YJKERNEL_BOOT1_SERIAL_H__
-#define YJKERNEL_BOOT1_SERIAL_H__
 
 enum {
     REG_DATA = 0, // When LCR.DLAB=0
@@ -153,5 +152,3 @@ static inline int serial_read_byte(SERIAL *self) {
     serial_wait_lsr_ready_to_recv(self);
     return serial_read_data(self);
 }
-
-#endif

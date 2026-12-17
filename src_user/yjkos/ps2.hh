@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef USER_YJKOS_PS2_H__
-#define USER_YJKOS_PS2_H__
+#pragma once
 #include <kernel/result.hh>
 #include <stdint.h>
 
@@ -34,5 +33,3 @@ void check_and_handle_irqs(void);
 } // namespace ps2
 
 } // namespace u
-
-#endif

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_ELFLOAD_HH__
-#define INCLUDE_KERNEL_ELFLOAD_HH__
+#pragma once
 #include <kernel/mem/vmm.hh>
 
 namespace krnl {
@@ -12,5 +11,3 @@ RESULT elfload(void **entrypoint_out, void const *program, long program_len, vmm
 #endif
 
 } // namespace krnl
-
-#endif

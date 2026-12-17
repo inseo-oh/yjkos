@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_CTORS_HH__
-#define YJKOS_TOOLBOX_CTORS_HH__
+#pragma once
 #include <stdint.h>
 
 namespace tb {
@@ -34,4 +33,3 @@ static inline void run_constructors(void) {
 }
 
 } // namespace tb
-#endif

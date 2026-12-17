@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_BASE_HH__
-#define YJKOS_TOOLBOX_BASE_HH__
+#pragma once
 #include <printf-4.2.1/printf.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -18,5 +17,3 @@
 #define tb_snprintf snprintf_
 #define tb_vsnprintf vsnprintf_
 #define tb_vprintf vprintf_
-
-#endif

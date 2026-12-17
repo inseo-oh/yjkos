@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#ifndef YJKOS_TOOLBOX_C_API_H__
-#define YJKOS_TOOLBOX_C_API_H__
+#pragma once
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -19,6 +18,4 @@ int tb_strcmp(char const *s1, char const *s2);
 int tb_strncmp(char const *s1, char const *s2, size_t n);
 #ifdef __cplusplus
 }
-#endif
-
 #endif

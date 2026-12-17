@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef USER_YJKOS_H__
-#define USER_YJKOS_H__
+#pragma once
 #include <kernel/result.hh>
 #include <stdint.h>
 
@@ -165,5 +164,3 @@ bool pull_event(KEY_EVENT *event_out);
 } // namespace kbd
 
 } // namespace u
-
-#endif

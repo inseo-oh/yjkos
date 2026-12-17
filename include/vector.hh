@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 
-#ifndef VECTOR_H__
-#define VECTOR_H__
+#pragma once
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -103,5 +102,3 @@ private:
 };
 
 } // namespace tb
-
-#endif

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_PHYS_HH__
-#define INCLUDE_KERNEL_PHYS_HH__
+#pragma once
 #include <stdint.h>
 
 namespace krnl {
@@ -27,5 +26,3 @@ struct PHYS_PTR {
 };
 
 } // namespace krnl
-
-#endif

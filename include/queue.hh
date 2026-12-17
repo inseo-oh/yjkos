@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 
-#ifndef QUEUE_H__
-#define QUEUE_H__
+#pragma once
 #include <kernel/result.hh>
 #include <stddef.h>
 #include <vector.hh>
@@ -43,5 +42,3 @@ private:
 };
 
 } // namespace tb
-
-#endif

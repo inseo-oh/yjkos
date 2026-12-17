@@ -4,8 +4,7 @@
  * See LICENSE for details.
  */
 
-#ifndef YJKERNEL_STRING_H__
-#define YJKERNEL_STRING_H__
+#pragma once
 
 #ifdef __cplusplus
 #include <toolbox/memory.hh>
@@ -28,6 +27,4 @@
 #define strlen tb_strlen
 #define strcmp tb_strcmp
 #define strncmp tb_strncmp
-#endif
-
 #endif

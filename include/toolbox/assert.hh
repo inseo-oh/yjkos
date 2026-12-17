@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_ASSERT_HH__
-#define YJKOS_TOOLBOX_ASSERT_HH__
+#pragma once
 #include <toolbox/base.hh>
 
 namespace tb {
@@ -17,5 +16,3 @@ void fail(char const *expr, char const *file, int line);
 } // namespace assert
 
 } // namespace tb
-
-#endif

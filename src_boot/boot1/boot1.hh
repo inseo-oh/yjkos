@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKERNEL_BOOT1_BOOT1_H__
-#define YJKERNEL_BOOT1_BOOT1_H__
+#pragma once
 
 #include <stddef.h>
 #include <stdint.h>
@@ -42,5 +41,3 @@ static inline uint32_t io_in32(PORT_ADDR port) {
 static inline void io_in16_rep(PORT_ADDR port, void *buf, size_t len) {
     __asm__ volatile("rep insw" ::"d"(port), "D"(buf), "c"(len));
 }
-
-#endif

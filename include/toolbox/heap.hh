@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKOS_TOOLBOX_HEAP_HH__
-#define YJKOS_TOOLBOX_HEAP_HH__
+#pragma once
 #include <toolbox/base.hh>
 #include <toolbox/list.hh>
 
@@ -37,5 +36,3 @@ void free(void *ptr);
 } // namespace heap
 
 } // namespace tb
-
-#endif

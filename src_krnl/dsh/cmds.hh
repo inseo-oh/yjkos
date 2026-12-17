@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
-#define YJKERNEL_KERNEL_DIAGSHELL_CMDS_HH__
+#pragma once
 #include <kernel/diagsh.hh>
 #include <kernel/result.hh>
 #include <stddef.h>
@@ -56,5 +55,3 @@ static inline krnl::RESULT keyword_param(COMPLETION_PROVIDER **completion_provid
 
 extern CMD dsh_reboot;
 extern CMD dsh_show;
-
-#endif

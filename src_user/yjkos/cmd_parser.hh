@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef USER_YJKOS_CMD_PARSER_H__
-#define USER_YJKOS_CMD_PARSER_H__
+#pragma once
 #include "command/cmds.hh"
 #include <kernel/result.hh>
 #include <stddef.h>
@@ -42,5 +41,3 @@ krnl::RESULT parse_args(ARG_LIST const &raw_args, u::cmd_parser::PARAM_LIST &par
 } // namespace cmd_parser
 
 } // namespace u
-
-#endif

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef YJKERNEL_KERNEL_HAL_H__
-#define YJKERNEL_KERNEL_HAL_H__
+#pragma once
 #include <kernel/mem/vmmflag.hh>
 #include <kernel/phys.hh>
 #include <kernel/result.hh>
@@ -118,5 +117,3 @@ void cpu_flush_tlb(void);
     if (crit_irq_saved_state__) { \
         krnl::hal::cpu_sti();     \
     }
-
-#endif

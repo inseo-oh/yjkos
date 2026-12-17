@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_TASKS_SCHED_HH__
-#define INCLUDE_KERNEL_TASKS_SCHED_HH__
+#pragma once
 #include <kernel/tasks/mutex.hh>
 #include <kernel/tasks/thread.hh>
 #include <toolbox/srcloc.hh>
@@ -20,4 +19,3 @@ void show(void);
 } // namespace sched
 
 } // namespace krnl
-#endif

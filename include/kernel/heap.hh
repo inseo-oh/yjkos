@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_HEAP_HH__
-#define INCLUDE_KERNEL_HEAP_HH__
+#pragma once
 #include <kernel/result.hh>
 
 namespace krnl {
@@ -13,5 +12,3 @@ void heap_show(void);
 #endif
 
 } // namespace krnl
-
-#endif

@@ -1,8 +1,7 @@
 // Copyright (c) 2026, Oh Inseo
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
-#ifndef INCLUDE_KERNEL_SYSCALL_HH__
-#define INCLUDE_KERNEL_SYSCALL_HH__
+#pragma once
 #include <stdint.h>
 
 namespace krnl {
@@ -40,5 +39,3 @@ void init(void);
 } // namespace syscall
 
 } // namespace krnl
-
-#endif

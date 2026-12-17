@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 
-#ifndef YJKERNEL_NEW_H__
-#define YJKERNEL_NEW_H__
+#pragma once
 #include <stddef.h>
 
 struct NOTHROW_T {};
@@ -21,5 +20,3 @@ inline void *operator new(size_t size, void *storage) throw() {
     return storage;
 }
 inline void operator delete(void *, void *) throw() {}
-
-#endif
