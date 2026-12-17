@@ -126,5 +126,5 @@ hal_i386_stack_bottom_trap:
 hal_i386_stack_bottom_trapend:
 
 stackbottom:
-.skip 8192
+.skip 2560
 stacktop:
