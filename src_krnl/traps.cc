@@ -9,32 +9,30 @@
 #include <stdint.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
-#include <vector.hh>
 
 struct TRAP_ENTRY {
-    tb::VECTOR<krnl::TRAP_CALLBACK *> callbacks;
+    krnl::TRAP_CALLBACK *callback;
 
     krnl::RESULT register_handler(krnl::TRAP_CALLBACK *callback) {
-        return this->callbacks.push(&callback);
+        if (this->callback != NULL || callback == NULL) {
+            return krnl::RESULT_ERR_INVALID_ARG;
+        }
+        this->callback = callback;
+        return krnl::RESULT_OK;
     }
 
     void dispatch(int trap_num, krnl::hal::TRAP_FRAME *frame) const {
-        for (long i = 0; i < this->callbacks.len(); i++) {
-            krnl::TRAP_CALLBACK *callback = this->callbacks[i];
-            if (callback != NULL) {
-                callback(trap_num, frame);
-            }
+        if (this->callback != NULL) {
+            this->callback(trap_num, frame);
         }
     }
 
     void show(int trap_num) const {
-        if (this->callbacks.len() == 0) {
+        if (this->callback == NULL) {
             return;
         }
         tb_printf("+ Trap %d\n", trap_num);
-        for (long i = 0; i < this->callbacks.len(); i++) {
-            tb_printf("|-+ Callback %08lx]\n", (unsigned long)this->callbacks[i]);
-        }
+        tb_printf("|-+ Callback %08lx]\n", (unsigned long)this->callback);
     }
 };
 
