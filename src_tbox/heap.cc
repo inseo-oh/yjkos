@@ -195,8 +195,8 @@ void tb::HEAP::free(void *ptr) {
     }
     check_heap_overflow(this);
     ALLOC_HEADER *alloc = alloc_header_of(ptr);
-    this->alloc_list.remove(alloc->list_node_header);
     tb_assert(alloc != NULL);
+    this->alloc_list.remove(alloc->list_node_header);
     tb_assert(alloc->pool);
     uintptr_t pool_start_addr = (uintptr_t)alloc->pool->block_pool;
     uintptr_t pool_end_addr = pool_start_addr + (alloc->pool->block_count * this->block_size);
