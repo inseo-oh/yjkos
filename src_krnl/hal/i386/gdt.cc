@@ -162,10 +162,9 @@ extern "C" const uint16_t krnl::hal::hal_i386_gdt_user_ds = user_ds;
 
 static TSS s_tss;
 static GDT s_gdt;
-__attribute__((aligned(16))) static uint8_t s_esp0_initial_stack[HAL_I386_ESP0_STACK_SIZE];
 
 void krnl::hal::i386_gdt_init(void) {
-    init_tss(&s_tss, &s_esp0_initial_stack[sizeof(s_esp0_initial_stack)]);
+    init_tss(&s_tss, NULL);
     init_gdt(&s_gdt, &s_tss);
 }
 void krnl::hal::i386_gdt_load(void) {
