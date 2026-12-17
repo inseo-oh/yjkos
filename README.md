@@ -30,29 +30,28 @@ Note that OS may or may not boot on 486 or later. If it doesn't, check if cache 
 
 ### Dependencies
 
-- GNU Make(gmake) and Python3.
-- Whatever needed to build GCC and Binutils (See [OSDev Wiki's GCC Cross Compiler](https://wiki.osdev.org/GCC_Cross-Compiler) article if you need help).
+- CMake 3.27 or later and GNU Make (`gmake`).
+- `mtools` for creating disk images (`mformat`, `mcopy`, and `mpartition`).
+- QEMU (`qemu-system-i386`) to run the OS.
+- Whatever needed to build GCC, Binutils, and GDB. See [OSDev Wiki's GCC Cross Compiler](https://wiki.osdev.org/GCC_Cross-Compiler) article if you need help).
 
 ### Building
 
-Run
-
 ```
-> gmake
+> ./build.sh
 ```
 
-You can add `-j[number of jobs]` to arguments to speed up build process, depending on how much processor and memory you have.
-Also note that this will also build cross compiler, and it will respect the `-j` option you passed. Cross compiler build can take anywhere from less than 5 minutes to multiple hours depending on host system, so it's _highly recommeded_ to use `-j`, especially for initial build.
+The default build creates the bootable floppy image at `build/YJKOS_i386.img`. To create the hard disk image separately, run `cmake --build build --target harddisk`.
 
-See `docs/crosscc.md` for more advanced info.
+This also builds cross-toolchain if necessary. For more information about the cross-toolchain, see `docs/crosscc.md`.
 
-**NOTE:** You will have to do full rebuild if you change compiler flags, by running `gmake clean` first.
+**NOTE:** You will have to do full rebuild if you change compiler flags, by removing the build directory and configuring again.
 
 To run the OS under QEMU:
 
 ```
-> gmake run
+> cmake --build build --target run
 ```
 
-- This will also build the OS before running, which includes relinking the kernel at very minimum that can take some time. You can run `support/tools/run.py` directly if you want to avoid rebuilding the OS.
+- This builds the OS and disk images before starting QEMU.
 - For 86Box config that this was tested on, see `docs/86box.md`
