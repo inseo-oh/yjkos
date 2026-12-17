@@ -6,7 +6,6 @@
 #include <stdint.h>
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
-#include <toolbox/bitmap.hh>
 #include <toolbox/memory.hh>
 #include <toolbox/util.hh>
 
@@ -40,7 +39,6 @@ struct TSS {
     uint16_t ldtr, _reserved10;
     uint16_t _reserved11, iopb;
     uint16_t ssp;
-    tb::BITMAP_WORD io_bitmap[(65536 + tb::bits_per_word - 1) / tb::bits_per_word];
 };
 
 static void init_tss(TSS *tss, void *esp0) {
