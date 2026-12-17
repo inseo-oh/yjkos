@@ -12,9 +12,6 @@
 #define PAGING_FLAGS   (HAL_I386_MMU_COMMON_FLAG_P | HAL_I386_MMU_COMMON_FLAG_RW)
 
 hal_i386_kernelentry:
-    /* Setup initial bootstrap stack */
-    mov $earlystacktop, %esp
-
     /* Fill page table */
     /* -> Lower 2M directory contains code that we are running right now, so it must be 1:1 mapped */
     mov $0x00000000, %esi
@@ -92,11 +89,6 @@ hal_i386_kernelentry:
 
 /******************************************************************************/
 .section .bss.init
-.align 16
-
-earlystackbottom:
-.skip 4096
-earlystacktop:
 
 .align 4096
 pagedir:
