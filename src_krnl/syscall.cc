@@ -21,7 +21,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/base.hh>
-#include <toolbox/memory.hh>
+#include <toolbox/util.hh>
 
 static bool is_valid_vmm_alloc_args(uint32_t size, krnl::PHYS_PTR phys_base, uint32_t flags) {
     uint32_t valid_flags = krnl::VMM_MAP_FLAG_WRITE | krnl::VMM_MAP_FLAG_USER;
@@ -266,21 +266,77 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::RESULT res;
         krnl::PROCESS *user_proc = NULL;
         krnl::THREAD *user_thrd = NULL;
+        krnl::vmm::ADDRSPACE *kernel_addrspace = NULL;
+        krnl::vmm::OBJ **prog_alias_pages = NULL;
+        void *prog_alias_base = NULL;
         void *entrypoint = NULL;
+        void *prog = NULL;
         long prog_len = input.args[1];
-        uint8_t *prog = new (NOTHROW) uint8_t[prog_len];
-        if (prog == NULL) {
+        long prog_page_count = 0;
+        uintptr_t prog_addr = input.args[0];
+        uintptr_t kernel_space_base = (uintptr_t)krnl::hal::mmu_kernel_space_base();
+        uintptr_t prog_offset = 0;
+        if (prog_len <= 0 || prog_addr >= kernel_space_base || (uintptr_t)prog_len > kernel_space_base - prog_addr) {
+            res = krnl::RESULT_ERR_ILLEGAL_PTR;
+            goto out;
+        }
+        prog_offset = prog_addr % krnl::hal::mmu_page_size;
+        if ((uintptr_t)prog_len > (uintptr_t)LONG_MAX - prog_offset - (krnl::hal::mmu_page_size - 1)) {
+            res = krnl::RESULT_ERR_INVALID_ARG;
+            goto out;
+        }
+        prog_page_count = (prog_offset + prog_len + krnl::hal::mmu_page_size - 1) / krnl::hal::mmu_page_size;
+        prog_alias_pages = new (NOTHROW) krnl::vmm::OBJ *[prog_page_count];
+        if (prog_alias_pages == NULL) {
             res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
             goto out;
         }
-        tb::memory::copy(prog, (void const *)input.args[0], prog_len);
+        for (long i = 0; i < prog_page_count; i++) {
+            prog_alias_pages[i] = NULL;
+        }
+        kernel_addrspace = krnl::vmm::kernel_addrspace();
+        // We can't do single map_unaligned(), because the physical range may not be contiguous.
+        {
+            enter_critical_section();
+            long mapped_len = 0;
+            for (long i = 0; i < prog_page_count; i++) {
+                krnl::PHYS_PTR phys_page(0);
+                void *src = (void *)(prog_addr + mapped_len);
+                res = krnl::hal::mmu_check_access_and_translate(&phys_page, src, krnl::VMM_MAP_FLAG_USER);
+                if (res != krnl::RESULT_OK) {
+                    res = krnl::RESULT_ERR_ILLEGAL_PTR;
+                    break;
+                }
+                long map_len = krnl::hal::mmu_page_size - (phys_page.phys_addr % krnl::hal::mmu_page_size);
+                if (map_len > prog_len - mapped_len) {
+                    map_len = prog_len - mapped_len;
+                }
+                void *mapped = kernel_addrspace->map_unaligned(&prog_alias_pages[i], phys_page, map_len, krnl::VMM_MAP_FLAG_NONE);
+                if (mapped == NULL) {
+                    res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
+                    break;
+                }
+                if (i == 0) {
+                    prog_alias_base = mapped;
+                } else if ((uintptr_t)mapped != (uintptr_t)prog_alias_base + mapped_len) {
+                    prog_alias_pages[i]->release();
+                    prog_alias_pages[i] = NULL;
+                    res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
+                    break;
+                }
+                mapped_len += map_len;
+            }
+            leave_critical_section();
+        }
+        if (res != krnl::RESULT_OK) {
+            goto out;
+        }
         res = krnl::PROCESS::create(&user_proc, true);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
+        prog = prog_alias_base;
         res = krnl::elfload(&entrypoint, prog, prog_len, user_proc->addrspace);
-        delete[] prog;
-        prog = NULL;
         if (res != krnl::RESULT_OK) {
             goto out;
         }
@@ -291,7 +347,14 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
         krnl::sched::enqueue_thread(user_thrd);
         res = krnl::RESULT_OK;
     out:
-        delete[] prog;
+        if (prog_alias_pages != NULL) {
+            for (long i = 0; i < prog_page_count; i++) {
+                if (prog_alias_pages[i] != NULL) {
+                    prog_alias_pages[i]->release();
+                }
+            }
+        }
+        delete[] prog_alias_pages;
         if (user_proc != NULL) {
             user_proc->release_ref();
         }
