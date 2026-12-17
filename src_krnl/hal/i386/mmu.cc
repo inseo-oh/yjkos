@@ -410,6 +410,14 @@ void krnl::hal::mmu_snapshot_current_to_addrspace(krnl::hal::ADDRSPACE &self) {
     (void)self;
 }
 void krnl::hal::mmu_load_from_addrspace(krnl::hal::ADDRSPACE const &self) {
+    // Load kernel PDEs into current address space, to keep them in sync.
+    for (int pde_idx = HAL_I386_MMU_KERNEL_PDE_START; pde_idx < HAL_I386_MMU_SCRATCH_PDE; pde_idx++) {
+        uint32_t pde = read_pde(pde_idx);
+        if (pde & HAL_I386_MMU_PDE_FLAG_P) {
+            krnl::PHYS_PTR pde_addr(self.pd_alloc.phys_base.phys_addr + pde_idx * sizeof(uint32_t));
+            pde_addr.write32(pde);
+        }
+    }
     krnl::hal::i386_cpu_load_cr3(self.pd_alloc.phys_base.phys_addr);
     s_active_addrspace = &self;
 }
