@@ -117,14 +117,14 @@ static uint8_t read_status(ATA_CHANNEL *self) {
 static void bus_printf(ATA_CHANNEL *self, char const *fmt, ...) {
     va_list ap;
 
-    tb_printf("atabus(%x): ", self->io_iobase);
+    tb_printf("ATA(%X): ", self->io_iobase);
     va_start(ap, fmt);
     tb_vprintf(fmt, ap);
     va_end(ap);
 }
 
 static void drive_vprintf(ATA_CHANNEL *self, int drive, char const *fmt, va_list ap) {
-    tb_printf("atabus(%x)disk(%d): ", self->io_iobase, drive);
+    tb_printf("ATA(%X)Disk(%d): ", self->io_iobase, drive);
     tb_vprintf(fmt, ap);
 }
 static void drive_printf(ATA_CHANNEL *self, int drive, char const *fmt, ...) {
@@ -249,7 +249,6 @@ static krnl::RESULT init_ctrl(uint16_t io_base, uint16_t ctrl_base, uint8_t irq,
         }
         io_delay();
     }
-    bus_printf(channel, "probing the bus\n");
     for (int8_t drive = 0; drive < 2; drive++) {
         select_drive(channel, drive);
         ATA_DISK *disk = new (NOTHROW) ATA_DISK;
@@ -263,13 +262,13 @@ static krnl::RESULT init_ctrl(uint16_t io_base, uint16_t ctrl_base, uint8_t irq,
         disk->supports_flush_cache = false;
         krnl::RESULT res = register_disk(disk);
         if (res != krnl::RESULT_OK) {
-            drive_printf(channel, drive, "failed to initialize disk (error %x: %s)\n", (unsigned)res, krnl::strerror(res));
+            if (res != krnl::RESULT_ERR_IO) {
+                drive_printf(channel, drive, "failed to initialize disk (Error %lx: %s)\n", (unsigned)res, krnl::strerror(res));
+            }
             delete disk;
             continue;
         }
-        drive_printf(channel, drive, "disk registered\n");
     }
-    bus_printf(channel, "bus probing complete\n");
     goto out;
 fail:
     delete channel;
@@ -681,9 +680,8 @@ static krnl::RESULT register_disk(ATA_DISK *disk) {
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    drive_printf(disk->channel, disk->drive_id, "   model: %s\n", result.model_num);
-    drive_printf(disk->channel, disk->drive_id, "firmware: %s\n", result.firmware);
-    drive_printf(disk->channel, disk->drive_id, "  serial: %s\n", result.serial);
+    drive_printf(disk->channel, disk->drive_id, "Found disk: [%s]\n", result.model_num);
+    drive_printf(disk->channel, disk->drive_id, "            FW [%s]    SN [%s]\n", result.firmware, result.serial);
     goto out;
 fail:
 out:

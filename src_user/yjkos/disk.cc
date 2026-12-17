@@ -166,15 +166,6 @@ static bool parse_mbr(u::disk::DISK *disk, uint8_t const *first_block, size_t bl
     mbr_entry_at(&mbrentries[1], &first_block[0x1ce]);
     mbr_entry_at(&mbrentries[2], &first_block[0x1de]);
     mbr_entry_at(&mbrentries[3], &first_block[0x1ee]);
-    disk->printf("---------- master boot record ----------\n");
-    disk->printf("    flags  type  start     approx. size\n");
-    for (size_t i = 0; i < sizeof(mbrentries) / sizeof(*mbrentries); i++) {
-        if (mbrentries[i].partition_type == 0x00) {
-            continue;
-        }
-        disk->printf("[%u] %02x     %02x    %08x  %u MiB\n", i, mbrentries[i].flags, mbrentries[i].partition_type, mbrentries[i].start_lba, tb::size_to_blocks(mbrentries[i].sector_count, (1024 * 1024 / MBR_BLOCK_SIZE)));
-    }
-    disk->printf("----------------------------------------\n");
     for (size_t i = 0; i < sizeof(mbrentries) / sizeof(*mbrentries); i++) {
         if (mbrentries[i].partition_type == 0x00) {
             continue;
@@ -209,9 +200,7 @@ void u::disk::discover_partitions(void) {
         } while (0);
 
         // Try to read MBR from it =============================================
-        if ((first_block != NULL) && parse_mbr(disk, first_block, disk->block_size)) {
-            disk->printf("MBR loaded\n");
-        } else {
+        if ((first_block != NULL) && !parse_mbr(disk, first_block, disk->block_size)) {
             disk->printf("no known partition table found.\n");
         }
         delete[] first_block;

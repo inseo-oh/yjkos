@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // See LICENSE for details.
 #include "kbd.hh"
+#include "msg.hh"
 #include "new.hh"
 #include "ps2.hh"
 #include <kernel/result.hh>
@@ -11,6 +12,8 @@
 #include <toolbox/assert.hh>
 #include <toolbox/base.hh>
 #include <vector.hh>
+
+static u::MSG msg("kbd");
 
 enum KBD_INPUT_STATE {
     KBD_INPUT_STATE_DEFAULT,
@@ -80,7 +83,7 @@ static void cmd_finished(u::kbd::KBD_STATE *kbd_state, KBD_CMD_STATE final_state
         if (res == krnl::RESULT_OK) {
             return;
         }
-        tb_printf("failed to send command %#x from queue\n", cmd->cmd_byte);
+        msg("failed to send command %#x from queue", cmd->cmd_byte);
         final_state = KBD_CMD_STATE_FAILED;
     }
 }
@@ -219,28 +222,28 @@ static void report_bad_scancode(u::kbd::KBD_STATE *kbd_state) {
     // TODO: Find better ways to print than below mess
     switch (kbd_state->next_scancode_byte_idx) {
     case 1:
-        tb_printf("%s %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0]);
+        msg("%s %#x", MSG_HEADER, kbd_state->scancode_bytes[0]);
         break;
     case 2:
-        tb_printf("%s %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1]);
+        msg("%s %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1]);
         break;
     case 3:
-        tb_printf("%s %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2]);
+        msg("%s %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2]);
         break;
     case 4:
-        tb_printf("%s %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3]);
+        msg("%s %#x %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3]);
         break;
     case 5:
-        tb_printf("%s %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4]);
+        msg("%s %#x %#x %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4]);
         break;
     case 6:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5]);
+        msg("%s %#x %#x %#x %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5]);
         break;
     case 7:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6]);
+        msg("%s %#x %#x %#x %#x %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6]);
         break;
     case 8:
-        tb_printf("%s %#x %#x %#x %#x %#x %#x %#x %#x\n", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6], kbd_state->scancode_bytes[7]);
+        msg("%s %#x %#x %#x %#x %#x %#x %#x %#x", MSG_HEADER, kbd_state->scancode_bytes[0], kbd_state->scancode_bytes[1], kbd_state->scancode_bytes[2], kbd_state->scancode_bytes[3], kbd_state->scancode_bytes[4], kbd_state->scancode_bytes[5], kbd_state->scancode_bytes[6], kbd_state->scancode_bytes[7]);
         break;
     default:
         tb_assert(false);
@@ -305,11 +308,11 @@ static void check_pause_release(u::kbd::KBD_STATE *kbd_state) {
 static void ack_received(u::kbd::KBD_STATE *kbd_state) {
     KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
-        tb_printf("received ACK, but there are no commands\n");
+        msg("received ACK, but there are no commands");
         return;
     }
     if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
-        tb_printf("received ACK on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
+        msg("received ACK on command %#x with incorrect state(expected %d, got %d)", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
         if (cmd->expects_resp_data) {
             kbd_state->input_state = KBD_INPUT_STATE_WAITING_RESP_DATA;
@@ -322,22 +325,22 @@ static void ack_received(u::kbd::KBD_STATE *kbd_state) {
 static void resend_received(u::kbd::KBD_STATE *kbd_state) {
     KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
-        tb_printf("received RESEND, but there are no commands\n");
+        msg("received RESEND, but there are no commands");
         return;
     }
     if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
-        tb_printf("received RESEND on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
+        msg("received RESEND on command %#x with incorrect state(expected %d, got %d)", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
         if ((0 < cmd->resend_count) && !cmd->no_retry) {
-            tb_printf("received RESEND for command %#x (remaining retries: %d)\n", cmd->cmd_byte, cmd->resend_count);
+            msg("received RESEND for command %#x (remaining retries: %d)", cmd->cmd_byte, cmd->resend_count);
             cmd->resend_count--;
             krnl::RESULT res = kbd_state->port->send_byte(cmd->cmd_byte);
             if (res != krnl::RESULT_OK) {
-                tb_printf("failed to resend command %#x\n", cmd->cmd_byte);
+                msg("failed to resend command %#x", cmd->cmd_byte);
                 cmd->state = KBD_CMD_STATE_FAILED;
             }
         } else {
-            tb_printf("command %#x failed\n", cmd->cmd_byte);
+            msg("command %#x failed", cmd->cmd_byte);
             cmd_finished(kbd_state, KBD_CMD_STATE_FAILED);
         }
     }
@@ -346,13 +349,13 @@ static void resend_received(u::kbd::KBD_STATE *kbd_state) {
 static void echo_received(u::kbd::KBD_STATE *kbd_state) {
     KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
-        tb_printf("received ECHO, but there are no commands\n");
+        msg("received ECHO, but there are no commands");
         return;
     }
     if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
-        tb_printf("received ECHO on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
+        msg("received ECHO on command %#x with incorrect state(expected %d, got %d)", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else if (cmd->cmd_byte != CMD_ECHO) {
-        tb_printf("received ECHO on command %#x which isn't ECHO\n", cmd->cmd_byte);
+        msg("received ECHO on command %#x which isn't ECHO", cmd->cmd_byte);
     } else {
         cmd_finished(kbd_state, KBD_CMD_STATE_SUCCESS);
     }
@@ -361,11 +364,11 @@ static void echo_received(u::kbd::KBD_STATE *kbd_state) {
 static void resp_byte_received(u::kbd::KBD_STATE *kbd_state, uint8_t byte) {
     KBD_CMD *cmd = kbd_state->cmd_queue[kbd_state->cmd_queue.len() - 1];
     if (cmd == NULL) {
-        tb_printf("received response data, but there are no commands\n");
+        msg("received response data, but there are no commands");
         return;
     }
     if (cmd->state != KBD_CMD_STATE_WAITING_RESP) {
-        tb_printf("received response data on command %#x with incorrect state(expected %d, got %d)\n", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
+        msg("received response data on command %#x with incorrect state(expected %d, got %d)", cmd->cmd_byte, KBD_CMD_STATE_WAITING_RESP, cmd->state);
     } else {
         cmd->resp_data = byte;
         cmd_finished(kbd_state, KBD_CMD_STATE_SUCCESS);
@@ -647,14 +650,14 @@ krnl::RESULT u::kbd::register_kbd(u::ps2::PORT &port) {
     }
     is_registered = true;
 
-    tb_printf("kbd: testing echo\n");
     res = echo(kbd_state, false);
     if (res != krnl::RESULT_OK) {
+        msg("ECHO test failed");
         goto fail;
     }
-    tb_printf("kbd: resetting leds\n");
     res = set_led_state(kbd_state, 0, false);
     if (res != krnl::RESULT_OK) {
+        msg("Could not reset LEDs");
         goto fail;
     }
 
@@ -662,29 +665,28 @@ krnl::RESULT u::kbd::register_kbd(u::ps2::PORT &port) {
         scancodes_supported[set - 1] = false;
         krnl::RESULT res = set_scancode_set(kbd_state, set, false);
         if (res != krnl::RESULT_OK) {
-            tb_printf("kbd: scancode set %u test failed: set command error\n", set);
+            msg("set_scancode_set(%u) failed (Error %08lx: %s)", set, res, krnl::strerror(res));
             continue;
         }
         uint8_t current_set;
         res = get_scancode_set(&current_set, kbd_state);
         if (res != krnl::RESULT_OK) {
-            tb_printf("kbd: scancode set %u test failed: get command error\n", set);
+            msg("get_scancode_set(%u) failed (Error %08lx: %s)", set, res, krnl::strerror(res));
             continue;
         }
         if (current_set != set) {
-            tb_printf("kbd: scancode set %u test failed: got scancode set %u\n", set, current_set);
+            msg("Set scancode set %u, but got scancode set %u", set, current_set);
         } else {
             scancodes_supported[set - 1] = true;
         }
     }
     if (!scancodes_supported[1]) {
-        tb_printf("kbd: WARNING: scancode set 2 does not seem to be supported.\n");
+        msg("WARNING: scancode set 2 does not seem to be supported.");
     }
-    tb_printf("kbd: configuring scancode set\n");
     {
         krnl::RESULT res = set_scancode_set(kbd_state, 2, false);
         if (res != krnl::RESULT_OK) {
-            tb_printf("kbd: WARNING: couldn't set scancode set to 2.\n");
+            msg("Could not set scancode set to 2 (Error %08lx: %s)", res, krnl::strerror(res));
         }
     }
     // We can't undo kbd_register as of writing this code, so no further errors are allowed.
@@ -786,15 +788,15 @@ struct KEYMAP_ENTRY {
 
 // KEY_CHAR_WITH_CAPSLOCK implies KEY_CHAR_WITH_SHIFT as well.
 #define KEY_NOCHAR() \
-    { u::kbd::KEY_INVALID, 0, 0, 0 }
+    {u::kbd::KEY_INVALID, 0, 0, 0}
 #define KEY_CHAR(_ch) \
-    { u::kbd::KEY_INVALID, (_ch), (_ch), 0 }
+    {u::kbd::KEY_INVALID, (_ch), (_ch), 0}
 #define KEY_CHAR_WITH_SHIFT(_ch, _shifted_ch) \
-    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT }
+    {u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT}
 #define KEY_CHAR_WITH_CAPSLOCK(_ch, _shifted_ch) \
-    { u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK }
+    {u::kbd::KEY_INVALID, (_ch), (_shifted_ch), KEYMAP_FLAG_SHIFT | KEYMAP_FLAG_CAPSLOCK}
 #define KEY_CHAR_WITH_NUMLOCK(_key_when_numlock_off, _ch) \
-    { (_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK }
+    {(_key_when_numlock_off), (_ch), (_ch), KEYMAP_FLAG_NUMLOCK}
 
 static KEYMAP_ENTRY const KEYMAP[u::kbd::KEY_COUNT] = {
     KEY_NOCHAR(),                                      // KEY_INVALID
@@ -927,7 +929,7 @@ static void update_leds(void) {
     for (long i = 0; i < s_kbds.len(); i++) {
         krnl::RESULT res = set_led_state(s_kbds[i], led_state, true);
         if (res != krnl::RESULT_OK) {
-            tb_printf("kbd: failed to update LEDs for keyboard %ld (error %#x)\n", i, res);
+            msg("kbd: failed to update LEDs for keyboard %ld (Error %x: %s)", i, res, krnl::strerror(res));
         }
     }
 }

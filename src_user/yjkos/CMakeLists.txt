@@ -18,6 +18,7 @@ add_executable(yjkos
     stkguard.cc
     system.cc
     term.cc
+    msg.cc
     ${YJKOS_TBOX_SOURCES}
 )
 

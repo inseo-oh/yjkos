@@ -30,30 +30,21 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
     tb::run_constructors();
     s_serial.init(SERIAL_BAUD_RATE);
     tb_printf("\033[?7h"); // Enable line-wrapping (Either QEMU or GRUB seems to disable this)
-    msg("Initializing MMU...");
     krnl::hal::i386_mmu_init();
-    msg("Initializing GDT...");
     krnl::hal::i386_gdt_init();
-    msg("Initializing IDT...");
     krnl::hal::i386_idt_init();
-    msg("Load GDT to CPU...");
     krnl::hal::i386_gdt_load();
-    msg("Reload segment selectors...");
     krnl::hal::i386_gdt_reload_selectors();
-    msg("Load IDT to CPU...");
     krnl::hal::i386_idt_load();
-    msg("Initialize traps...");
     krnl::hal::i386_trap_init();
-    msg("Add physical memory...");
     uintptr_t conventional_mem_end = conventional_mem_size & ~((uintptr_t)krnl::hal::mmu_page_size - 1);
     uintptr_t free_phys_start = (uintptr_t)krnl::hal::kernel_phys_end;
     if (conventional_mem_end > free_phys_start) {
         long page_count = (conventional_mem_end - free_phys_start) / krnl::hal::mmu_page_size;
-        msg("> Registering conventional memory: [%08lX, %08lX) (%ld pages)...",
-            (unsigned long)free_phys_start, (unsigned long)conventional_mem_end, page_count);
+        msg("%ldK conventional memory - [%08lX, %08lX)...", (page_count * 4096) / 1024, (unsigned long)free_phys_start, (unsigned long)conventional_mem_end);
         krnl::RESULT res = krnl::pmm::register_phys_range(krnl::PHYS_PTR(free_phys_start), page_count);
         if (res != krnl::RESULT_OK) {
-            msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
+            msg("> Failed to register (Error %x: %s)", res, krnl::strerror(res));
         }
     }
 
@@ -64,20 +55,16 @@ extern "C" __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_si
     }
     if (high_mem_end > free_phys_start) {
         long page_count = (high_mem_end - free_phys_start) / krnl::hal::mmu_page_size;
-        msg("> Registering extended memory: [%08lX, %08lX) (%ld pages)...",
-            (unsigned long)free_phys_start, (unsigned long)high_mem_end, page_count);
+        msg("%ldK extended memory - [%08lX, %08lX)...", (page_count * 4096) / 1024, (unsigned long)free_phys_start, (unsigned long)conventional_mem_end);
         krnl::RESULT res = krnl::pmm::register_phys_range(krnl::PHYS_PTR(free_phys_start), page_count);
         if (res != krnl::RESULT_OK) {
-            msg(">> Failed to register (error %x: %s)", res, krnl::strerror(res));
+            msg("> Failed to register (Error %x: %s)", res, krnl::strerror(res));
         }
     }
-    msg("Initializing PIC...");
     krnl::hal::i386_pic_init();
-    msg("Initializing PIT...");
     krnl::hal::i386_pit_init();
-    msg("Enabling IRQ...");
     krnl::hal::cpu_sti();
-    msg("Entering kernel main...");
+    msg("HAL Initialization complete. Starting kernel...");
     krnl::kmain();
 }
 

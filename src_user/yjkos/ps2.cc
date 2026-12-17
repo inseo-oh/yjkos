@@ -3,6 +3,7 @@
 // See LICENSE for details.
 #include "ps2.hh"
 #include "kbd.hh"
+#include "msg.hh"
 #include <kernel/result.hh>
 #include <new.hh>
 #include <stddef.h>
@@ -11,6 +12,8 @@
 #include <toolbox/base.hh>
 #include <user/syscall.hh>
 #include <vector.hh>
+
+static u::MSG msg("ps2");
 
 enum {
     PS2_TIMEOUT_MS = 200,
@@ -90,7 +93,7 @@ static krnl::RESULT wait_for_recv(void) {
         break;
     }
     if (timeout) {
-        tb_printf("ps2: receive wait timeout\n");
+        msg("Receive wait timeout");
         return krnl::RESULT_ERR_IO;
     }
     return krnl::RESULT_OK;
@@ -106,7 +109,7 @@ static krnl::RESULT wait_for_send(void) {
         }
     }
     if (timeout) {
-        tb_printf("ps2: send wait timeout\n");
+        msg("Send wait timeout");
         return krnl::RESULT_ERR_IO;
     }
     return krnl::RESULT_OK;
@@ -181,7 +184,7 @@ static krnl::RESULT discovered_port(size_t port_idx) {
         }
         krnl::RESULT disable_port_result = send_to_ctrl(disable_cmd);
         if (disable_port_result != krnl::RESULT_OK) {
-            tb_printf("%s: port couldn't be disabled(error %08x)\n", __PRETTY_FUNCTION__, res);
+            msg("Port %d couldn't be disabled(Error %x: %s)", port_idx, res, krnl::strerror(res));
         }
         goto out;
     }
@@ -302,7 +305,7 @@ static krnl::RESULT ctrl_self_test(void) {
         return res;
     }
     if (resp != 0x55) {
-        tb_printf("ps2: controller self test failed(response: %#x)\n", resp);
+        msg("Controller self test failed(response: %#x)", resp);
         res = krnl::RESULT_ERR_IO;
         return res;
     }
@@ -333,7 +336,7 @@ static krnl::RESULT port_self_test(int port) {
         return res;
     }
     if (resp != 0x00) {
-        tb_printf("ps2: port %d self test failed(response: %#x)\n", port, resp);
+        msg("Port %d self test failed(response: %#x)", port, resp);
         return krnl::RESULT_ERR_IO;
     }
     return krnl::RESULT_OK;
@@ -378,17 +381,16 @@ static void init_ctrl(void) {
     port_count = 2;
     res = init_port1_config();
     if (res != krnl::RESULT_OK) {
-        tb_printf("ps2: failed to configure second port(error %08x)\n", res);
+        msg("failed to configure second port(Error %x: %s)", res, krnl::strerror(res));
         port_count = 1;
     }
-    tb_printf("ps2: detected as %d-port controller\n", port_count);
 
     // Test each port ==========================================================
     any_ok = false;
     for (int i = 0; i < port_count; i++) {
         res = port_self_test(i);
         if (res != krnl::RESULT_OK) {
-            tb_printf("ps2: port %d self test failed(error %08x)\n", i, res);
+            msg("port %d self test failed(Error %x: %s)", i, res, krnl::strerror(res));
             port_ok[i] = false;
             continue;
         }
@@ -422,12 +424,12 @@ static void init_ctrl(void) {
         }
         res = discovered_port(i);
         if (res != krnl::RESULT_OK) {
-            tb_printf("ps2: failed to register port %d\n", i);
+            tb_printf("failed to register port %d(Error %x: %s)", i, res, krnl::strerror(res));
         }
     }
     return;
 fail:
-    tb_printf("ps2: error %08x occured. aborting controller initialization\n", res);
+    tb_printf("Error %x: %s - aborting controller initialization", res, krnl::strerror(res));
 }
 
 //==========================================================================*===
@@ -471,10 +473,10 @@ static krnl::RESULT send_and_wait_ack(u::ps2::PORT &port, uint8_t cmd) {
             if (retry_count == 2) {
                 return krnl::RESULT_ERR_IO;
             }
-            tb_printf("%s: command %#x - got RESEND. Trying again(Try %d/3)...\n", __PRETTY_FUNCTION__, cmd, retry_count + 1);
+            msg("command %#x - got RESEND. Trying again(Try %d/3)...", cmd, retry_count + 1);
             continue;
         } else if (byte != u::ps2::RESP_ACK) {
-            tb_printf("%s: command %#x - expected ACK(0xfa), got %#x\n", __PRETTY_FUNCTION__, cmd, byte);
+            tb_printf("command %#x - expected ACK(0xfa), got %#x", cmd, byte);
             return krnl::RESULT_ERR_IO;
         }
         break;
@@ -516,13 +518,13 @@ static krnl::RESULT identify_device(PS2_DEVICE_TYPE *device_type_out, u::ps2::PO
             type = DEVICE_TYPE_MOUSE;
             break;
         default:
-            tb_printf("%s: unknown device ID %#x - assuming it's keyboard\n", __PRETTY_FUNCTION__, device_id_bytes[0]);
+            msg("Unknown device ID %#x - assuming it's keyboard", device_id_bytes[0]);
         }
         break;
     default:
         tb_assert(device_id_len == 2);
         if (device_id_bytes[0] != 0xab) {
-            tb_printf("%s: unknown device ID %#x %#x - assuming it's keyboard\n", __PRETTY_FUNCTION__, device_id_bytes[0], device_id_bytes[1]);
+            msg("Unknown device ID %#x %#x - assuming it's keyboard", device_id_bytes[0], device_id_bytes[1]);
         }
         break;
     }
@@ -531,7 +533,7 @@ static krnl::RESULT identify_device(PS2_DEVICE_TYPE *device_type_out, u::ps2::PO
 out: {
     krnl::RESULT enable_scanning_result = send_and_wait_ack(port, PS2_CMD_ENABLE_SCANNING);
     if (enable_scanning_result != krnl::RESULT_OK) {
-        tb_printf("%s: scanning couldn't be enabled(error %08x)\n", __PRETTY_FUNCTION__, enable_scanning_result);
+        msg("%s: scanning couldn't be enabled(Error %x: %s)", enable_scanning_result, krnl::strerror(enable_scanning_result));
     }
 }
     return res;
@@ -572,7 +574,7 @@ static krnl::RESULT reset_device(u::ps2::PORT &port) {
         bad_resp = true;
     }
     if (bad_resp) {
-        tb_printf("%s: device did not respond to reset command properly\n", __PRETTY_FUNCTION__);
+        msg("Device did not respond to reset command properly");
         goto fail_io;
     }
     res = krnl::RESULT_OK;
@@ -606,7 +608,7 @@ static krnl::RESULT init_device(u::ps2::PORT *port) {
         res = identify_device(&type, *port);
         if (res == krnl::RESULT_ERR_IO) {
             type = DEVICE_TYPE_KBD;
-            tb_printf("%s: identification failed due to I/O error. assuming it's keyboard.\n", __PRETTY_FUNCTION__);
+            msg("Identification failed due to I/O error. Assuming it's keyboard.");
         } else if (res != krnl::RESULT_OK) {
             return res;
         }
@@ -619,7 +621,7 @@ static krnl::RESULT init_device(u::ps2::PORT *port) {
         }
         break;
     case DEVICE_TYPE_MOUSE:
-        tb_printf("%s: mouse is not supported yet\n", __PRETTY_FUNCTION__);
+        msg("Mouse is not supported yet");
         break;
     default:
         tb_assert(false);
@@ -670,19 +672,19 @@ void u::ps2::init(void) {
     init_ctrl();
     krnl::RESULT res = u::syscall::pic_unmask_irq(IRQ_PORT0);
     if (res != krnl::RESULT_OK) {
-        tb_printf("ps2: failed to enable IRQ %d (error %08x)\n", IRQ_PORT0, res);
+        msg("Failed to enable IRQ %d (Error %x: %s)", IRQ_PORT0, res, krnl::strerror(res));
         return;
     }
     res = u::syscall::pic_unmask_irq(IRQ_PORT1);
     if (res != krnl::RESULT_OK) {
-        tb_printf("ps2: failed to enable IRQ %d (error %08x)\n", IRQ_PORT1, res);
+        msg("Failed to enable IRQ %d (Error %x: %s)", IRQ_PORT1, res, krnl::strerror(res));
         return;
     }
     for (long i = 0; i < s_ports.len(); i++) {
         PORT &port = s_ports[i];
         res = init_device(&port);
         if (res != krnl::RESULT_OK) {
-            tb_printf("%s: failed to initialize (error %08x)\n", __PRETTY_FUNCTION__, res);
+            msg("Failed to initialize device %d (Error %x: %s)", i, res, krnl::strerror(res));
         }
     }
 }

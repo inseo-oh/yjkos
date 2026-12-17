@@ -29,19 +29,14 @@ void _putchar(char ch) {
 
 void krnl::kmain(void) {
     msg("This kernel image has been built at %s %s.", __DATE__, __TIME__);
-    msg("Expanding heap...");
     krnl::RESULT res = krnl::heap_expand();
     if (res != krnl::RESULT_OK) {
-        msg("Warning: Unable to expand heap: ERROR %08lx", (long)res);
+        msg("Warning: Unable to expand heap (Error %08lx)", (long)res);
     }
-    msg("Initializing syscalls...");
     krnl::syscall_init();
-    msg("Initializing initial process...");
     krnl::sched::init_initial_process();
 
-    msg("Starting init...");
     krnl::PROCESS *user_proc = NULL;
-    msg("> Creating init process...");
     res = krnl::PROCESS::create(&user_proc, true);
     if (res != krnl::RESULT_OK) {
         msg("Unable to create init process (error %08lx: %s)", (long)res, krnl::strerror(res));
@@ -49,21 +44,18 @@ void krnl::kmain(void) {
     }
     long program_len = _binary_yjkos_sys_end - _binary_yjkos_sys_start;
     void *entrypoint = NULL;
-    msg("> Loading init program (%ld bytes)...", program_len);
     res = krnl::elfload(&entrypoint, _binary_yjkos_sys_start, program_len, user_proc->addrspace);
     if (res != krnl::RESULT_OK) {
         msg("Unable to load init program: (error %08lx: %s)", (long)res, krnl::strerror(res));
         user_proc->release_ref();
         krnl::halt_cpu();
     }
-    msg("> Creating init thread...");
     THREAD *user_thrd = NULL;
     res = krnl::THREAD::create(&user_thrd, *user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
     if (res != krnl::RESULT_OK) {
         msg("Unable to create init thread: (error %08lx: %s)", (long)res, krnl::strerror(res));
         krnl::halt_cpu();
     }
-    msg("> Launching init...");
     krnl::sched::enqueue_thread(user_thrd);
     user_proc->release_ref();
     user_proc = NULL;
