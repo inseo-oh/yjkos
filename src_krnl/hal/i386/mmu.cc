@@ -365,6 +365,7 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
     tb_assert(tb::is_aligned((uintptr_t)virt_base, HAL_I386_MMU_PAGE_SIZE));
     tb_assert(0 < page_count);
     krnl::RESULT res;
+    uint32_t *tmp_pd = NULL;
     krnl::hal::ADDRSPACE *self = new (NOTHROW) krnl::hal::ADDRSPACE;
     if (!self) {
         res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
@@ -375,7 +376,11 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
     if (res != krnl::RESULT_OK) {
         goto fail;
     }
-    uint32_t tmp_pd[1024];
+    tmp_pd = new (NOTHROW) uint32_t[HAL_I386_MMU_ENTRY_COUNT];
+    if (tmp_pd == NULL) {
+        res = krnl::RESULT_ERR_NOT_ENOUGH_MEM;
+        goto fail;
+    }
     for (int pde_idx = 0; pde_idx < HAL_I386_MMU_KERNEL_PDE_START; pde_idx++) {
         tmp_pd[pde_idx] = is_user ? 0 : read_pde(pde_idx);
     }
@@ -383,7 +388,9 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
         tmp_pd[pde_idx] = read_pde(pde_idx);
     }
     tmp_pd[1023] = self->pd_alloc.phys_base.phys_addr | HAL_I386_MMU_PDE_FLAG_RW | HAL_I386_MMU_PDE_FLAG_P;
-    self->pd_alloc.phys_base.copy_from(tmp_pd, sizeof(tmp_pd));
+    self->pd_alloc.phys_base.copy_from(tmp_pd, HAL_I386_MMU_ENTRY_COUNT * sizeof(*tmp_pd));
+    delete[] tmp_pd;
+    tmp_pd = NULL;
 
     *addrspace_out = self;
     res = krnl::RESULT_OK;
@@ -391,6 +398,7 @@ krnl::RESULT krnl::hal::mmu_create_addrspace(krnl::hal::ADDRSPACE **addrspace_ou
 fail:
     delete self;
 out:
+    delete[] tmp_pd;
     return res;
 }
 void krnl::hal::mmu_delete_addrspace(krnl::hal::ADDRSPACE *self) {
