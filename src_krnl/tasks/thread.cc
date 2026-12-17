@@ -24,14 +24,25 @@ krnl::RESULT krnl::THREAD::create(THREAD **thread_out, krnl::PROCESS &process, l
     THREAD *thread = NULL;
     void *stack_base = NULL;
     krnl::hal::THREAD *hal_thread = NULL;
+    krnl::vmm::ADDRSPACE *old_addrspace = krnl::vmm::current_user_addrspace();
+    bool switched_addrspace = false;
     if (0 < init_stack_size) {
         res = addrspace->alloc(&stack_obj, init_stack_size, krnl::VMM_MAP_FLAG_WRITE);
         if (res != krnl::RESULT_OK) {
             goto out;
         }
         stack_base = stack_obj->virt_base;
+        if (is_user && old_addrspace != addrspace) {
+            krnl::vmm::switch_to_user_addrspace(*addrspace);
+            switched_addrspace = true;
+        }
     }
     res = krnl::hal::thread_create(&hal_thread, static_cast<uint32_t *>(stack_base), init_stack_size, entry_func, entry_data, process.addrspace->is_user);
+    if (switched_addrspace) {
+        if (old_addrspace != NULL) {
+            krnl::vmm::switch_to_user_addrspace(*old_addrspace);
+        }
+    }
     if (res != krnl::RESULT_OK) {
         goto out;
     }
