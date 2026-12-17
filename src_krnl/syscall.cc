@@ -55,7 +55,7 @@ static bool is_allowed_user_phys_mapping(krnl::PHYS_PTR phys_base, uint32_t size
 
 static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     (void)trap_num;
-    krnl::SYSCALL_INPUT input;
+    krnl::syscall::INPUT input;
     krnl::vmm::ADDRSPACE *addrspace = krnl::vmm::current_user_addrspace();
     krnl::hal::syscall_unpack_input(&input, *frame);
     switch (input.syscall_num) {
@@ -261,6 +261,6 @@ static void trap_handler(int trap_num, krnl::hal::TRAP_FRAME *frame) {
     }
 }
 
-void krnl::syscall_init(void) {
+void krnl::syscall::init(void) {
     krnl::traps_register_handler(krnl::hal::SYSCALL_TRAP_NUM, trap_handler);
 }

@@ -28,16 +28,16 @@ enum {
     PIC_UNMASK_IRQ = 0x0e
 };
 
-} // namespace syscall
-
-struct SYSCALL_INPUT {
+struct INPUT {
     uint32_t syscall_num;
     uint32_t args[syscall::MAX_ARG_COUNT];
 };
 
 #ifdef YJKERNEL_SOURCE
-void syscall_init(void);
+void init(void);
 #endif
+
+} // namespace syscall
 
 } // namespace krnl
 

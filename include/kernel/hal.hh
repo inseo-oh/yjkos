@@ -84,7 +84,7 @@ void stacktrace_for_current(void);
 
 extern uint32_t SYSCALL_TRAP_NUM;
 
-void syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const &frame);
+void syscall_unpack_input(krnl::syscall::INPUT *input_out, krnl::hal::TRAP_FRAME const &frame);
 void syscall_prepare_return(krnl::hal::TRAP_FRAME *frame_out, uint32_t result);
 
 // thread ======================================================================

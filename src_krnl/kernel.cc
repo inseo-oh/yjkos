@@ -33,7 +33,7 @@ void krnl::kmain(void) {
     if (res != krnl::RESULT_OK) {
         msg("Warning: Unable to expand heap (Error %08lx)", (long)res);
     }
-    krnl::syscall_init();
+    krnl::syscall::init();
     krnl::sched::init_initial_process();
 
     krnl::PROCESS *user_proc = NULL;

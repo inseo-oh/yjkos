@@ -139,7 +139,7 @@ void krnl::hal::system_reboot(void) {
 
 uint32_t krnl::hal::SYSCALL_TRAP_NUM = 0xa1;
 
-void krnl::hal::syscall_unpack_input(krnl::SYSCALL_INPUT *input_out, krnl::hal::TRAP_FRAME const &frame) {
+void krnl::hal::syscall_unpack_input(krnl::syscall::INPUT *input_out, krnl::hal::TRAP_FRAME const &frame) {
     input_out->syscall_num = frame.eax;
     input_out->args[0] = frame.ebx;
     input_out->args[1] = frame.ecx;
