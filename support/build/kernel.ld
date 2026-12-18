@@ -29,6 +29,14 @@ SECTIONS
         . = ALIGN(4096);
         __HAL_I386_KERNEL_TEXT_END__ = .;
     }
+    .initdata : AT(ADDR(.initdata) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4096) {
+        . = ALIGN(4096);
+        *yjkos_sys.o(.data)
+        *yjkos_init.o(.data)
+        . = ALIGN(4096);
+    }
+    __yjkos_init_phys_begin__ = LOADADDR(.initdata);
+    __yjkos_init_phys_end__ = LOADADDR(.initdata) + SIZEOF(.initdata);
     .ctors : AT(ADDR(.ctors) - VIRTUAL_BASE + LOAD_ADDR_OFFSET) ALIGN(4) {
         __ctors_begin__ = .;
         KEEP(*(.ctors))

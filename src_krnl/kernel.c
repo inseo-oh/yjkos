@@ -6,6 +6,7 @@
 #include <kernel/elfload.h>
 #include <kernel/hal.h>
 #include <kernel/heap.h>
+#include <kernel/mem/pmm.h>
 #include <kernel/mem/vmm.h>
 #include <kernel/msg.h>
 #include <kernel/result.h>
@@ -21,6 +22,8 @@ static MSG msg = {.prefix_ = "kernel"};
 
 extern const unsigned char _binary_yjkos_sys_start;
 extern const unsigned char _binary_yjkos_sys_end;
+extern const unsigned char __yjkos_init_phys_begin__;
+extern const unsigned char __yjkos_init_phys_end__;
 
 // for printf
 void _putchar(char ch) {
@@ -49,6 +52,13 @@ void kmain(void) {
         msg("Unable to load init program: (error %08lx: %s)", (long)res, strerror(res));
         process_release_ref(user_proc);
         halt_cpu();
+    }
+    uintptr_t init_phys_begin = (uintptr_t)&__yjkos_init_phys_begin__;
+    uintptr_t init_phys_end = (uintptr_t)&__yjkos_init_phys_end__;
+    long init_page_count = (long)((init_phys_end - init_phys_begin) / hal_mmu_page_size);
+    res = pmm_register_phys_range((PHYS_PTR){.phys_addr = init_phys_begin}, init_page_count);
+    if (res != RESULT_OK) {
+        msg("Unable to reclaim init image memory (error %08lx: %s)", (long)res, strerror(res));
     }
     THREAD *user_thrd = NULL;
     res = thread_create(&user_thrd, user_proc, 1024 * 1024, (void (*)(void *))(uintptr_t)entrypoint, NULL);
