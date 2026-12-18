@@ -55,7 +55,7 @@ __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_
     }
     if (high_mem_end > free_phys_start) {
         long page_count = (high_mem_end - free_phys_start) / hal_mmu_page_size;
-        msg("%ldK extended memory - [%08lX, %08lX)...", (page_count * 4096) / 1024, (unsigned long)free_phys_start, (unsigned long)conventional_mem_end);
+        msg("%ldK extended memory - [%08lX, %08lX)...", (page_count * 4096) / 1024, (unsigned long)free_phys_start, (unsigned long)high_mem_end);
         RESULT res = pmm_register_phys_range((PHYS_PTR){.phys_addr = free_phys_start}, page_count);
         if (res != RESULT_OK) {
             msg("> Failed to register (Error %x: %s)", res, strerror(res));
