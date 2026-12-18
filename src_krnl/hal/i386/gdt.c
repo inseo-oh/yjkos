@@ -1,0 +1,199 @@
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+// See LICENSE for details.
+#include "internal.h"
+#include <stddef.h>
+#include <stdint.h>
+#include <toolbox/assert.h>
+#include <toolbox/base.h>
+#include <string.h>
+#include <toolbox/util.h>
+
+// Task state segment ==========================================================
+
+typedef struct TSS {
+    uint16_t link, _reserved0;
+    uint32_t esp0;
+    uint16_t ss0, _reserved1;
+    uint32_t esp1;
+    uint16_t ss1, _reserved2;
+    uint32_t esp2;
+    uint16_t ss2, _reserved3;
+    uint32_t cr3;
+    uint32_t eip;
+    uint32_t eflags;
+    uint32_t eax;
+    uint32_t ecx;
+    uint32_t edx;
+    uint32_t ebx;
+    uint32_t esp;
+    uint32_t ebp;
+    uint32_t esi;
+    uint32_t edi;
+    uint16_t es, _reserved4;
+    uint16_t cs, _reserved5;
+    uint16_t ss, _reserved6;
+    uint16_t ds, _reserved7;
+    uint16_t fs, _reserved8;
+    uint16_t gs, _reserved9;
+    uint16_t ldtr, _reserved10;
+    uint16_t _reserved11, iopb;
+    uint16_t ssp;
+} TSS;
+
+static void init_tss(TSS *tss, void *esp0) {
+    memset(tss, 0, sizeof(*tss));
+    tss->esp0 = (uint32_t)esp0;
+    tss->ss0 = hal_i386_gdt_kernel_ds;
+    tss->iopb = sizeof(TSS);
+}
+
+// Segment descriptor (SD for short below) =====================================
+
+typedef struct SEG_DESC {
+    uint16_t limit_b15_to_b0, base_b15_to_b0;
+    uint8_t base_b23_to_b16, access_byte, limit_b19_to_b16_and_flags, base_b31_to_b24;
+} __attribute__((aligned(4))) SEG_DESC;
+
+// Access byte flags
+enum {
+    SD_FLAG_ACCESS_A = (1 << 0),                 // (Normal SD) Accessed
+    SD_FLAG_ACCESS_RW = (1 << 1),                // (Normal SD) Readable(Code)/Writable(Data) bit
+    SD_FLAG_ACCESS_DC = (1 << 2),                // (Normal SD) Direction bit/Conforming bit - a bit hard to explain
+    SD_FLAG_ACCESS_E = (1 << 3),                 // (Normal SD) Executable?
+    SD_FLAG_ACCESS_TYPE_TSS16_AVL = (0x1 << 0),  // (System SD) Type = 16-bit tss (Available)
+    SD_FLAG_ACCESS_TYPE_LDT = (0x2 << 0),        // (System SD) Type = LDT
+    SD_FLAG_ACCESS_TYPE_TSS16_BUSY = (0x3 << 0), // (System SD) Type = 16-bit tss (Busy)
+    SD_FLAG_ACCESS_TYPE_TSS32_AVL = (0x9 << 0),  // (System SD) Type = 32-bit tss (Available)
+    SD_FLAG_ACCESS_TYPE_TSS32_BUSY = (0xb << 0), // (System SD) Type = 32-bit tss (Busy)
+    SD_FLAG_ACCESS_S = (1 << 4),                 // (Both) Clear = System segment descriptor, Set = Normal
+    SD_FLAG_ACCESS_DPL0 = (0 << 5),              // (Both) DPL=0
+    SD_FLAG_ACCESS_DPL1 = (1 << 5),              // (Both) DPL=1
+    SD_FLAG_ACCESS_DPL2 = (2 << 5),              // (Both) DPL=2
+    SD_FLAG_ACCESS_DPL3 = (3 << 5),              // (Both) DPL=3
+    SD_FLAG_ACCESS_P = (1 << 7),                 // (Both) Present?
+
+    // Flag byte flags
+    SD_FLAG_L = (1 << 1),  // Long-mode(64-bit)
+    SD_FLAG_DB = (1 << 2), // Size flag - 0=16-bit/64-bit, 1=32-bit
+    SD_FLAG_G = (1 << 3)   // Granularity flag - 0=1-byte blocks, 1=4K-byte blocks
+};
+
+static SEG_DESC make_seg_desc(uint32_t base, uint32_t limit, uint8_t flags, uint8_t access_byte) {
+    SEG_DESC res;
+    memset(&res, 0, sizeof(res));
+    res.limit_b15_to_b0 = limit & 0xffff;
+    res.base_b15_to_b0 = base & 0xffff;
+    res.base_b23_to_b16 = (base >> 16) & 0xffff;
+    res.access_byte = access_byte;
+    res.limit_b19_to_b16_and_flags = ((flags & 0xf) << 4) | ((limit >> 16) & 0xf);
+    res.base_b31_to_b24 = (base >> 24) & 0xff;
+    return res;
+}
+
+// Global Descriptor Table =====================================================
+
+typedef struct GDT {
+    SEG_DESC null;
+    SEG_DESC kernel_code;
+    SEG_DESC kernel_data;
+    SEG_DESC user_code;
+    SEG_DESC user_data;
+    SEG_DESC tss;
+} GDT;
+
+static const size_t kernel_cs = offsetof(GDT, kernel_code);
+static const size_t kernel_ds = offsetof(GDT, kernel_data);
+static const size_t user_cs = (offsetof(GDT, user_code) | 3);
+static const size_t user_ds = (offsetof(GDT, user_data) | 3);
+static const size_t tss_selector = offsetof(GDT, tss);
+
+static void init_gdt(GDT *gdt, TSS *tss_base) {
+    memset(gdt, 0, sizeof(*gdt));
+    gdt->kernel_code = make_seg_desc(
+        0,
+        0xfffff,
+        SD_FLAG_G | SD_FLAG_DB,
+        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
+    gdt->kernel_data = make_seg_desc(
+        0,
+        0xfffff,
+        SD_FLAG_G | SD_FLAG_DB,
+        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_A);
+    gdt->user_code = make_seg_desc(
+        0,
+        0xfffff,
+        SD_FLAG_G | SD_FLAG_DB,
+        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_E | SD_FLAG_ACCESS_A);
+    gdt->user_data = make_seg_desc(
+        0,
+        0xfffff,
+        SD_FLAG_G | SD_FLAG_DB,
+        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_S | SD_FLAG_ACCESS_RW | SD_FLAG_ACCESS_DPL3 | SD_FLAG_ACCESS_A);
+    gdt->tss = make_seg_desc(
+        (uint32_t)tss_base,
+        sizeof(TSS) - 1,
+        SD_FLAG_DB, // tss size is expressed as bytes, so we don't use G flag
+        SD_FLAG_ACCESS_P | SD_FLAG_ACCESS_DPL0 | SD_FLAG_ACCESS_TYPE_TSS32_AVL);
+}
+
+// GDTR ====================================================================*===
+
+typedef struct GDTR {
+    uint16_t size;
+    uint32_t offset;
+} __attribute__((packed)) GDTR;
+
+static void lgdt(GDT *gdt, uint16_t size) {
+    volatile GDTR gdtr;
+    gdtr.offset = (uint32_t)gdt;
+    gdtr.size = size;
+    __asm__ volatile("lgdt (%0)" ::"r"(&gdtr));
+}
+
+// Segment selectors ===========================================================
+
+const uint16_t hal_i386_gdt_kernel_cs = kernel_cs;
+const uint16_t hal_i386_gdt_kernel_ds = kernel_ds;
+const uint16_t hal_i386_gdt_user_cs = user_cs;
+const uint16_t hal_i386_gdt_user_ds = user_ds;
+
+// Initialization ==============================================================
+
+static TSS s_tss;
+static GDT s_gdt;
+
+void hal_i386_gdt_init(void) {
+    init_tss(&s_tss, NULL);
+    init_gdt(&s_gdt, &s_tss);
+}
+void hal_i386_gdt_load(void) {
+    lgdt(&s_gdt, sizeof(s_gdt));
+}
+void hal_i386_gdt_set_esp0(uint8_t *esp0_stack) {
+    assert(is_aligned((uint32_t)esp0_stack, 16));
+    uint8_t *stack_top = &esp0_stack[HAL_I386_ESP0_STACK_SIZE];
+    s_tss.esp0 = (uint32_t)stack_top;
+}
+void hal_i386_gdt_reload_selectors(void) {
+    uint32_t cs = kernel_cs;
+    uint32_t ds = kernel_ds;
+    uint16_t tss = tss_selector;
+
+    __asm__ volatile(
+        "  lea 1f, %%eax\n"
+        "  push %0\n"
+        "  push %%eax\n"
+        "  retf\n"
+        "1:\n"
+        "  mov %1, %%ds\n"
+        "  mov %1, %%es\n"
+        "  mov %1, %%fs\n"
+        "  mov %1, %%gs\n"
+        "  mov %1, %%ss\n"
+        "  ltr %2\n" ::"r"(cs),
+        "r"(ds),
+        "r"(tss)
+        : "eax" // Used as temporary storage for LEA result
+    );
+}

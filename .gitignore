@@ -4,7 +4,7 @@
 compile_commands.json
 customrootfs/*
 *.img
-include/kernel/version.hh
+include/kernel/version.h
 out/
 /build/
 support/harddisk/*

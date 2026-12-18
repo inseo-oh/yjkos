@@ -1,0 +1,45 @@
+// Copyright (c) 2026, Oh Inseo
+// SPDX-License-Identifier: BSD-2-Clause
+#pragma once
+
+#include <kernel/result.h>
+#include <stddef.h>
+#include <vector.h>
+
+typedef struct SUGGESTION {
+    char *value;
+    char const *help;
+} SUGGESTION;
+typedef VECTOR(SUGGESTION) SUGGESTION_VECTOR;
+
+typedef struct ARG_LIST {
+    VECTOR(char *) values;
+} ARG_LIST;
+
+void arg_list_init(ARG_LIST *self);
+void arg_list_destroy(ARG_LIST *self);
+RESULT arg_list_append_owned(ARG_LIST *self, char *value);
+char *arg_list_get(ARG_LIST const *self, long idx);
+long arg_list_len(ARG_LIST const *self);
+
+typedef struct COMPLETION_PROVIDER {
+    void (*choices)(SUGGESTION_VECTOR *suggestions_out, void *completion_ctx);
+} COMPLETION_PROVIDER;
+
+typedef struct CMD {
+    char const *name;
+    char const *help;
+    RESULT (*param)(COMPLETION_PROVIDER **completion_provider_out, ARG_LIST const *args, long arg_idx);
+    void (*execute)(ARG_LIST const *args);
+} CMD;
+
+typedef struct KEYWORD {
+    char const *name;
+    char const *help;
+} KEYWORD;
+
+RESULT make_keyword_param(COMPLETION_PROVIDER **completion_provider_out, KEYWORD const *keywords, long keywords_len);
+
+extern CMD cmd_reboot;
+extern CMD cmd_dir;
+extern CMD cmd_cd;

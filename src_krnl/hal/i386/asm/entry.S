@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-#include "../internal.hh"
+#include "../internal.h"
 
 /******************************************************************************/
 .section .text.init

@@ -3,28 +3,17 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * See LICENSE for details.
  */
-
 #pragma once
 
-#ifdef __cplusplus
-#include <toolbox/memory.hh>
-#include <toolbox/string.hh>
-#else
-#include <toolbox/c_api.h>
-#endif
+#include <stddef.h>
 
-#ifdef __cplusplus
-#define memcpy tb::memory::copy
-#define memset tb::memory::set
-#define memcmp tb::memory::compare
-#define strlen tb::string::strlen
-#define strcmp tb::string::strcmp
-#define strncmp tb::string::strncmp
-#else
-#define memcpy tb_memcpy
-#define memset tb_memset
-#define memcmp tb_memcmp
-#define strlen tb_strlen
-#define strcmp tb_strcmp
-#define strncmp tb_strncmp
-#endif
+void *memcpy(void *restrict dest, void const *restrict src, size_t n);
+void *memset(void *dest, int byte_value, size_t n);
+int memcmp(void const *first, void const *second, size_t byte_count);
+size_t strlen(char const *s);
+int strcmp(char const *s1, char const *s2);
+int strncmp(char const *s1, char const *s2, size_t n);
+char *strchr(char const *s, int c);
+char *strrchr(char const *s, int c);
+char *strdup(char const *s);
+void memcpy_u32_words(void *restrict dest, void const *restrict src, size_t word_count);

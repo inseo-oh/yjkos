@@ -9,11 +9,11 @@ INPUT                  = README.md \
                          src_tbox \
                          src_boot \
                          src_user/yjkos
-FILE_PATTERNS           = *.hh *.h *.cc *.c *.cpp *.md
+FILE_PATTERNS           = *.h *.h *.c *.c *.cpp *.md
 RECURSIVE              = YES
 EXCLUDE                = src_krnl/thirdparty \
                          src_tbox/thirdparty \
-                         include/kernel/version.hh
+                         include/kernel/version.h
 EXCLUDE_PATTERNS       = */thirdparty/*
 
 USE_MDFILE_AS_MAINPAGE = README.md

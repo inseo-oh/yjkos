@@ -10,7 +10,7 @@ all: floppy
 
 prepare:
 	@$(MAKE) -f support/tools/bldtool.mk ARCH=$(ARCH)
-	@./support/tools/genvers.sh > include/kernel/version.hh
+	@./support/tools/genvers.sh > include/kernel/version.h
 
 user-yjkos:
 	@$(MAKE) -C src_user/yjkos ARCH=$(ARCH)
@@ -53,7 +53,7 @@ run: floppy $(HARDDISK)
 
 fmt:
 	@find . -type f \
-		\( -iname '*.c' -o -iname '*.h' -o -iname '*.cc' -o -iname '*.hh' \
+		\( -iname '*.c' -o -iname '*.h' -o -iname '*.c' -o -iname '*.h' \
 		-o -iname '*.cpp' -o -iname '*.hpp' -o -iname '*.cxx' -o -iname '*.hxx' \) \
 		! -path './.git/*' ! -path './out/*' ! -path './toolchan/*' \
 		! -path '*/thirdparty/*' ! -path '*/third-party/*' -print0 \

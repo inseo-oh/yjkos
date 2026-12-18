@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(YJKOS VERSION 0.0.0 LANGUAGES ASM C CXX)
+project(YJKOS VERSION 0.0.0 LANGUAGES ASM C)
 
 if(NOT DEFINED YJKOS_ARCH)
     set(YJKOS_ARCH i386 CACHE STRING "Target architecture")
@@ -21,7 +21,7 @@ execute_process(
 if(NOT YJKOS_GIT_DESCRIBE_RESULT EQUAL 0)
     set(YJKOS_VERSION "unknown")
 endif()
-file(WRITE "${YJKOS_GENERATED_INCLUDE_DIR}/kernel/version.hh"
+file(WRITE "${YJKOS_GENERATED_INCLUDE_DIR}/kernel/version.h"
     "// Generated automatically by root CMakeLists.txt (${YJKOS_GENERATED_AT})\n"
     "#pragma once\n\n"
     "#define YJKOS_RELEASE \"${YJKOS_RELEASE}\"\n"

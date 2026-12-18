@@ -1,17 +1,15 @@
 set(YJKOS_TBOX_SOURCES
-    "${PROJECT_SOURCE_DIR}/src_tbox/assert.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/bitmap.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/c_api.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/heap.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/hum_size.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/list.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/memory.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/new.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/runtime.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/strdup.cc"
-    "${PROJECT_SOURCE_DIR}/src_tbox/string.cc"
+    "${PROJECT_SOURCE_DIR}/src_tbox/assert.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/bitmap.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/heap.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/hum_size.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/list.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/memory.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/runtime.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/strdup.c"
+    "${PROJECT_SOURCE_DIR}/src_tbox/string.c"
     "${PROJECT_SOURCE_DIR}/src_tbox/thirdparty/printf-4.2.1/printf.c"
-    "${PROJECT_SOURCE_DIR}/src_tbox/vector.cc"
+    "${PROJECT_SOURCE_DIR}/src_tbox/vector.c"
 )
 
 function(yjkos_configure_target target)
@@ -45,13 +43,7 @@ function(yjkos_configure_target target)
         -g
         -O3
         -fno-omit-frame-pointer
-        $<$<COMPILE_LANGUAGE:C>:-std=c11>
-        $<$<COMPILE_LANGUAGE:CXX>:-std=c++98>
-        $<$<COMPILE_LANGUAGE:CXX>:-D__STDC_LIMIT_MACROS>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-unwind-tables>
-        $<$<COMPILE_LANGUAGE:CXX>:-fno-asynchronous-unwind-tables>
+        $<$<COMPILE_LANGUAGE:C>:-std=c2x>
     )
 
     target_link_options(${target} PRIVATE

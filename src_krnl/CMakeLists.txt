@@ -19,40 +19,40 @@ set_source_files_properties("${YJKOS_USERSPACE_INIT_OBJECT}" PROPERTIES
 )
 
 add_executable(kernel_image
-    dsh/diagsh.cc
-    dsh/reboot.cc
-    dsh/show.cc
-    elfload.cc
+    dsh/diagsh.c
+    dsh/reboot.c
+    dsh/show.c
+    elfload.c
     hal/i386/asm/entry.S
     hal/i386/asm/intr_ent.S
-    hal/i386/core.cc
+    hal/i386/core.c
     hal/i386/ctxsw.S
-    hal/i386/gdt.cc
-    hal/i386/idt.cc
-    hal/i386/mmu.cc
-    hal/i386/pic.cc
-    hal/i386/pit.cc
-    hal/i386/serial.cc
-    hal/i386/stktrace.cc
-    hal/i386/thread.cc
-    hal/i386/trap.cc
-    handles.cc
-    heap.cc
-    kernel.cc
-    mem/pmm.cc
-    mem/vmm.cc
-    msg.cc
-    phys.cc
-    stkguard.cc
-    syscall.cc
-    tasks/mutex.cc
-    tasks/process.cc
-    tasks/sched.cc
-    tasks/thread.cc
+    hal/i386/gdt.c
+    hal/i386/idt.c
+    hal/i386/mmu.c
+    hal/i386/pic.c
+    hal/i386/pit.c
+    hal/i386/serial.c
+    hal/i386/stktrace.c
+    hal/i386/thread.c
+    hal/i386/trap.c
+    handles.c
+    heap.c
+    kernel.c
+    mem/pmm.c
+    mem/vmm.c
+    msg.c
+    phys.c
+    stkguard.c
+    syscall.c
+    tasks/mutex.c
+    tasks/process.c
+    tasks/sched.c
+    tasks/thread.c
     thirdparty/libelf/src/elf.c
     thirdparty/libelf/src/elf32.c
     thirdparty/libelf/src/elf64.c
-    traps.cc
+    traps.c
     "${YJKOS_USERSPACE_INIT_OBJECT}"
     ${YJKOS_TBOX_SOURCES}
 )

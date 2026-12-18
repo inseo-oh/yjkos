@@ -1,24 +1,24 @@
 set(YJKOS_USER_LINKER_SCRIPT "${PROJECT_SOURCE_DIR}/support/build/user.ld")
 
 add_executable(yjkos
-    cmd_parser.cc
-    command/cd.cc
-    command/dir.cc
-    command/main.cc
-    command/reboot.cc
-    disk.cc
-    disk_ata.cc
-    fs.cc
-    fs_fat.cc
-    heap.cc
-    kapi.cc
-    kbd.cc
-    main.cc
-    ps2.cc
-    stkguard.cc
-    system.cc
-    term.cc
-    msg.cc
+    cmd_parser.c
+    command/cd.c
+    command/dir.c
+    command/main.c
+    command/reboot.c
+    disk.c
+    disk_ata.c
+    fs.c
+    fs_fat.c
+    heap.c
+    kapi.c
+    kbd.c
+    main.c
+    ps2.c
+    stkguard.c
+    system.c
+    term.c
+    msg.c
     ${YJKOS_TBOX_SOURCES}
 )
 

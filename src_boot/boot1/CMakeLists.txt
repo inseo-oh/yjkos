@@ -1,8 +1,8 @@
 set(YJKOS_BOOT1_LINKER_SCRIPT "${PROJECT_SOURCE_DIR}/support/build/boot1.ld")
 
 add_executable(boot1
-    boot1_rm.cc
-    gdt_rm.cc
+    boot1_rm.c
+    gdt_rm.c
     entry_rm.S
     pm_entry.S
 )
@@ -13,7 +13,7 @@ target_include_directories(boot1 PRIVATE
 )
 target_compile_options(boot1 PRIVATE -fno-stack-protector)
 
-set_source_files_properties(boot1_rm.cc gdt_rm.cc PROPERTIES
+set_source_files_properties(boot1_rm.c gdt_rm.c PROPERTIES
     COMPILE_OPTIONS "-m16"
 )
 
