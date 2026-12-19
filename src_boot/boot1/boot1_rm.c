@@ -182,7 +182,7 @@ static void zero_phys_mem(uint32_t dest, uint32_t size) {
 }
 
 static bool load_kernel_elf(uint32_t program_size, uint32_t kernel_file_phys, uint32_t conventional_mem_top, uint32_t *entrypoint) {
-    Elf32_Ehdr header;
+    Elf32_Ehdr header = {};
     copy_phys_to_buf(&header, kernel_file_phys, sizeof(header));
     if (header.e_ident[EI_MAG0] != ELFMAG0 ||
         header.e_ident[EI_MAG1] != ELFMAG1 ||
