@@ -6,6 +6,7 @@
 #include <kernel/core.h>
 #include <kernel/elfload.h>
 #include <kernel/hal.h>
+#include <kernel/handles.h>
 #include <kernel/mem/pmm.h>
 #include <kernel/mem/vmm.h>
 #include <kernel/phys.h>
@@ -218,6 +219,7 @@ static uint32_t syscall_load_program(uint32_t args[SYSCALL_MAX_ARG_COUNT]) {
     }
     kernel_addrspace = vmm_kernel_addrspace();
     // We can't do single map_unaligned(), because the physical range may not be contiguous.
+    res = RESULT_OK;
     {
         enter_critical_section();
         long mapped_len = 0;

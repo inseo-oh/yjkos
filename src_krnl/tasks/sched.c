@@ -8,16 +8,24 @@
 #include <kernel/tasks/process.h>
 #include <kernel/tasks/sched.h>
 #include <kernel/tasks/thread.h>
-#include <toolbox/heap.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <toolbox/assert.h>
 #include <toolbox/base.h>
-#include <string.h>
+#include <toolbox/heap.h>
 #include <vector.h>
 
-typedef struct THREAD_VECTOR { THREAD **data; long len; long capacity; } THREAD_VECTOR;
-typedef struct QUEUE_VECTOR { struct PRIORITY_THREAD_QUEUE **data; long len; long capacity; } QUEUE_VECTOR;
+typedef struct THREAD_VECTOR {
+    THREAD **data;
+    long len;
+    long capacity;
+} THREAD_VECTOR;
+typedef struct QUEUE_VECTOR {
+    struct PRIORITY_THREAD_QUEUE **data;
+    long len;
+    long capacity;
+} QUEUE_VECTOR;
 
 // Each queue has associated priority, and when selecting the next thread we
 // start from lowest priority, but every time a queue is selected, its remaining
@@ -43,7 +51,9 @@ static THREAD *queue_take_next_thread(PRIORITY_THREAD_QUEUE *self) {
     return thread;
 }
 static RESULT queue_add_thread(PRIORITY_THREAD_QUEUE *self, THREAD *thread) {
-    for (long i = 0; i < self->threads.len; i++) assert(self->threads.data[i] != thread);
+    for (long i = 0; i < self->threads.len; i++) {
+        assert(self->threads.data[i] != thread);
+    }
     return vector_insert(&self->threads, &thread, 0);
 }
 
@@ -51,9 +61,11 @@ static RESULT queue_add_thread(PRIORITY_THREAD_QUEUE *self, THREAD *thread) {
 
 enum { KERNEL_PROCESS_PRIORITY = 20 };
 
-static QUEUE_VECTOR s_queues = {0};static PRIORITY_THREAD_QUEUE *s_current_queue; // Non-owning reference
+static QUEUE_VECTOR s_queues = {0};
+static PRIORITY_THREAD_QUEUE *s_current_queue; // Non-owning reference
 static THREAD *s_running_thread;
-static THREAD_VECTOR s_mutex_wait_threads = {0};static PROCESS *s_kernel_process;
+static THREAD_VECTOR s_mutex_wait_threads = {0};
+static PROCESS *s_kernel_process;
 
 // If insert_after is NULL, queue will be inserted at front.
 static RESULT alloc_queue(PRIORITY_THREAD_QUEUE **queue_out, PRIORITY_THREAD_QUEUE *insert_after, long priority) {
@@ -67,7 +79,11 @@ static RESULT alloc_queue(PRIORITY_THREAD_QUEUE **queue_out, PRIORITY_THREAD_QUE
     }
     assert(insert_after == NULL || insert_idx != -1);
     PRIORITY_THREAD_QUEUE *queue = heap_malloc(sizeof(PRIORITY_THREAD_QUEUE));
-    if (queue != NULL) { queue->priority = priority; queue->remaining_queue_selections = 0; queue->threads = (THREAD_VECTOR){0}; }
+    if (queue != NULL) {
+        queue->priority = priority;
+        queue->remaining_queue_selections = 0;
+        queue->threads = (THREAD_VECTOR){0};
+    }
     if (queue == NULL) {
         res = RESULT_ERR_NOT_ENOUGH_MEM;
         goto out;
@@ -195,7 +211,8 @@ static PRIORITY_THREAD_QUEUE *pick_next_queue(void) {
         return NULL;
     }
     PRIORITY_THREAD_QUEUE *queue = s_queues.data[next_queue_idx];
-    assert(queue->remaining_queue_selections != 0); queue->remaining_queue_selections--;
+    assert(queue->remaining_queue_selections != 0);
+    queue->remaining_queue_selections--;
     s_current_queue = queue;
     leave_critical_section();
     return queue;

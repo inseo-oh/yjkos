@@ -4,7 +4,7 @@
 #pragma once
 #include <toolbox/base.h>
 
-void assert_fail(char const *expr, char const *file, int line);
+[[noreturn]] void assert_fail(char const *expr, char const *file, int line);
 
 #define assert(expr) \
     ((expr) ? (void)0 : assert_fail(#expr, __FILE__, __LINE__))

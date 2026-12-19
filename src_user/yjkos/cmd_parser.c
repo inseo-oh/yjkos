@@ -307,8 +307,6 @@ static RESULT parse_nested_args(char const **inner_arg, PARAM_LIST *params) {
                 optional_param->set = true;
             } else if (res != RESULT_ERR_INVALID_ARG) {
                 goto out;
-            } else {
-                res = RESULT_OK;
             }
             break;
         }

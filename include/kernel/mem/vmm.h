@@ -7,14 +7,16 @@
 #include <kernel/result.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <toolbox/bitmap.h>
 #include <vector.h>
 
-typedef enum VMM_MAP_FLAGS {
+typedef uint32_t VMM_MAP_FLAGS;
+enum {
     VMM_MAP_FLAG_NONE = 0,
     VMM_MAP_FLAG_WRITE = 1 << 0,
     VMM_MAP_FLAG_USER = 1 << 1
-} VMM_MAP_FLAGS;
+};
 
 typedef struct HAL_ADDRSPACE HAL_ADDRSPACE;
 typedef struct HAL_TRAP_FRAME HAL_TRAP_FRAME;

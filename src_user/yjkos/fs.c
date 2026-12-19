@@ -335,7 +335,7 @@ RESULT fs_get_drive_letter(char *drive_letter_out, char const *path) {
     return parse_drive_letter(drive_letter_out, &has_drive_prefix, path);
 }
 void fs_opened_file_seek(FS_OPENED_FILE *self, long offset, FS_SEEK_ORIGIN origin) {
-    long abs_offset = fs_opened_file_tell(self);
+    long abs_offset;
     switch (origin) {
     case FS_SEEK_BEG:
         abs_offset = offset;

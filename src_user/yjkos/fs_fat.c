@@ -5,13 +5,12 @@
 #include "disk.h"
 #include "fs.h"
 #include <kernel/result.h>
-#include <toolbox/heap.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <toolbox/assert.h>
 #include <toolbox/base.h>
 #include <toolbox/bitmap.h>
-#include <string.h>
 #include <toolbox/heap.h>
 #include <vector.h>
 
@@ -29,7 +28,7 @@ typedef struct BPB {
     uint16_t sectors_per_fat;   // FAT12/FAT16 only
     uint16_t sectors_per_track; // Don't use if possible
     uint16_t head_count;
-        // Don't use if possible
+    // Don't use if possible
     uint32_t hidden_sectors;
     uint32_t total_sectors32;
 } __attribute__((packed)) BPB;
@@ -136,7 +135,7 @@ static void format_short_name(char *short_name_out, char const *name) {
     short_name_out[out_len] = '\0';
 }
 static FS_DATE_TIME decode_fat_date_time(uint16_t date, uint16_t time) {
-    FS_DATE_TIME value;
+    FS_DATE_TIME value = {};
     uint16_t year = 1980 + ((date >> 9) & 0x7f);
     uint8_t month = (uint8_t)((date >> 5) & 0x0f);
     uint8_t day = (uint8_t)(date & 0x1f);
@@ -641,9 +640,10 @@ static RESULT fat_fs_open_file(FAT_FS *self, FS_OPENED_FILE **file_out, FS_PATH_
 }
 static RESULT fat_fs_read_dir(FAT_FS *self, FS_DIRENT_VECTOR *dirents_out, FS_PATH_ITEMS const *path_items) {
     RESULT res;
-    FAT16_DIRENT dirent;
+    FAT16_DIRENT dirent = {};
     FAT16_DIRENT_VECTOR dirents = {0};
-    VECTOR(FS_DIRENT *) res_dirents = {0};
+    VECTOR(FS_DIRENT *)
+    res_dirents = {0};
     FS_DIRENT *entry = NULL;
     if (dirents_out == NULL) {
         res = RESULT_ERR_INVALID_ARG;
@@ -712,7 +712,7 @@ out:
 }
 static RESULT fat_fs_get_volume_info(FAT_FS *self, FS_VOLUME_INFO *volume_info_out) {
     RESULT res;
-    FS_VOLUME_INFO volume_info;
+    FS_VOLUME_INFO volume_info = {};
     FAT16_DIRENT_VECTOR root_dirents = {0};
     uint16_t *fat_sector = NULL;
     if (volume_info_out == NULL) {
@@ -868,6 +868,7 @@ RESULT fat_mount(FS **fs_out, DISK_PARTITION *partition) {
     fs = NULL;
     res = RESULT_OK;
 out:
-    if (fs != NULL) fat_fs_destroy(&fs->base);
+    if (fs != NULL)
+        fat_fs_destroy(&fs->base);
     return res;
 }

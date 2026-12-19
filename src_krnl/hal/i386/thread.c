@@ -4,12 +4,11 @@
 #include "internal.h"
 #include <kernel/hal.h>
 #include <kernel/result.h>
-#include <toolbox/heap.h>
-#include <toolbox/heap.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <toolbox/assert.h>
 #include <toolbox/base.h>
+#include <toolbox/heap.h>
 #include <toolbox/util.h>
 
 typedef struct HAL_THREAD {
@@ -42,7 +41,6 @@ enum {
     STACK_IDX_PAD2,          // +52
     STACK_ITEM_COUNT
 };
-static const size_t stack_min_size = (STACK_ITEM_COUNT * sizeof(uint32_t));
 
 static void exit_callback(void) {
     while (1)

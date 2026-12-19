@@ -3,12 +3,12 @@
 // See LICENSE for details.
 #include "disk.h"
 #include <kernel/result.h>
-#include <toolbox/heap.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <toolbox/assert.h>
 #include <toolbox/base.h>
-#include <string.h>
+#include <toolbox/heap.h>
 #include <toolbox/util.h>
 #include <vector.h>
 
@@ -140,7 +140,7 @@ static RESULT register_partition(DISK *disk, DISK_LBA start_block_addr, size_t b
     part->start_block_addr = start_block_addr;
     part->block_count = block_count;
     res = vector_push(&(s_partitions), &part);
-    if (res < 0) {
+    if (res != RESULT_OK) {
         goto fail;
     }
     goto out;

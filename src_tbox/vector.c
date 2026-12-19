@@ -4,9 +4,9 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <toolbox/assert.h>
 #include <toolbox/heap.h>
-#include <string.h>
 #include <vector.h>
 
 static void *get_data(void *data_slot) {
@@ -83,7 +83,7 @@ void vector_remove_by_item_impl(void *data_slot, long *len, void const *item, si
     uintptr_t item_addr = (uintptr_t)item;
     assert(data_addr <= item_addr);
     uintptr_t offset = item_addr - data_addr;
-    assert(offset % item_size == 0);
+    assert(item_size != 0 && offset % item_size == 0);
     uintptr_t index = offset / item_size;
     assert(index < (uintptr_t)*len);
     vector_remove_by_idx_impl(data_slot, len, (long)index, item_size);

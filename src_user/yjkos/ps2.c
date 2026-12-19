@@ -424,12 +424,12 @@ static void init_ctrl(void) {
         }
         res = discovered_port(i);
         if (res != RESULT_OK) {
-            printf("failed to register port %d(Error %x: %s)", i, res, strerror(res));
+            printf("failed to register port %d(Error %lx: %s)", i, (long)res, strerror(res));
         }
     }
     return;
 fail:
-    printf("Error %x: %s - aborting controller initialization", res, strerror(res));
+    printf("Error %lx: %s - aborting controller initialization", (long)res, strerror(res));
 }
 
 //==========================================================================*===
