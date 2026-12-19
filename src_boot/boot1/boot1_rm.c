@@ -342,6 +342,9 @@ static SERIAL s_serial;
 
 static void print(char const *string) {
     while (*string != '\0') {
+        if (*string == '\n') {
+            serial_write_byte(&s_serial, '\r');
+        }
         serial_write_byte(&s_serial, *string);
         string++;
     }

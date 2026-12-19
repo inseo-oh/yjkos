@@ -71,6 +71,9 @@ __attribute__((noreturn)) void hal_i386_init(uint32_t extended_mem_size, uint32_
 // hal_console =================================================================
 
 void hal_console_write(int chr) {
+    if (chr == '\n') {
+        hal_serial_write_byte(&s_serial, '\r');
+    }
     hal_serial_write_byte(&s_serial, chr);
 }
 int hal_console_read(void) {
