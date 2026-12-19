@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.27)
 project(YJKOS VERSION 0.0.0 LANGUAGES ASM C)
+set(CMAKE_C_CLANG_TIDY "clang-tidy")
 
 if(NOT DEFINED YJKOS_ARCH)
     set(YJKOS_ARCH i386 CACHE STRING "Target architecture")
