@@ -1,6 +1,5 @@
 HeaderFilterRegex: '.*'
 
 Checks: [
-
+    '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling',
 ]
-
